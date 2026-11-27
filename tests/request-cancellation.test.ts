@@ -32,9 +32,8 @@ function transport(options: { abortThrows?: boolean; onCreate?: (request: any) =
   const api = module(readFileSync(new URL('../src/services/http.ts', import.meta.url), 'utf8'), {
     '@/config': { config: { supabaseKey: 'isolated-public-key', supabaseUrl: 'https://isolated.invalid' } },
     '@/domain/auth-errors': { authErrorMessage: () => 'isolated auth failure', retryAfterFromHeaders: () => undefined },
-    '@/domain/user-errors': { serviceErrorMessage: (code: string) => code }
-  }, {
-    uni: { request(input: any) {
+    '@/domain/user-errors': { serviceErrorMessage: (code: string) => code },
+    '@mobile-core/json-request': { requestJson(input: any) {
       calls.push(input)
       options.onCreate?.(input)
       return { abort() { aborts++; input.fail({ errMsg: 'request:fail abort' }); if (options.abortThrows) throw new Error('isolated abort bridge failure') } }

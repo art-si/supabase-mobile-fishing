@@ -1,3 +1,4 @@
+import { requestJson } from '@mobile-core/json-request'
 import { config } from '@/config'
 import { authErrorMessage, retryAfterFromHeaders } from '@/domain/auth-errors'
 import { serviceErrorMessage } from '@/domain/user-errors'
@@ -32,7 +33,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new ApiError('服务暂时不可用，请稍后重试', 0, 'SERVICE_UNAVAILABLE')
   return new Promise((resolve, reject) => {
     let settled = false, wasCancelled = false, abortCalled = false
-    let task: UniApp.RequestTask | undefined
+    let task: { abort(): void } | undefined
     const cleanup = () => options.signal?.removeEventListener('abort', onAbort)
     const succeed = (value: T) => { if (!settled) { settled = true; cleanup(); resolve(value) } }
     const fail = (error: unknown) => { if (!settled) { settled = true; cleanup(); reject(error) } }
@@ -50,7 +51,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     }
     options.signal?.addEventListener('abort', onAbort, { once: true })
     if (options.signal?.aborted) { onAbort(); return }
-    try { task = uni.request({
+    try { task = requestJson({
       url: `${config.supabaseUrl}${path}`,
       method: options.method || 'GET',
       data: options.data as UniApp.RequestOptions['data'],

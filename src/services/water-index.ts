@@ -1,3 +1,4 @@
+import { requestJson } from '@mobile-core/json-request'
 import { wgs84ToGcj02 } from '@mobile-core/coordinates'
 import type { MapPoint } from '@mobile-core/map'
 import { containsWaterPoint, indexWaterSurfaces, matchWater, waterQueryPoint, type WaterSurface } from '@/domain/water-geometry'
@@ -34,10 +35,10 @@ function tileKey(point: MapPoint) {
 async function readIndexFile(path: string) {
   if (hasRemoteWaterIndex) {
     return new Promise<unknown>((resolve, reject) => {
-      uni.request({
+      requestJson({
         url: `${configuredUrl}/${path}`,
         method: 'GET',
-        dataType: 'json',
+        header: {},
         timeout: timeoutMs,
         success: response => {
           if (response.statusCode === 200) resolve(response.data)

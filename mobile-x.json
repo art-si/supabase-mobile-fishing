@@ -1,6 +1,7 @@
 {
   "harmonyLocation": true,
   "harmonySystemText": true,
+  "harmonyServices": true,
   "nativeLinks": true,
   "manifest": {
     "app-android": { "distribute": { "modules": { "uni-location": { "system": {} } } } },

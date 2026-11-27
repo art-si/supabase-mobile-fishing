@@ -2,6 +2,10 @@ import { createSSRApp } from 'vue'
 import App from './App.vue'
 import { installMobilePlugins } from '@mobile-core/app'
 
+// #ifdef APP-HARMONY && VUE3-VAPOR
+import { installHarmonyServices } from '@mobile-core/harmony-services'
+// #endif
+
 // #ifdef H5
 function normalizeLoginLink() {
   const hash = window.location.hash
@@ -15,6 +19,9 @@ window.addEventListener('popstate', normalizeLoginLink)
 // #endif
 
 export function createApp() {
+  // #ifdef APP-HARMONY && VUE3-VAPOR
+  installHarmonyServices()
+  // #endif
   const app = createSSRApp(App)
   installMobilePlugins(app)
   app.config.globalProperties.uni = uni
