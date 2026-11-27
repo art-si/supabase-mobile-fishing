@@ -90,7 +90,7 @@ defineEmits<{ action: [] }>()
       >
         <template #title>
           <view v-if="locationBlocked || title === '钓友集'" class="fishing-wordmark" role="heading" aria-level="1">
-            <FishMark :size="28" /><text>钓友集</text>
+            <FishMark :size="28" /><text class="fishing-wordmark__name">钓友集</text>
           </view>
           <text v-else-if="title" class="fishing-shell-title" role="heading" aria-level="1">{{
             title
@@ -176,8 +176,13 @@ defineEmits<{ action: [] }>()
   line-height: 1.25;
   letter-spacing: var(--mobile-header-title-spacing, normal);
 }
+.fishing-wordmark__name {
+  color: var(--ink);
+  font-size: var(--mobile-header-title-size);
+  font-weight: var(--fishing-title-weight);
+}
 /* #ifdef APP && VUE3-VAPOR */
-.fishing-wordmark { flex-direction: row; align-items: center; gap: 8px; }
-.fishing-shell-title { font-size: 26px; font-weight: 700; }
+.fishing-wordmark { flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; }
+.fishing-wordmark__name, .fishing-shell-title { font-size: 20px; font-weight: 700; }
 /* #endif */
 </style>

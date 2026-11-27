@@ -81,10 +81,9 @@ const action = computed(() => {
 
 <style scoped>
 .location-gate {
-  flex: 1;
   /* #ifndef APP */
   display: grid;
-  place-items: center;
+  justify-items: center;
   /* #endif */
   padding: var(--fishing-page-top) var(--fishing-page-end);
   box-sizing: border-box;
@@ -109,12 +108,11 @@ const action = computed(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 16px;
+  padding: 12px 16px;
 }
 .location-gate__content { align-self: center; }
-.location-gate__title { color: var(--ink, #172b25); font-size: 22px; font-weight: 700; }
-.location-gate__message { color: var(--reed, #4e6158); font-size: 15px; }
+.location-gate__title { color: var(--ink, #182d27); font-size: 20px; font-weight: 700; }
+.location-gate__message { color: var(--ink, #182d27); font-size: 16px; }
 .location-gate__primary-label { color: var(--on-lake, #ffffff); font-size: 15px; font-weight: 600; }
 .location-gate__privacy-label { color: var(--lake, #106c5d); font-size: 14px; font-weight: 600; }
 /* #endif */
