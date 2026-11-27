@@ -34,8 +34,8 @@ defineEmits<{ reply: [] }>()
   </view>
 </template>
 <style scoped>
-.discussion-comment { display: grid; grid-template-columns: 36px minmax(0,1fr); gap: 10px; align-items: start; padding-block: 8px; }
-.discussion-comment__content { min-width: 0; }
+.discussion-comment { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; padding-block: 8px; }
+.discussion-comment__content { flex: 1; min-width: 0; }
 .discussion-comment__header { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .discussion-comment__identity { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .discussion-comment__management { flex: none; align-self: flex-start; }
@@ -47,4 +47,7 @@ defineEmits<{ reply: [] }>()
 .discussion-comment__content :deep(.mobile-media-gallery) { margin-top: 4px; }
 .discussion-comment__content :deep(.mobile-media-gallery__grid) { max-width: 290px; }
 .discussion-comment__header :deep(.text-action) { min-width: var(--fishing-target); min-height: var(--fishing-target); padding: 0; font-size: var(--fishing-caption-size); color: var(--reed); }
+/* #ifdef APP && VUE3-VAPOR */
+.discussion-comment__content { margin-left: 10px; }
+/* #endif */
 </style>

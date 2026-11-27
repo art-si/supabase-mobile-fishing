@@ -80,7 +80,7 @@ async function remove(){
           <text class="name">{{ reportCategories.find(category=>category.id===item.category)?.name }}</text>
           <text class="caption">{{ localReportTime(new Date(item.observed_at)) }} · 私密保存</text>
           <text class="body">{{ item.location_label }}</text>
-          <text class="caption report-records__description">{{ item.description }}</text>
+          <text class="caption report-records__description" :max-lines="2">{{ item.description }}</text>
         </MobileAction>
         <FishingPhotos v-if="item.media.length" :media="item.media" label="上报记录附件" compact />
         <view class="mobile-action-group">
@@ -104,6 +104,13 @@ async function remove(){
   </view>
 </template>
 <style scoped>
-.report-records__description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.report-records__description {
+  /* #ifndef APP && VUE3-VAPOR */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  /* #endif */
+  overflow: hidden;
+}
 .report-records__content.mobile-action { display: grid; gap: 6px; width: 100%; padding: 0; text-align: left; background: transparent; color: var(--ink); white-space: normal; border-radius: 0; }
 </style>

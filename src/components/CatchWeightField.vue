@@ -33,6 +33,7 @@ const selection = computed({
 <template>
   <view class="catch-weight">
     <MobileField
+      class="catch-weight__field"
       v-model="value"
       :field="field"
       :label="`${label}（${unitName}）`"
@@ -45,7 +46,7 @@ const selection = computed({
       :error="localError || error"
       @update:model-value="localError = ''"
     />
-    <MobileField :field="`${field}-unit`" label="单位">
+    <MobileField class="catch-weight__field" :field="`${field}-unit`" label="单位">
       <MobileSelect
         v-model="selection"
         :field="`${field}-unit`"
@@ -59,9 +60,11 @@ const selection = computed({
 </template>
 <style lang="scss">
 .catch-weight {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
   gap: 12px;
   min-width: 0;
 }
+.catch-weight__field { flex: 1 1 max(128px, 8rem); min-width: 0; }
 </style>

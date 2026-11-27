@@ -290,7 +290,7 @@ async function remove() {
     :refresh-style="theme.dark ? 'white' : 'black'" @refresh="refreshComments">
     <view class="spot-discussion">
       <view class="spot-discussion__context">
-        <text class="name spot-discussion__title" role="heading" aria-level="3">{{ title }}</text>
+        <text class="name spot-discussion__title" :max-lines="2" role="heading" aria-level="3">{{ title }}</text>
         <text v-if="total !== undefined" class="caption">{{ total }} 条评论<template v-if="total > 1"> · 最新在前</template></text>
       </view>
       <DiscussionLikes v-if="open && likes" :target="target" :count="likes" />
@@ -324,7 +324,7 @@ async function remove() {
           @camera="chooseMedia('camera')" @media="chooseMedia('album')" @emoji="showEmoji" @send="submit">
           <template v-if="reply" #reply>
             <view class="spot-discussion__reply">
-              <text class="spot-discussion__excerpt">{{ reply.body || '[图片]' }}</text>
+              <text class="spot-discussion__excerpt" :max-lines="2">{{ reply.body || '[图片]' }}</text>
               <MobileAction class="text-action" :disabled="busy" @click="cancelReply">取消回复</MobileAction>
             </view>
           </template>
@@ -372,14 +372,31 @@ async function remove() {
 .spot-discussion { padding: 12px 16px 16px; gap: 4px; }
 .spot-discussion__context { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
 .spot-discussion__context .caption { max-width: 100%; }
-.spot-discussion__title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.spot-discussion__title {
+  /* #ifndef APP && VUE3-VAPOR */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  /* #endif */
+  overflow: hidden;
+}
 .spot-discussion__reply {
   min-width: 0;
   padding-inline-start: 10px;
   border-inline-start: 2px solid var(--line);
   color: var(--reed);
 }
-.spot-discussion__excerpt { min-width: 0; flex: 1 1 8rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fishing-label-size); }
+.spot-discussion__excerpt {
+  /* #ifndef APP && VUE3-VAPOR */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  /* #endif */
+  min-width: 0;
+  flex: 1 1 8rem;
+  overflow: hidden;
+  font-size: var(--fishing-label-size);
+}
 .spot-discussion__reply { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .spot-discussion__reply .text-action { flex: none; margin-inline-start: auto; }
 .spot-discussion__composer {

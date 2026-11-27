@@ -54,7 +54,7 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
       @click="open"
     >
       <text v-if="post.title.trim()" class="heading">{{ post.title }}</text>
-      <text v-if="post.body.trim()" class="body post-card__summary">{{ post.body }}</text>
+      <text v-if="post.body.trim()" class="body post-card__summary" :max-lines="3">{{ post.body }}</text>
     </MobileAction>
     <FishingPhotos
       v-if="post.media.length"

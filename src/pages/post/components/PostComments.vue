@@ -392,7 +392,7 @@ async function reload() {
       <template v-if="replyId" #reply><view class="post-comments__replying row row--between row--wrap">
         <view class="stack stack--tight post-comments__reply">
           <text class="name">{{ reply ? `回复 ${reply.author.nickname}` : '回复对象待确认' }}</text>
-          <text v-if="reply" class="caption post-comments__excerpt">{{ reply.body || (reply.media?.some(asset => asset.kind === 'video') ? '[附件]' : '[图片]') }}</text>
+          <text v-if="reply" class="caption post-comments__excerpt" :max-lines="2">{{ reply.body || (reply.media?.some(asset => asset.kind === 'video') ? '[附件]' : '[图片]') }}</text>
           <text v-if="!reply" class="caption">原评论暂未显示，请重新选择或取消回复，已写内容会保留。</text>
         </view>
         <MobileAction class="text-action" :disabled="busy" @click="cancelReply"
@@ -475,6 +475,15 @@ async function reload() {
 /* #endif */
 .post-comments__replying { gap: 8px; color: var(--reed); }
 .post-comments__reply { min-width: 0; flex: 1 1 8rem; }
-.post-comments__excerpt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; }
+.post-comments__excerpt {
+  /* #ifndef APP && VUE3-VAPOR */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  /* #endif */
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
 .post-comments__replying .text-action { flex: none; align-self: flex-start; margin-inline-start: auto; }
 </style>

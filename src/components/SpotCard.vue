@@ -188,18 +188,30 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 }
 .spot-card__tags {
   display: flex;
+  /* #ifndef APP && VUE3-VAPOR */
   flex: 1 1 min-content;
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  flex: 1;
+  /* #endif */
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  /* #ifndef APP && VUE3-VAPOR */
   min-width: min-content;
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  min-width: 0;
+  /* #endif */
 }
 .spot-card__type {
   display: inline-flex;
   flex: none;
   align-items: center;
   gap: 6px;
+  /* #ifndef APP && VUE3-VAPOR */
   min-width: max-content;
+  /* #endif */
 }
 .spot-card__tags .badge {
   white-space: nowrap;
@@ -210,7 +222,9 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
   align-items: center;
   justify-content: center;
   min-height: var(--spot-tag-height);
-  font: 1.375rem/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: var(--mobile-type-value, 22px);
+  line-height: 1;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 }
 .spot-card__recommendation-tag {
   background: var(--inset);
@@ -245,6 +259,7 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 .spot-card--prohibited {
   background: transparent;
 }
+/* #ifndef APP && VUE3-VAPOR */
 .spot-card--prohibited::before {
   content: '';
   position: absolute;
@@ -255,6 +270,10 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
   opacity: 0.038;
   pointer-events: none;
 }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.spot-card--prohibited { background: var(--inset); }
+/* #endif */
 .spot-card--prohibited .spot-card__body {
   --reed: var(--ink);
   --lake: var(--ink);

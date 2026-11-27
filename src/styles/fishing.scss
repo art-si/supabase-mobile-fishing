@@ -411,9 +411,11 @@
     gap: 14px;
   }
   .post-card__summary {
+    /* #ifndef APP && VUE3-VAPOR */
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
+    /* #endif */
     overflow: hidden;
   }
   .fishing-page .mobile-media-gallery .mobile-media-gallery__status,
@@ -421,8 +423,14 @@
     display: none;
   }
   .post-actions {
+    /* #ifndef APP && VUE3-VAPOR */
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* #endif */
+    /* #ifdef APP && VUE3-VAPOR */
+    display: flex;
+    flex-direction: row;
+    /* #endif */
     border-top: 1px solid var(--line);
     padding-top: 6px;
   }
@@ -438,7 +446,7 @@
     font-size: var(--fishing-caption-size);
     color: var(--discussion-name);
   }
-  .post-actions .mobile-action text {
+  .discussion-action__label {
     min-width: 0;
     overflow-wrap: anywhere;
   }

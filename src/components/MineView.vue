@@ -73,7 +73,7 @@ defineExpose({ refresh: load })
           <text class="heading mine-profile__name">{{
             auth.signedIn ? data?.profile.nickname || '钓友' : '登录/注册'
           }}</text>
-          <text v-if="data?.profile.bio || !auth.signedIn" class="muted mine-profile__bio">{{
+          <text v-if="data?.profile.bio || !auth.signedIn" class="muted mine-profile__bio" :max-lines="2">{{
             data?.profile.bio || '同步收藏、钓位与出钓记录'
           }}</text>
         </view>
@@ -136,9 +136,11 @@ defineExpose({ refresh: load })
   overflow-wrap: anywhere;
 }
 .mine-profile__bio {
+  /* #ifndef APP && VUE3-VAPOR */
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  /* #endif */
   overflow: hidden;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
