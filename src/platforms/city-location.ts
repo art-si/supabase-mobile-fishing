@@ -1,14 +1,27 @@
 import { cityOption } from '@/domain/cities'
+// #ifdef APP && VUE3-VAPOR
+import { captureEntryLocation } from './entry-location'
+import { describeReportLocation } from './report-location'
+// #endif
 // #ifdef H5
 import { locate, loadAmap, timed } from './amap'
 // #endif
 let supported = false
-// #ifdef H5
+// #ifdef H5 || VUE3-VAPOR
 supported = true
 // #endif
 export const canLocateCity = supported
 /** Resolve only the administrative city; coordinates are never saved to the profile. */
 export async function locateCity() {
+  // #ifdef APP && VUE3-VAPOR
+  if (canLocateCity) {
+    const fix = await captureEntryLocation()
+    const place = await describeReportLocation([fix.longitude, fix.latitude])
+    const option = [place.city, place.district, place.province].map(cityOption).find(Boolean)
+    if (option) return option.id
+    throw new Error('无法识别所在城市，请手动选择。')
+  }
+  // #endif
   // #ifdef H5
   if (canLocateCity) {
     const { point } = await locate()

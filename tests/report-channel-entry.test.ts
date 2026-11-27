@@ -20,6 +20,7 @@ test('the agency picker offers scoped destinations with an actionable method on 
  const now=Date.parse('2026-11-22T12:00:00+08:00')
  const caidian=matchingReportChannels('湖北省','武汉市','蔡甸区',now,{category:'electric',areaCode:'027'})
  const h5=reportAgencyOptions(caidian,'h5'), mp=reportAgencyOptions(caidian,'weixin')
+ assert.deepEqual(reportAgencyOptions(caidian,'native'), h5)
  assert.equal(h5[0].channel.id,'caidian-fishery')
  assert.deepEqual(h5[0].actions.filter(a=>a.kind==='phone').map(a=>a.number),['027-84995835','027-84993165'])
  assert.equal(h5.at(-1)?.channel.value,'027-12345')

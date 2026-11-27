@@ -8,6 +8,10 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "build:x:web": "mobile-pro x build web",
+    "build:x:mp-weixin": "mobile-pro x build mp-weixin && node scripts/check-miniapp-package.mjs --x",
+    "build:x:app-android": "mobile-pro x build app-android",
+    "build:x:app-ios": "mobile-pro x build app-ios",
     "brand:generate": "tsx scripts/generate-brand.mjs",
     "prepare:core": "mobile-pro prepare",
     "dev:h5": "mobile-pro uni -p h5 --host 0.0.0.0 --port 5178",

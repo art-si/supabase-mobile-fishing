@@ -3,7 +3,7 @@ import { RealtimeClient, type RealtimeClientOptions } from '@supabase/realtime-j
 import { createLiveUpdates } from '@/domain/live-updates'
 import { config, backendReady } from '@/config'
 import { accessToken, session, sessionScope } from '@/services/session'
-// #ifdef MP-WEIXIN
+// #ifdef MP-WEIXIN || VUE3-VAPOR
 import 'core-js/actual/url'
 import { createUniWebSocket } from '@mobile-core/uni-websocket'
 // #endif
@@ -45,7 +45,7 @@ const updates = createLiveUpdates((userId, current, notify) => {
           throw new Error('Realtime client is receive-only')
         }
       }
-      // #ifdef MP-WEIXIN
+      // #ifdef MP-WEIXIN || VUE3-VAPOR
       options.transport = createUniWebSocket((options) => uni.connectSocket(options))
       // #endif
       client = new RealtimeClient(`${config.supabaseUrl}/realtime/v1`, options)

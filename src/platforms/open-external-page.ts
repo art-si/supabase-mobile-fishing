@@ -1,9 +1,16 @@
+// #ifdef APP && VUE3-VAPOR
+import { openNativeWebsite } from '@mobile-core/external-links'
+// #endif
 // #ifdef H5
 import { Capacitor } from '@capacitor/core'
 import { Browser } from '@capacitor/browser'
 // #endif
 
 export async function openExternalPage(url: string): Promise<'opened' | 'copied'> {
+  // #ifdef APP && VUE3-VAPOR
+  await openNativeWebsite(url)
+  return 'opened'
+  // #endif
   // #ifdef H5
   if (Capacitor.isNativePlatform()) await Browser.open({ url })
   else window.open(url, '_blank', 'noopener,noreferrer')

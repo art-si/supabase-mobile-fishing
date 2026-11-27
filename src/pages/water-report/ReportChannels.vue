@@ -119,11 +119,11 @@ function contactSaved(contact:ReportEmailContact){
  emailOpen.value=false
  if(emailChannel.value)emailConfirm.value=true
 }
-function sendEmail(){
+async function sendEmail(){
  if(!emailChannel.value?.email||!emailContact.value||!auth.signedIn)return
  pickerOpen.value=false
  try{
-  const opened=openReportMail(reportMailto(emailChannel.value.email,emailContact.value,submissionReport.value))
+  const opened=await openReportMail(reportMailto(emailChannel.value.email,emailContact.value,submissionReport.value))
   feedback.value=opened?'已请求打开邮箱，请选择自己的发件账户并确认发送。图片、视频需另行添加；本应用无法确认邮件是否发出。':'此端不能打开系统邮箱，请复制邮箱和文字材料，到自己的邮箱中发送。'
  }catch{feedback.value='未能打开邮箱，请复制邮箱和文字材料后手动发送。'}
 }

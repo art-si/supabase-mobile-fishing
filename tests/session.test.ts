@@ -156,6 +156,7 @@ function appHarness(api: Record<string, any>) {
       entryLocationReady: ref(true)
     },
     '@mobile-core/app-foreground': { createAppForeground },
+    '@mobile-core/native-icon-font': { useNativeIconFont() {} },
     '@/stores/appearance': {
       watchSystemAppearance() {},
       useAppearanceStore: () => ({

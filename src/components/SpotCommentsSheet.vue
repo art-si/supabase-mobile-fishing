@@ -1,7 +1,3 @@
-<script lang="ts">
-let commentSheetSequence = 0
-</script>
-
 <script setup lang="ts">
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 
@@ -36,7 +32,7 @@ const props = defineProps<{ target: string; title: string }>()
 const emit = defineEmits<{ summary: [value: SpotCommunitySummary] }>()
 const auth = useAuthStore()
 const theme = useAppearanceStore()
-const field = `spot-comment-${++commentSheetSequence}`
+const field = `spot-comment-${createId()}`
 const emojiTrigger = `${field}-emoji`
 const items = ref<SpotDiscussion[]>([])
 const next = ref<string | null>(null)

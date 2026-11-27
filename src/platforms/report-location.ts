@@ -3,13 +3,15 @@ import { districtOptions } from '@/domain/regions'
 import { lookupMapRegion } from '@/services/amap'
 // #ifdef MP-WEIXIN
 import { entryPosition, waitForEntryLocation } from '@/services/entry-location'
+// #endif
+// #ifdef MP-WEIXIN || APP
 import { captureEntryLocation } from './entry-location'
 // #endif
 // #ifdef H5
 import { locate,loadAmap,timed } from './amap'
 // #endif
 let supported=false
-// #ifdef H5 || MP-WEIXIN
+// #ifdef H5 || MP-WEIXIN || VUE3-VAPOR
 supported=true
 // #endif
 export const canLocateReport=supported
@@ -22,6 +24,12 @@ export async function locateReport(){
   await waitForEntryLocation()
   const position=entryPosition.value ?? await captureEntryLocation()
   return describeReportLocation([position.longitude,position.latitude])
+ }
+ // #endif
+ // #ifdef APP && VUE3-VAPOR
+ if (canLocateReport) {
+   const fix = await captureEntryLocation()
+   return describeReportLocation([fix.longitude, fix.latitude])
  }
  // #endif
  // #ifdef H5

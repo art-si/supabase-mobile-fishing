@@ -1,0 +1,20 @@
+{
+  "nativeLinks": true,
+  "manifest": {
+    "app-android": { "distribute": { "modules": { "uni-location": { "system": {} } } } },
+    "app-ios": { "distribute": { "modules": { "uni-location": { "system": {} } } } }
+  },
+  "platforms": [
+    "web",
+    "mp-weixin",
+    "app-android",
+    "app-ios"
+  ],
+  "clientSourceRoots": [
+    "supabase/functions/_shared"
+  ],
+  "nativeCredentials": {
+    "module": "services/native-credentials.ts",
+    "implementation": "x/native-credentials.ts"
+  }
+}

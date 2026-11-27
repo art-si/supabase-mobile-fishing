@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// #ifdef APP && VUE3-VAPOR
+import { useNativeIconFont } from '@mobile-core/native-icon-font'
+useNativeIconFont()
+// #endif
 import { onUnmounted, watch } from 'vue'
 import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
 import { useAuthStore } from '@/stores/auth'

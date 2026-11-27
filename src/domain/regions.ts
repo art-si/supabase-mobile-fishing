@@ -1,12 +1,18 @@
 import catalog from './data/districts.json'
 import { cityOptions } from './cities'
 import type { MobileDistrictOption } from '@mobile-core/city-options'
-// Store names once in the miniapp package; enrich from the shared city catalog at runtime.
-const citiesById=new Map(cityOptions.map(city=>[city.id,city]))
-export const districtOptions: readonly MobileDistrictOption[]=catalog.flatMap(([id,name,cityId])=>{
- const city=citiesById.get(cityId!)
- return city?[{id:id!,name:name!,provinceId:city.provinceId,province:city.province,cityId:city.id,city:city.name}]:[]
-})
+// Districts share a city key in the packaged catalog. Keep the picker in city catalog order.
+const districtsByCity: Readonly<Record<string, string[][]>> = catalog
+export const districtOptions: readonly MobileDistrictOption[] = cityOptions.flatMap((city) =>
+  (districtsByCity[city.id] ?? []).map(([id, name]) => ({
+    id: id!,
+    name: name!,
+    provinceId: city.provinceId,
+    province: city.province,
+    cityId: city.id,
+    city: city.name
+  }))
+)
 export interface RegionNames {province:string;city:string;district:string}
 export function regionId(region:RegionNames){
  const district=districtOptions.find(item=>item.province===region.province&&item.name===region.district&&(!region.city||item.city===region.city))

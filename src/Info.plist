@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSCameraUsageDescription</key>
+  <string>仅在你点击拍照，为评论、渔获或钓位拍摄照片时使用相机。</string>
+  <key>NSPhotoLibraryUsageDescription</key>
+  <string>仅在你主动选择照片发布或记录出钓时读取所选照片。</string>
+  <key>NSPhotoLibraryAddUsageDescription</key>
+  <string>仅在你主动保存照片到相册时添加照片。</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>使用钓友集时获取位置，用于识别所在城市和显示附近的钓位、水域及距离。</string>
+  <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+  <string>使用钓友集时获取位置，用于识别所在城市和显示附近的钓位、水域及距离。</string>
+</dict>
+</plist>

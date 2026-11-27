@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { systemIsDark, watchSystemTheme } from '@mobile-core/system-appearance'
 import {
   FISHING_SKINS,
   SKIN_STORAGE_KEY,
@@ -15,16 +16,8 @@ function savedSkin() {
     return 'lake' as const
   }
 }
-function systemDark() {
-  // #ifdef H5
-  return window.matchMedia('(prefers-color-scheme: dark)').matches
-  // #endif
-  // #ifndef H5
-  return uni.getAppBaseInfo().theme === 'dark'
-  // #endif
-}
 export const useAppearanceStore = defineStore('fishing-appearance', {
-  state: () => ({ skin: savedSkin(), dark: systemDark(), saveFailed: false }),
+  state: () => ({ skin: savedSkin(), dark: systemIsDark(), saveFailed: false }),
   getters: {
     palette: (state) => fishingPalette(state.skin, state.dark),
     name: (state) => FISHING_SKINS.find((skin) => skin.id === state.skin)!.name,
@@ -41,18 +34,17 @@ export const useAppearanceStore = defineStore('fishing-appearance', {
       }
     },
     refreshSystem() {
-      this.dark = systemDark()
+      this.dark = systemIsDark()
     }
   }
 })
 let listening = false
 export function watchSystemAppearance() {
   if (listening) return
-  listening = true
   const theme = useAppearanceStore()
+  watchSystemTheme(() => theme.refreshSystem())
+  listening = true
   // #ifdef H5
-  const media = window.matchMedia('(prefers-color-scheme: dark)')
-  media.addEventListener('change', () => theme.refreshSystem())
   const paintCanvas = () => {
     const palette = theme.palette
     document.documentElement.style.setProperty('--fishing-canvas', palette.mist)
@@ -62,8 +54,5 @@ export function watchSystemAppearance() {
   }
   theme.$subscribe(paintCanvas, { detached: true, flush: 'sync' })
   paintCanvas()
-  // #endif
-  // #ifndef H5
-  uni.onThemeChange(() => theme.refreshSystem())
   // #endif
 }

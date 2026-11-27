@@ -19,12 +19,20 @@ staticRoot = `${import.meta.env.BASE_URL}static`
 const source = computed(
   () => `${staticRoot}/brand/fish-${theme.skin}-${theme.dark ? 'dark' : 'light'}-${props.tone}`
 )
+const dimensions = computed(() => {
+  // #ifdef APP && VUE3-VAPOR
+  return { width: props.size + 'px', height: props.size * 0.6 + 'px' }
+  // #endif
+  // #ifndef VUE3-VAPOR
+  return { '--fish-size': props.size + 'px' }
+  // #endif
+})
 </script>
 <template>
   <view
     class="fish-mark"
     :class="{ 'fish-mark--swimming': swimming }"
-    :style="{ '--fish-size': `${size}px` }"
+    :style="dimensions"
     aria-hidden="true"
   >
     <!-- #ifdef H5 -->
@@ -48,3 +56,15 @@ const source = computed(
     <!-- #endif -->
   </view>
 </template>
+<style scoped>
+/* #ifdef APP && VUE3-VAPOR */
+.fish-mark { position: relative; flex-shrink: 0; }
+.fish-mark__body, .fish-mark__tail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+/* #endif */
+</style>

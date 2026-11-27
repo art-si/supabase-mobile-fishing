@@ -1,4 +1,7 @@
 import type { LocationCoordinates } from '@mobile-core/location'
+// #ifdef APP && VUE3-VAPOR
+import { captureNativeGcj02, nativeLocationPermission } from '@mobile-core/location'
+// #endif
 // #ifdef H5
 import { captureBrowserGcj02, captureCapacitorGcj02 } from '@mobile-core/location'
 import { Capacitor } from '@capacitor/core'
@@ -70,6 +73,9 @@ export async function readEntryPermission(
   const value = permissions['scope.userFuzzyLocation']
   return value === true ? 'granted' : value === false ? 'denied' : 'prompt'
   // #endif
+  // #ifdef APP && VUE3-VAPOR
+  return nativeLocationPermission()
+  // #endif
 }
 
 export async function captureEntryLocation(): Promise<EntryLocation> {
@@ -113,5 +119,10 @@ export async function captureEntryLocation(): Promise<EntryLocation> {
       }
     })
   })
+  // #endif
+  // #ifdef APP && VUE3-VAPOR
+  const fix = await captureNativeGcj02()
+  return { longitude: fix.longitude, latitude: fix.latitude, accuracyM: fix.accuracyM,
+    crs: 'GCJ-02', coarse: (fix.accuracyM ?? 0) >= 1000 || uni.getAppAuthorizeSetting().locationAccuracy === 'reduced' }
   // #endif
 }

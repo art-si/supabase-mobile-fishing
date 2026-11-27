@@ -1,6 +1,9 @@
-import type { ReportEntry } from '@/domain/report-channel-entry'
+import type { ReportEntry, ReportEntryPlatform } from '@/domain/report-channel-entry'
 import { openExternalPage } from './open-external-page'
-export let reportEntryPlatform:'h5'|'weixin'='weixin'
+export let reportEntryPlatform: ReportEntryPlatform = 'weixin'
+// #ifdef APP && VUE3-VAPOR
+reportEntryPlatform = 'native'
+// #endif
  // #ifdef H5
  reportEntryPlatform='h5'
  // #endif

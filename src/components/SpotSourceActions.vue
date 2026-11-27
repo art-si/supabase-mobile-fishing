@@ -8,7 +8,7 @@ import { leadSourceName, type LeadSource } from '../../supabase/functions/_share
 defineProps<{ sources: readonly LeadSource[] }>()
 const feedback = ref('')
 let sourceAction = '打开'
-// #ifndef H5
+// #ifdef MP-WEIXIN
 sourceAction = '复制'
 // #endif
 

@@ -20,6 +20,22 @@ import { useAuthStore } from '@/stores/auth'
 import { sessionNotice, sessionReady } from '@/services/session'
 const theme = useAppearanceStore()
 const auth = useAuthStore()
+const nativePageStyle = computed(() => {
+  // #ifdef APP && VUE3-VAPOR
+  const { mist, paper, ink, reed, lake, onLake, line } = theme.palette
+  return {
+    minHeight: '100%', backgroundColor: mist, color: ink,
+    '--mist': mist, '--paper': paper, '--ink': ink, '--reed': reed, '--lake': lake,
+    '--mobile-workspace-canvas': mist, '--mobile-workspace-surface': paper,
+    '--mobile-workspace-ink': ink, '--mobile-workspace-muted': reed,
+    '--mobile-workspace-accent': lake, '--mobile-workspace-on-accent': onLake,
+    '--mobile-workspace-line': line
+  }
+  // #endif
+  // #ifndef VUE3-VAPOR
+  return {}
+  // #endif
+})
 const props = defineProps<{
   title: string
   subtitle?: string
@@ -39,6 +55,7 @@ defineEmits<{ action: [] }>()
 <template>
   <wd-config-provider :theme="theme.dark ? 'dark' : 'light'" :theme-vars="theme.variables">
     <MobileWorkspace
+      :style="nativePageStyle"
       :container-class="[
         'page',
         'fishing-page',
@@ -148,4 +165,8 @@ defineEmits<{ action: [] }>()
   line-height: 1.25;
   letter-spacing: var(--mobile-header-title-spacing, normal);
 }
+/* #ifdef APP && VUE3-VAPOR */
+.fishing-wordmark { flex-direction: row; align-items: center; gap: 8px; }
+.fishing-shell-title { font-size: 26px; font-weight: 700; }
+/* #endif */
 </style>
