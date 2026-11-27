@@ -104,22 +104,20 @@ export function checkEntryLocation(interactive = false) {
 }
 
 export async function retryEntryLocation() {
-  // #ifdef APP && VUE3-VAPOR
   if (status.value === 'denied') {
+    // #ifdef APP && VUE3-VAPOR
     uni.openAppAuthorizeSetting({
       fail: () => uni.showToast({ title: '请在系统设置中允许钓友集访问位置', icon: 'none' })
     })
     return
-  }
-  // #endif
-  // #ifdef MP-WEIXIN
-  if (status.value === 'denied') {
+    // #endif
+    // #ifdef MP-WEIXIN
     try {
       await uni.openSetting()
     } catch {
       return
     }
+    // #endif
   }
-  // #endif
   await checkEntryLocation(true)
 }

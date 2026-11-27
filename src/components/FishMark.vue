@@ -23,7 +23,7 @@ const dimensions = computed(() => {
   // #ifdef APP && VUE3-VAPOR
   return { width: props.size + 'px', height: props.size * 0.6 + 'px' }
   // #endif
-  // #ifndef VUE3-VAPOR
+  // #ifndef APP && VUE3-VAPOR
   return { '--fish-size': props.size + 'px' }
   // #endif
 })
