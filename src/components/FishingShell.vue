@@ -22,19 +22,30 @@ const theme = useAppearanceStore()
 const auth = useAuthStore()
 const nativePageStyle = computed(() => {
   // #ifdef APP && VUE3-VAPOR
-  const { mist, paper, ink, reed, lake, onLake, line } = theme.palette
+  const { mist, paper, inset, ink, reed, lake, lakeRgb, lakeSoft, onLake, line, danger, float, floatSoft, discussionName } = theme.palette
   return {
     minHeight: '100%', backgroundColor: mist, color: ink,
-    '--mist': mist, '--paper': paper, '--ink': ink, '--reed': reed, '--lake': lake,
+    '--mist': mist, '--paper': paper, '--inset': inset, '--ink': ink, '--reed': reed,
+    '--lake': lake, '--lake-rgb': lakeRgb, '--lake-soft': lakeSoft, '--on-lake': onLake,
+    '--line': line, '--danger': danger, '--float': float, '--float-soft': floatSoft,
+    '--discussion-name': discussionName,
+    '--tms-primary': lake, '--tms-primary-strong': lake, '--tms-primary-soft': lakeSoft,
+    '--tms-bg': mist, '--tms-surface': paper, '--tms-surface-soft': inset,
+    '--tms-text': ink, '--tms-text-strong': ink, '--tms-muted': reed,
+    '--tms-line': line, '--tms-line-subtle': line, '--tms-red-strong': danger,
     '--mobile-workspace-canvas': mist, '--mobile-workspace-surface': paper,
     '--mobile-workspace-ink': ink, '--mobile-workspace-muted': reed,
     '--mobile-workspace-accent': lake, '--mobile-workspace-on-accent': onLake,
-    '--mobile-workspace-line': line
+    '--mobile-workspace-line': line,
+    '--mobile-header-background': mist, '--mobile-header-title-size': '20px',
+    '--mobile-header-foreground': ink, '--mobile-header-meta-color': reed,
+    '--mobile-header-accessory-background': paper, '--mobile-header-accessory-color': lake,
+    '--mobile-header-accessory-border': line, '--mobile-header-pressed-background': lakeSoft,
+    '--mobile-field-background': paper, '--mobile-field-line': line,
+    '--mobile-field-error': danger, '--tms-control-height': '48px'
   }
   // #endif
-  // #ifndef VUE3-VAPOR
   return {}
-  // #endif
 })
 const props = defineProps<{
   title: string

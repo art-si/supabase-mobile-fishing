@@ -432,13 +432,16 @@ function switchPassword() {
                 required
               />
               <view v-if="!passwordMode" class="login-code-block">
+                <!-- #ifndef APP -->
                 <label class="login-code-label" for="code-input" @click="focusField('code')"
                   >短信验证码</label
                 >
+                <!-- #endif -->
                 <view class="login-code-row">
                   <MobileField
                     ref="codeControl"
                     v-model="code"
+                    class="login-code-field"
                     field="code"
                     label="短信验证码"
                     inputmode="numeric"
@@ -555,12 +558,12 @@ function switchPassword() {
             <text v-if="error" class="error" role="alert">{{ error }}</text>
             <MobileAction
               v-if="showCredentials"
-              class="primary"
+              class="primary login-submit"
               :disabled="busy || verifyRemaining > 0"
               :loading="activity === 'login'"
               :aria-busy="activity === 'login' || undefined"
               @click="login"
-              >{{
+              ><text class="login-submit__label">{{
                 activity === 'login'
                   ? '正在登录…'
                   : verifyRemaining
@@ -570,7 +573,7 @@ function switchPassword() {
                       : passwordMode
                         ? '登录'
                         : '登录 / 注册'
-              }}</MobileAction>
+              }}</text></MobileAction>
             <text v-if="showCredentials" class="caption login-privacy-note">{{
               canSendSms ? '手机号仅用于登录，不公开展示' : '短信注册和找回密码暂不可用。'
             }}</text>
@@ -582,10 +585,10 @@ function switchPassword() {
               >{{ passwordMode ? '使用短信验证码登录' : '使用密码登录' }}</MobileAction>
             <MobileAction
               v-if="!showCredentials"
-              class="primary"
+              class="primary login-submit"
               :disabled="busy"
               @click="native"
-              >{{ activity === 'other' ? '正在验证…' : '本机号码一键登录' }}</MobileAction>
+              ><text class="login-submit__label">{{ activity === 'other' ? '正在验证…' : '本机号码一键登录' }}</text></MobileAction>
             <MobileAction
               v-if="operatorEntry && canPasswordLogin"
               class="text-action login-switch"
@@ -844,4 +847,31 @@ function switchPassword() {
     padding-top: 8px;
   }
 }
+/* #ifdef APP && VUE3-VAPOR */
+.login-content { padding-top: 12px; padding-bottom: 20px; }
+.login-brand { flex-direction: row; margin-bottom: 16px; }
+.login-brand-name { margin-left: 10px; font-size: 16px; font-weight: 700; }
+.login-heading-group { margin-bottom: 16px; }
+.login-title { font-size: 20px; font-weight: 700; }
+.login-description { margin-top: 4px; font-size: 16px; }
+.login-password-options { flex-direction: row; }
+.login-code-row { flex-direction: row; align-items: flex-end; }
+.login-code-field { flex: 1; min-width: 0; margin-right: 12px; }
+.login-send {
+  flex: 0 0 auto;
+  min-width: 108px;
+  min-height: 48px;
+  margin-bottom: 12px;
+  padding-left: 12px;
+  padding-right: 12px;
+  border-radius: 12px;
+  background-color: var(--lake-soft);
+}
+.login-agreement { margin-bottom: 8px; }
+.login-consent-row, .login-consent-copy, .login-legal-links, .login-support-actions { flex-direction: row; }
+.login-submit { min-height: 48px; border-radius: 12px; background-color: var(--lake); }
+.login-submit__label { color: var(--on-lake); font-size: 14px; font-weight: 700; }
+.login-privacy-note { margin-top: 8px; font-size: 13px; }
+.login-support { margin-top: 16px; }
+/* #endif */
 </style>
