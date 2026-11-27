@@ -134,6 +134,8 @@ async function startPostLocation() {
 
 function selectLocation() {
   if (!available.value || !auth.requireLogin()) return
+  // Web Vapor may remount this editor when navigating back from the map.
+  if (!editor.editing.value && !persistDraft()) return
   locationVersion++
   locationBusy.value = false
   pickMap('water', { draftId: draft.value.id, scope: sessionScope.value })
@@ -142,6 +144,9 @@ function receiveLocation() {
   if (!available.value) return
   const place = consumeSelection({ draftId: draft.value.id, scope: sessionScope.value })
   if (!place || place.kind !== 'water') return
+  locationVersion++
+  locationBusy.value = false
+  attemptedLocationDraft = draft.value.id
   draft.value.location_label = place.name.slice(0, 80)
   draft.value.location_longitude = Math.round(place.longitude / 0.02) * 0.02
   draft.value.location_latitude = Math.round(place.latitude / 0.02) * 0.02
@@ -305,19 +310,17 @@ onLoad(async (options) => {
       ? '已沿用鱼种、钓法和饵料。日期为今天，请记录本次鱼情。'
       : '已生成独立草稿。请检查正文，分享范围默认公开。照片和位置未带入。'
 })
-watch(
-  [draft, detailsOpen],
-  () => {
-    if (!editor.editing.value && !saved.value && available.value && !resetting.value) {
-      try {
-        uni.setStorageSync(draftKey.value, { ...draft.value, detailsExpanded: detailsOpen.value })
-      } catch {
-        error.value = '设备存储不足，草稿暂时无法自动保存'
-      }
-    }
-  },
-  { deep: true }
-)
+function persistDraft() {
+  if (editor.editing.value || saved.value || !available.value || resetting.value) return false
+  try {
+    uni.setStorageSync(draftKey.value, { ...draft.value, detailsExpanded: detailsOpen.value })
+    return true
+  } catch {
+    error.value = '设备存储不足，草稿暂时无法自动保存'
+    return false
+  }
+}
+watch([draft, detailsOpen], persistDraft, { deep: true })
 onShow(() => {
   pageVisible.value = true
   // #ifdef MP-WEIXIN
@@ -332,6 +335,7 @@ onShow(() => {
 watch(
   () => [draft.value.id, mode.value, available.value],
   () => {
+    if (pageVisible.value) receiveLocation()
     void startPostLocation()
   },
   { flush: 'post' }
