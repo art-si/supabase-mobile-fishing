@@ -1,6 +1,7 @@
 @use '@mobile-core/styles/typography.scss';
 
 @mixin tokens() {
+  @include typography.web-text-inheritance();
   :root,
   page,
   .fishing-page,
