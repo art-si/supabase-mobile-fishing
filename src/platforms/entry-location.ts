@@ -24,6 +24,7 @@ export type EntryPermission =
   | 'unsupported'
   | 'not-enabled'
   | 'devtools-unavailable'
+  | 'service-off'
   | 'unavailable'
 export type EntryLocation = LocationCoordinates & { crs: 'GCJ-02'; coarse: boolean }
 
@@ -78,7 +79,7 @@ export async function readEntryPermission(
   // #endif
 }
 
-export async function captureEntryLocation(): Promise<EntryLocation> {
+export async function captureEntryLocation(requestLocationService = false): Promise<EntryLocation> {
   // #ifdef H5
   if (Capacitor.isNativePlatform()) {
     const { Geolocation } = await import('@capacitor/geolocation')
@@ -121,7 +122,7 @@ export async function captureEntryLocation(): Promise<EntryLocation> {
   })
   // #endif
   // #ifdef APP && VUE3-VAPOR
-  const fix = await captureNativeGcj02()
+  const fix = await captureNativeGcj02({ requestLocationService })
   const coarse = (fix.accuracyM ?? 0) >= 1000 ||
     (fix.reducedAccuracy ?? (uni.getAppAuthorizeSetting().locationAccuracy === 'reduced'))
   return { longitude: fix.longitude, latitude: fix.latitude, accuracyM: fix.accuracyM, crs: 'GCJ-02', coarse }

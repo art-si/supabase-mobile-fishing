@@ -25,6 +25,7 @@ const messages: Partial<Record<typeof entryLocationStatus.value, string>> = {
   insecure: '请用安全链接（HTTPS）重新打开钓友集。',
   unsupported: '请在支持位置权限的设备上重新打开钓友集。',
   'not-enabled': '附近钓位与水域查询暂时无法使用，请稍后重新检查。',
+  'service-off': '开启系统定位服务后，即可查看附近钓位和水域。',
   'devtools-unavailable': '电脑调试器未能提供位置，请使用手机微信扫描预览码验证定位。',
   unavailable: '位置获取失败，请稍后重新尝试。'
 }
@@ -33,6 +34,7 @@ const titles: Partial<Record<typeof entryLocationStatus.value, string>> = {
   insecure: '当前链接无法定位',
   unsupported: '当前环境无法定位',
   'not-enabled': '位置服务暂未开放',
+  'service-off': '系统定位服务已关闭',
   'devtools-unavailable': '请使用手机验证定位',
   unavailable: '暂时无法获取位置'
 }
@@ -51,6 +53,8 @@ const action = computed(() => {
       return '请求位置权限'
     case 'unavailable':
       return '重新定位'
+    case 'service-off':
+      return '开启定位服务'
     default:
       return '重新检查'
   }

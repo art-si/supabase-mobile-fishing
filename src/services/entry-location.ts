@@ -58,6 +58,7 @@ export function checkEntryLocation(interactive = false) {
   if (!started) return Promise.resolve()
   if (pending) return pending
   const attempt = ++revision
+  const requestLocationService = interactive && status.value === 'service-off'
   if (!entryLocationReady.value) status.value = 'checking'
   pending = (async () => {
     try {
@@ -71,7 +72,7 @@ export function checkEntryLocation(interactive = false) {
         block(permission === 'unknown' ? 'prompt' : permission)
         return
       }
-      const next = await captureEntryLocation()
+      const next = await captureEntryLocation(requestLocationService)
       if (attempt !== revision) return
       if (!validCoordinates(next.longitude, next.latitude)) {
         block('unavailable')
@@ -84,7 +85,12 @@ export function checkEntryLocation(interactive = false) {
       gate = undefined
     } catch (error) {
       if (attempt !== revision) return
-      const message = error instanceof Error ? error.message : ''
+      const message = typeof error === 'string' ? error
+        : error && typeof error === 'object' && 'message' in error ? String(error.message) : ''
+      if (message === 'LOCATION_SERVICE_OFF') {
+        block('service-off')
+        return
+      }
       block(
         message === 'LOCATION_DEVTOOLS_UNAVAILABLE'
           ? 'devtools-unavailable'

@@ -173,7 +173,7 @@ test('mini-program gallery image/video and retry actions consult the ancestor gu
   let allowed = false, imageOpens = 0
   const media = [{ id: 'image', kind: 'image', url: 'wxfile://isolated/image.png' }, { id: 'video', kind: 'video', url: 'wxfile://isolated/video.mp4', poster: 'wxfile://isolated/poster.png' }]
   let source = readFileSync(resolve(resolveMobileProRoot(), 'packages/mobile-core/src/components/MobileMediaGallery.vue'), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]
-  source = source.replace(/\/\/ #ifdef H5[\s\S]*?\/\/ #endif/g, '').replace(/\/\/ #ifndef MP-WEIXIN[\s\S]*?\/\/ #endif/g, '')
+  source = source.replace(/\/\/ #ifdef (?:H5|APP)\b[\s\S]*?\/\/ #endif/g, '').replace(/\/\/ #ifndef MP-WEIXIN[\s\S]*?\/\/ #endif/g, '')
   const modules: Record<string, unknown> = {
     vue: { ...vue, onBeforeUnmount: () => {} }, '@dcloudio/uni-app': { onHide: () => {}, onShow: () => {} },
     '../action-keyboard': {}, './MobileIcon.vue': {}, './MobileImagePreview.vue': {}, './MobileVideoViewer.vue': {},

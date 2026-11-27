@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import * as vue from 'vue'
 
 // Exercise the actual mini-program adapter without calling WeChat or using GPS.
 function nativeSource(source: string) {
@@ -78,6 +79,35 @@ test('WeChat user denial retains the separate permission recovery path', async (
 test('WeChat successful coordinates keep their platform coordinate system and coarse precision', async () => {
   const result = await harness({ longitude: 114.3, latitude: 30.5 })()
   assert.deepEqual({ ...result }, { longitude: 114.3, latitude: 30.5, crs: 'GCJ-02', coarse: true })
+})
+
+test('a disabled system switch is explained and opens its system prompt only after an explicit retry', async () => {
+  const requests: boolean[] = []
+  const exports: Record<string, any> = {}
+  const source = readFileSync(new URL('../src/services/entry-location.ts', import.meta.url), 'utf8')
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText
+  const modules: Record<string, unknown> = {
+    vue,
+    '@/domain/rules': { validCoordinates: () => true },
+    '@/platforms/entry-location': {
+      readEntryPermission: async () => 'granted',
+      captureEntryLocation: async (requestSwitch: boolean) => {
+        requests.push(requestSwitch)
+        if (!requestSwitch) throw { message: 'LOCATION_SERVICE_OFF' }
+        return { longitude: 120, latitude: 31, crs: 'GCJ-02', coarse: true }
+      }
+    }
+  }
+  runInNewContext(compiled, { exports, require: (id: string) => modules[id] })
+  exports.startEntryLocation()
+  await exports.checkEntryLocation()
+  assert.equal(exports.entryLocationStatus.value, 'service-off')
+  await exports.checkEntryLocation()
+  await exports.retryEntryLocation()
+  assert.deepEqual(requests, [false, false, true])
+  assert.equal(exports.entryLocationStatus.value, 'ready')
 })
 
 test('a simulator permission failure is reported separately without bypassing real-device location', async () => {
