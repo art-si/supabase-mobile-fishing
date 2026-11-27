@@ -185,7 +185,8 @@ defineEmits<{ action: [] }>()
   font-weight: var(--fishing-title-weight);
 }
 /* #ifdef APP && VUE3-VAPOR */
-.fishing-wordmark { flex-direction: row; justify-content: flex-start; align-items: center; gap: 10px; }
+.fishing-wordmark { align-self: stretch; flex-direction: row; justify-content: flex-start; align-items: center; gap: 0; }
+.fishing-wordmark__name { margin-left: 10px; }
 .fishing-wordmark__name, .fishing-shell-title { font-size: 20px; font-weight: 700; }
 /* #endif */
 </style>

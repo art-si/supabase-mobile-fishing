@@ -61,18 +61,18 @@ const action = computed(() => {
   <view class="location-gate">
     <view class="location-gate__content stack">
       <MobileIcon name="location" class="location-gate__icon" tone="accent" :size="28" aria-hidden="true" />
-      <view class="stack stack--tight" role="status">
+      <view class="location-gate__description stack stack--tight" role="status">
         <text class="location-gate__title" role="heading" aria-level="2">{{ title }}</text>
         <text class="body muted location-gate__message">{{ feedback }}</text>
       </view>
       <MobileAction
         v-if="canRetry"
-        class="primary"
+        class="primary location-gate__primary"
         :disabled="entryLocationStatus === 'checking'"
         @click="retryEntryLocation"
         ><text class="location-gate__primary-label">{{ action }}</text></MobileAction>
       <MobileAction
-        class="text-action"
+        class="text-action location-gate__privacy"
         @click="uni.navigateTo({ url: '/pages/settings/legal?type=privacy' })"
         ><text class="location-gate__privacy-label">查看隐私说明</text></MobileAction>
     </view>
@@ -107,13 +107,19 @@ const action = computed(() => {
 .location-gate {
   display: flex;
   flex-direction: column;
+  flex-grow: 0;
+  flex-shrink: 0;
+  justify-content: flex-start;
   align-items: center;
   padding: 12px 16px;
 }
-.location-gate__content { align-self: center; }
-.location-gate__title { color: var(--ink, #182d27); font-size: 20px; font-weight: 700; }
-.location-gate__message { color: var(--ink, #182d27); font-size: 16px; }
-.location-gate__primary-label { color: var(--on-lake, #ffffff); font-size: 15px; font-weight: 600; }
-.location-gate__privacy-label { color: var(--lake, #106c5d); font-size: 14px; font-weight: 600; }
+.location-gate__content, .location-gate__description { display: flex; flex-direction: column; gap: 0; }
+.location-gate__content { align-self: center; padding-top: 16px; padding-bottom: 16px; }
+.location-gate__description { margin-top: 16px; }
+.location-gate__title { color: var(--ink, #182d27); font-size: 20px; font-weight: 700; line-height: 26px; }
+.location-gate__message { margin-top: 8px; color: var(--ink, #182d27); font-size: 16px; line-height: 27px; }
+.location-gate__primary, .location-gate__privacy { margin-top: 16px; }
+.location-gate__primary-label { color: var(--on-lake, #ffffff); font-size: 15px; font-weight: 650; }
+.location-gate__privacy-label { color: var(--lake, #0f6b5b); font-size: 13px; font-weight: 400; }
 /* #endif */
 </style>
