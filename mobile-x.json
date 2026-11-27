@@ -1,14 +1,17 @@
 {
+  "harmonyLocation": true,
   "nativeLinks": true,
   "manifest": {
     "app-android": { "distribute": { "modules": { "uni-location": { "system": {} } } } },
-    "app-ios": { "distribute": { "modules": { "uni-location": { "system": {} } } } }
+    "app-ios": { "distribute": { "modules": { "uni-location": { "system": {} } } } },
+    "app-harmony": { "distribute": { "bundleName": "com.diaoyouji.fishing", "modules": { "uni-location": { "system": {} } } } }
   },
   "platforms": [
     "web",
     "mp-weixin",
     "app-android",
-    "app-ios"
+    "app-ios",
+    "app-harmony"
   ],
   "clientSourceRoots": [
     "supabase/functions/_shared"
