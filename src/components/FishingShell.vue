@@ -24,7 +24,7 @@ const nativePageStyle = computed(() => {
   // #ifdef APP && VUE3-VAPOR
   const { mist, paper, inset, ink, reed, lake, lakeRgb, lakeSoft, onLake, line, danger, float, floatSoft, discussionName } = theme.palette
   return {
-    minHeight: '100%', backgroundColor: mist, color: ink,
+    backgroundColor: mist, color: ink,
     '--mist': mist, '--paper': paper, '--inset': inset, '--ink': ink, '--reed': reed,
     '--lake': lake, '--lake-rgb': lakeRgb, '--lake-soft': lakeSoft, '--on-lake': onLake,
     '--line': line, '--danger': danger, '--float': float, '--float-soft': floatSoft,

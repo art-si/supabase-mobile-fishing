@@ -6,6 +6,10 @@ import { entryLocationStatus, retryEntryLocation } from '@/services/entry-locati
 
 let deniedMessage = '在浏览器的网站设置中允许位置访问，返回后重新检查。'
 let actionAfterDenial = '重新检查'
+// #ifdef APP && VUE3-VAPOR
+deniedMessage = '在系统设置中允许钓友集访问位置，返回后会自动重新检查。'
+actionAfterDenial = '打开系统设置'
+// #endif
 // #ifdef H5
 import { Capacitor } from '@capacitor/core'
 if (Capacitor.isNativePlatform()) deniedMessage = '在系统设置中允许钓友集访问位置，返回后重新检查。'
@@ -56,23 +60,21 @@ const action = computed(() => {
 <template>
   <view class="location-gate">
     <view class="location-gate__content stack">
-      <MobileIcon name="location" class="location-gate__icon" :size="28" aria-hidden="true" />
+      <MobileIcon name="location" class="location-gate__icon" tone="accent" :size="28" aria-hidden="true" />
       <view class="stack stack--tight" role="status">
         <text class="location-gate__title" role="heading" aria-level="2">{{ title }}</text>
-        <text class="body muted">{{ feedback }}</text>
+        <text class="body muted location-gate__message">{{ feedback }}</text>
       </view>
       <MobileAction
         v-if="canRetry"
         class="primary"
         :disabled="entryLocationStatus === 'checking'"
         @click="retryEntryLocation"
-        >{{ action }}</MobileAction
-      >
+        ><text class="location-gate__primary-label">{{ action }}</text></MobileAction>
       <MobileAction
         class="text-action"
         @click="uni.navigateTo({ url: '/pages/settings/legal?type=privacy' })"
-        >查看隐私说明</MobileAction
-      >
+        ><text class="location-gate__privacy-label">查看隐私说明</text></MobileAction>
     </view>
   </view>
 </template>
@@ -80,15 +82,17 @@ const action = computed(() => {
 <style scoped>
 .location-gate {
   flex: 1;
+  /* #ifndef APP */
   display: grid;
   place-items: center;
+  /* #endif */
   padding: var(--fishing-page-top) var(--fishing-page-end);
   box-sizing: border-box;
   min-width: 0;
 }
 .location-gate__content {
   width: 100%;
-  max-width: 24rem;
+  max-width: 384px;
   padding: 16px 0;
   overflow-wrap: anywhere;
 }
@@ -100,4 +104,18 @@ const action = computed(() => {
 .location-gate__icon {
   color: var(--lake);
 }
+/* #ifdef APP && VUE3-VAPOR */
+.location-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.location-gate__content { align-self: center; }
+.location-gate__title { color: var(--ink, #172b25); font-size: 22px; font-weight: 700; }
+.location-gate__message { color: var(--reed, #4e6158); font-size: 15px; }
+.location-gate__primary-label { color: var(--on-lake, #ffffff); font-size: 15px; font-weight: 600; }
+.location-gate__privacy-label { color: var(--lake, #106c5d); font-size: 14px; font-weight: 600; }
+/* #endif */
 </style>
