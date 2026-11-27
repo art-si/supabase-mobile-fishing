@@ -167,7 +167,10 @@ defineEmits<{ action: [] }>()
 }
 .fishing-shell-title {
   min-width: 0;
+  /* #ifndef APP */
   max-width: 100%;
+  /* #endif */
+  flex-shrink: 1;
   overflow-wrap: anywhere;
   text-wrap: balance;
   color: var(--ink);

@@ -442,6 +442,7 @@ function switchPassword() {
                     ref="codeControl"
                     v-model="code"
                     class="login-code-field"
+                    :class="{ 'login-code-field--filled': code.length > 0 }"
                     field="code"
                     label="短信验证码"
                     inputmode="numeric"
@@ -655,7 +656,9 @@ function switchPassword() {
   font-size: var(--fishing-heading-size);
   font-weight: 700;
   line-height: 1.4;
+  /* #ifndef APP */
   letter-spacing: 0.02em;
+  /* #endif */
 }
 .login-main,
 .login-fields,
@@ -678,7 +681,9 @@ function switchPassword() {
   font-size: var(--mobile-header-title-size);
   font-weight: var(--fishing-title-weight);
   line-height: 1.3;
+  /* #ifndef APP */
   letter-spacing: -0.025em;
+  /* #endif */
   overflow-wrap: anywhere;
 }
 .login-description {
@@ -725,6 +730,7 @@ function switchPassword() {
 .login-fields :deep(.mobile-field__required) {
   display: none;
 }
+/* #ifndef APP */
 .login-fields :deep(.mobile-field__control:not(.mobile-field__control--error):focus-within) {
   outline-offset: -1px;
 }
@@ -735,6 +741,7 @@ function switchPassword() {
 .login-fields :deep(#code-input::placeholder) {
   letter-spacing: normal;
 }
+/* #endif */
 .login-code-row {
   display: flex;
   align-items: flex-start;
@@ -753,9 +760,11 @@ function switchPassword() {
   font-weight: 650;
   line-height: 1.4;
 }
+/* #ifndef APP */
 .login-code-row :deep(.mobile-field__label) {
   display: none;
 }
+/* #endif */
 .login-code-row > :deep(.mobile-field) {
   flex: 3 1 max(128px, 8rem);
 }
@@ -850,13 +859,14 @@ function switchPassword() {
 /* #ifdef APP && VUE3-VAPOR */
 .login-content { padding-top: 12px; padding-bottom: 20px; }
 .login-brand { flex-direction: row; margin-bottom: 16px; }
-.login-brand-name { margin-left: 10px; font-size: 16px; font-weight: 700; }
+.login-brand-name { margin-left: 10px; font-size: 16px; font-weight: 700; letter-spacing: .32px; }
 .login-heading-group { margin-bottom: 16px; }
-.login-title { font-size: 20px; font-weight: 700; }
+.login-title { font-size: 20px; font-weight: 700; letter-spacing: -.5px; }
 .login-description { margin-top: 4px; font-size: 16px; }
 .login-password-options { flex-direction: row; }
 .login-code-row { flex-direction: row; align-items: flex-end; }
 .login-code-field { flex: 1; min-width: 0; margin-right: 12px; }
+.login-code-field--filled :deep(.mobile-field__control--numeric) { letter-spacing: 2px; }
 .login-send {
   flex: 0 0 auto;
   min-width: 108px;
