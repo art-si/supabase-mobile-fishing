@@ -57,7 +57,7 @@ onLoad((options) => {
 }
 
 .legal-page .body {
-  font-size: max(16px, var(--fishing-text-size));
+  font-size: var(--mobile-type-body, 16px);
   line-height: 1.8;
   overflow-wrap: anywhere;
 }

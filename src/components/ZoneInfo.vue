@@ -97,7 +97,7 @@ function openSpot() {
 }
 .zone-info__title {
   color: var(--ink);
-  font-size: max(17px, 1.125rem);
+  font-size: var(--mobile-type-subtitle, 18px);
   font-weight: 650;
   line-height: 1.38;
   text-wrap: balance;

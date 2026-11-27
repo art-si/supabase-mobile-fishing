@@ -859,10 +859,10 @@ function switchPassword() {
 /* #ifdef APP && VUE3-VAPOR */
 .login-content { padding-top: 12px; padding-bottom: 20px; }
 .login-brand { flex-direction: row; margin-bottom: 16px; }
-.login-brand-name { margin-left: 10px; font-size: 16px; font-weight: 700; letter-spacing: .32px; }
+.login-brand-name { margin-left: 10px; font-size: var(--mobile-type-heading, 16px); font-weight: 700; letter-spacing: .32px; }
 .login-heading-group { margin-bottom: 16px; }
-.login-title { font-size: 20px; font-weight: 700; letter-spacing: -.5px; }
-.login-description { margin-top: 4px; font-size: 16px; }
+.login-title { font-size: var(--mobile-type-title, 20px); font-weight: 700; letter-spacing: -.5px; }
+.login-description { margin-top: 4px; font-size: var(--mobile-type-body, 16px); }
 .login-password-options { flex-direction: row; }
 .login-code-row { flex-direction: row; align-items: flex-end; }
 .login-code-field { flex: 1; min-width: 0; margin-right: 12px; }
@@ -881,7 +881,7 @@ function switchPassword() {
 .login-consent-row, .login-consent-copy, .login-legal-links, .login-support-actions { flex-direction: row; }
 .login-submit { min-height: 48px; border-radius: 12px; background-color: var(--lake); }
 .login-submit__label { color: var(--on-lake); font-size: var(--fishing-action-size, 15px); font-weight: 700; }
-.login-privacy-note { margin-top: 8px; font-size: 13px; }
+.login-privacy-note { margin-top: 8px; font-size: var(--mobile-type-label, 13px); }
 .login-support { margin-top: 16px; }
 /* #endif */
 </style>

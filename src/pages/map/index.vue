@@ -957,7 +957,7 @@ function confirm() {
   padding: 0 4px;
   background: var(--paper);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--mobile-type-caption, 12px);
   line-height: 1.3;
 }
 .map-stage :deep(.water-map-drag-pin) { display: flex; align-items: flex-start; justify-content: center; width: 48px; height: 56px; padding-top: 6px; box-sizing: border-box; cursor: grab; touch-action: none; }

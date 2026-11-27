@@ -120,10 +120,10 @@ const action = computed(() => {
 .location-gate__content, .location-gate__description { display: flex; flex-direction: column; gap: 0; }
 .location-gate__content { align-self: center; padding-top: 16px; padding-bottom: 16px; }
 .location-gate__description { margin-top: 16px; }
-.location-gate__title { color: var(--ink, #182d27); font-size: 20px; font-weight: 700; line-height: 26px; }
-.location-gate__message { margin-top: 8px; color: var(--ink, #182d27); font-size: 16px; line-height: 27px; }
+.location-gate__title { color: var(--ink, #182d27); font-size: var(--mobile-type-title, 20px); font-weight: 700; line-height: 26px; }
+.location-gate__message { margin-top: 8px; color: var(--ink, #182d27); font-size: var(--mobile-type-body, 16px); line-height: 27px; }
 .location-gate__primary, .location-gate__privacy { margin-top: 16px; }
-.location-gate__primary-label { color: var(--on-lake, #ffffff); font-size: 15px; font-weight: 650; }
-.location-gate__privacy-label { color: var(--lake, #0f6b5b); font-size: 13px; font-weight: 400; }
+.location-gate__primary-label { color: var(--on-lake, #ffffff); font-size: var(--mobile-type-action, 15px); font-weight: 650; }
+.location-gate__privacy-label { color: var(--lake, #0f6b5b); font-size: var(--mobile-type-label, 13px); font-weight: 400; }
 /* #endif */
 </style>

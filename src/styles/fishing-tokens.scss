@@ -1,3 +1,5 @@
+@use '@mobile-core/styles/typography.scss';
+
 @mixin tokens() {
   :root,
   page,
@@ -37,22 +39,19 @@
     --tms-red-soft: var(--paper);
     --tms-orange-strong: var(--float);
     --tms-orange-soft: var(--float-soft);
-    --fishing-title-size: max(18px, 1.25rem);
+    @include typography.tokens();
     --fishing-title-weight: 650;
-    --fishing-heading-size: max(15px, 1rem);
-    --fishing-text-size: max(16px, 1rem);
-    --fishing-input-size: max(16px, 1rem);
-    --fishing-action-size: max(15px, 0.9375rem);
-    --fishing-label-size: max(13px, 0.8125rem);
-    /* #ifdef APP && VUE3-VAPOR */
-    --fishing-action-size: 15px;
-    --fishing-label-size: 13px;
-    /* #endif */
-    --fishing-caption-size: max(12px, 0.75rem);
-    --fishing-small-size: max(12px, 0.75rem);
-    --fishing-name-size: max(14px, 0.875rem);
-    --fishing-nav-size: clamp(12px, 0.6875rem, 22px);
-    --fishing-value-size: max(20px, 1.375rem);
+    --fishing-title-size: var(--mobile-type-title);
+    --fishing-heading-size: var(--mobile-type-heading);
+    --fishing-text-size: var(--mobile-type-body);
+    --fishing-input-size: var(--mobile-type-input);
+    --fishing-action-size: var(--mobile-type-action);
+    --fishing-label-size: var(--mobile-type-label);
+    --fishing-caption-size: var(--mobile-type-caption);
+    --fishing-small-size: var(--mobile-type-caption);
+    --fishing-name-size: var(--mobile-type-name);
+    --fishing-nav-size: var(--mobile-type-nav);
+    --fishing-value-size: var(--mobile-type-value);
     --fishing-gap-small: 8px;
     --fishing-gap: 12px;
     --fishing-inset: 16px;

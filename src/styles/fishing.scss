@@ -162,6 +162,18 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  .primary, .secondary, .danger {
+    --mobile-inline-label-size: var(--fishing-action-size);
+    --mobile-inline-label-weight: 650;
+  }
+  .primary { --mobile-inline-label-color: var(--on-lake); }
+  .secondary { --mobile-inline-label-color: var(--lake); }
+  .danger { --mobile-inline-label-color: var(--danger); }
+  .text-action {
+    --mobile-inline-label-size: var(--fishing-label-size);
+    --mobile-inline-label-color: var(--lake);
+    --mobile-inline-label-weight: 400;
+  }
   .mobile-action.primary {
     background: var(--lake);
     color: var(--on-lake);
@@ -505,7 +517,7 @@
     background: #f5f7f3;
     padding: 4px 8px;
     border-radius: 6px;
-    font-size: 12px;
+    font-size: var(--mobile-type-caption, 12px);
   }
   .photo-grid {
     display: grid;

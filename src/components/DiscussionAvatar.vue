@@ -11,5 +11,5 @@ withDefaults(defineProps<{ person?: DiscussionPerson | null; size?: number; deco
 </template>
 <style scoped>
 .discussion-avatar { display: inline-flex; flex: none; align-self: start; }
-.discussion-avatar :deep(.mobile-avatar) { border-radius: 5px; color: var(--discussion-name); font-size: .95rem; }
+.discussion-avatar :deep(.mobile-avatar) { border-radius: 5px; color: var(--discussion-name); font-size: var(--mobile-type-action, 15px); }
 </style>

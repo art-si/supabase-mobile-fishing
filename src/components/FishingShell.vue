@@ -37,7 +37,7 @@ const nativePageStyle = computed(() => {
     '--mobile-workspace-ink': ink, '--mobile-workspace-muted': reed,
     '--mobile-workspace-accent': lake, '--mobile-workspace-on-accent': onLake,
     '--mobile-workspace-line': line,
-    '--mobile-header-background': mist, '--mobile-header-title-size': '20px',
+    '--mobile-header-background': mist,
     '--mobile-header-foreground': ink, '--mobile-header-meta-color': reed,
     '--mobile-header-accessory-background': paper, '--mobile-header-accessory-color': lake,
     '--mobile-header-accessory-border': line, '--mobile-header-pressed-background': lakeSoft,
@@ -187,6 +187,6 @@ defineEmits<{ action: [] }>()
 /* #ifdef APP && VUE3-VAPOR */
 .fishing-wordmark { min-height: 44px; align-self: stretch; flex-direction: row; justify-content: flex-start; align-items: center; gap: 0; }
 .fishing-wordmark__name { margin-left: 10px; }
-.fishing-wordmark__name, .fishing-shell-title { font-size: 20px; font-weight: 700; }
+.fishing-wordmark__name, .fishing-shell-title { font-size: var(--mobile-type-title, 20px); font-weight: 700; }
 /* #endif */
 </style>
