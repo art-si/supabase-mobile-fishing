@@ -193,7 +193,6 @@ const { owner, available, resetting } = useDraftOwner(() => {
   attemptedLocationDraft = ''
   locationBusy.value = false
   locationNotice.value = ''
-  uni.closePreviewImage({ fail: () => {} })
   restored.value = false
   transferNotice.value = ''
   errors.value = {}
@@ -270,10 +269,7 @@ onHide(() => {
 })
 watch(
   () => auth.context,
-  () => {
-    settleDraftChoice(false)
-    uni.closePreviewImage({ fail: () => {} })
-  },
+  () => settleDraftChoice(false),
   { flush: 'sync' }
 )
 onUnload(() => {

@@ -129,7 +129,6 @@ const { owner, available, resetting } = useDraftOwner(() => {
     photo.busy = false
   }
   photos.value.push(...pending)
-  uni.closePreviewImage({ fail: () => {} })
 })
 const editor = useContentEdit({
   latest: true,
