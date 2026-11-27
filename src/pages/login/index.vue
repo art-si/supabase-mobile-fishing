@@ -870,7 +870,7 @@ function switchPassword() {
 .login-agreement { margin-bottom: 8px; }
 .login-consent-row, .login-consent-copy, .login-legal-links, .login-support-actions { flex-direction: row; }
 .login-submit { min-height: 48px; border-radius: 12px; background-color: var(--lake); }
-.login-submit__label { color: var(--on-lake); font-size: 14px; font-weight: 700; }
+.login-submit__label { color: var(--on-lake); font-size: var(--fishing-action-size, 15px); font-weight: 700; }
 .login-privacy-note { margin-top: 8px; font-size: 13px; }
 .login-support { margin-top: 16px; }
 /* #endif */

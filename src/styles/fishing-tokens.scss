@@ -42,8 +42,12 @@
     --fishing-heading-size: max(15px, 1rem);
     --fishing-text-size: max(16px, 1rem);
     --fishing-input-size: max(16px, 1rem);
-    --fishing-action-size: max(13px, 0.875rem);
-    --fishing-label-size: max(12px, 0.8125rem);
+    --fishing-action-size: max(15px, 0.9375rem);
+    --fishing-label-size: max(13px, 0.8125rem);
+    /* #ifdef APP && VUE3-VAPOR */
+    --fishing-action-size: 15px;
+    --fishing-label-size: 13px;
+    /* #endif */
     --fishing-caption-size: max(12px, 0.75rem);
     --fishing-small-size: max(12px, 0.75rem);
     --fishing-name-size: max(14px, 0.875rem);
