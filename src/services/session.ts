@@ -3,6 +3,7 @@ import { request, ApiError, type RequestOptions } from './http'
 import { privateStorageKey } from '@/domain/private-storage'
 import { authSessionFromResponse, authSessionFromStorage } from '@/domain/auth-errors'
 import { clearTripDraft } from './draft-handoff'
+import { clearDraftUploadLogin } from './draft-upload-login'
 import { nativeCredentials, nativeCredentialsAvailable } from './native-credentials'
 import { waitForEntryLocation } from './entry-location'
 // #ifdef H5
@@ -40,6 +41,7 @@ export async function saveSession(value: Session | null, continuing = false) {
   generation++
   const revision = generation
   restorationFailed = false
+  if (value) clearDraftUploadLogin(value.user.id)
   session.value = value
   if (!continuing) {
     clearTripDraft()
@@ -180,6 +182,7 @@ export async function sessionRequest<T>(
   }
 }
 export function clearPrivateDrafts(userId: string) {
+  clearDraftUploadLogin()
   clearTripDraft()
   let cleared = true
   try {
@@ -241,6 +244,7 @@ export function watchExternalSessions() {
       generation++
       session.value = next
       if (changed) {
+        clearDraftUploadLogin()
         clearTripDraft()
         sessionScope.value++
         sessionNotice.value = next
@@ -249,6 +253,7 @@ export function watchExternalSessions() {
       }
     } catch {
       generation++
+      clearDraftUploadLogin()
       session.value = null
       sessionScope.value++
       sessionNotice.value = '无法读取设备登录状态，请重新登录。'

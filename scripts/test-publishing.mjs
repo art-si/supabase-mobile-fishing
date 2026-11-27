@@ -390,9 +390,10 @@ try {
   await button('添加图片 / 视频').click()
   await (await videoChooser).setFiles(resolve('tests/fixtures/flower-cc0.mp4'))
   await button('重试上传').waitFor()
-  await page.waitForFunction(() =>
-    document.querySelector('.mobile-media-uploader__image img')?.src.startsWith('data:image/jpeg')
-  )
+  await page.waitForFunction(() => {
+    const poster = document.querySelector('img.mobile-media-uploader__image, .mobile-media-uploader__image img')
+    return poster?.src.startsWith('data:image/jpeg') && poster.complete && poster.naturalWidth > 0
+  })
   await shot('video-retry-375')
   const retried = page
     .waitForResponse((r) => r.url().endsWith('/functions/v1/media-upload') && r.status() === 200, {
@@ -448,7 +449,11 @@ try {
   await button('使用密码登录').click()
   await field('账号或手机号').fill('13800000000')
   await field('登录密码').fill('Fixture-only-password-7!')
+  const recoveredUpload = page.waitForResponse(
+    response => response.url().endsWith('/functions/v1/media-upload') && response.status() === 200
+  )
   await button('登录').click()
+  await recoveredUpload
   await button('选择所在位置').waitFor()
   await page.waitForFunction(
     () =>
@@ -458,6 +463,7 @@ try {
   assert.equal(await field('今天的渔获').inputValue(), '本地接口验收：今天在水边记录。')
   assert.match(await button('选择所在位置').innerText(), /太湖/)
   assert.equal(await button('登录后继续上传').count(), 0)
+  assert.equal(await button('重试上传').count(), 0)
   pass(
     'authentication failure offers login, retains the owned draft and resumes pending media after password recovery'
   )

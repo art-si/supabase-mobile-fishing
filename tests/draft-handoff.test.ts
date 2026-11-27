@@ -8,6 +8,33 @@ import {
   clearTripDraft
 } from '../src/services/draft-handoff'
 import type { Trip } from '../src/domain/models'
+import type { CompositionPhoto } from '../src/domain/composition'
+import { clearDraftUploadLogin, leaveDraftForUploadLogin, returnDraftUploads } from '../src/services/draft-upload-login'
+
+test('upload login restores the same local file in order only to the owner and original draft', () => {
+  let releases = 0
+  const retry: CompositionPhoto = { key: 'local', path: 'blob:test', busy: false, error: '请登录', needsLogin: true, release: () => { releases++ } }
+  const uploaded: CompositionPhoto = { key: 'saved', path: '/signed', busy: false, error: '', asset: { id: 'asset', path: 'stored.jpg', width: 1, height: 1 } }
+  const remaining = leaveDraftForUploadLogin('A', 'draft-1', 1, [retry, uploaded])
+  assert.deepEqual(remaining, [uploaded])
+  assert.equal(returnDraftUploads('B', 'draft-1', 2, remaining), remaining)
+  assert.equal(returnDraftUploads('A', 'draft-2', 2, remaining), remaining)
+  clearDraftUploadLogin('A')
+  const restored = returnDraftUploads('A', 'draft-1', 2, remaining)
+  assert.deepEqual(restored.map(photo => photo.key), ['local', 'saved'])
+  assert.equal(restored[0]!.path, retry.path)
+  assert.equal(restored[0]!.release, retry.release)
+  assert.equal(restored[0]!.needsLogin, false)
+  retry.error = 'old uploader paused'
+  assert.equal(restored[0]!.error, '')
+  assert.equal(releases, 0)
+  assert.equal(returnDraftUploads('A', 'draft-1', 2, remaining), remaining)
+  leaveDraftForUploadLogin('A', 'draft-1', 2, [retry])
+  clearDraftUploadLogin('B')
+  clearDraftUploadLogin()
+  assert.equal(releases, 1)
+  assert.equal(returnDraftUploads('A', 'draft-1', 3, remaining), remaining)
+})
 
 const trip: Trip & { longitude: number; location_label: string } = {
   id: 'old-log',

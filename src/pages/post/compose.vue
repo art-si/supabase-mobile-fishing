@@ -49,6 +49,7 @@ import { capturePostLocation } from '@/platforms/post-location'
 import { catchNumber } from '@/domain/catch-measurements'
 import { write } from '@/services/repository'
 import { takeTripDraft } from '@/services/draft-handoff'
+import { leaveDraftForUploadLogin, returnDraftUploads } from '@/services/draft-upload-login'
 import { useDraftOwner } from '@/composables/useDraftOwner'
 import { sessionScope, assertSession } from '@/services/session'
 import type { PostDraft, Post, Trip, Media } from '@/domain/models'
@@ -65,7 +66,15 @@ function uploadRecovery(error: unknown): 'login' | 'retry' | 'remove' {
   return canRetryPhoto(error) ? 'retry' : 'remove'
 }
 function uploadLogin() {
-  uni.navigateTo({ url: '/pages/login/index' })
+  if (!editor.editing.value) {
+    photos.value = leaveDraftForUploadLogin(owner.value, draft.value.id, sessionScope.value, photos.value)
+  }
+  uni.navigateTo({ url: '/pages/login/index', fail: resumeDraftUploads })
+}
+function resumeDraftUploads() {
+  if (pageVisible.value && available.value && !editor.editing.value) {
+    photos.value = returnDraftUploads(owner.value, draft.value.id, sessionScope.value, photos.value)
+  }
 }
 const auth = useAuthStore(),
   mode = ref('post'),
@@ -183,6 +192,7 @@ const { owner, available, resetting } = useDraftOwner(() => {
   transferNotice.value = ''
   errors.value = {}
   submitted.value = false
+  detailsOpen.value = false
   saved.value = false
   if (editor.editing.value) void loadEdit()
   else restore()
@@ -217,9 +227,12 @@ function restore() {
   try {
     const value = uni.getStorageSync(draftKey.value)
     if (value?.id) {
-      draft.value = value
+      const { detailsExpanded, ...stored } = value
+      draft.value = stored
+      detailsOpen.value = detailsExpanded === true
       restored.value = true
       photos.value = value.media.map(fromAsset)
+      resumeDraftUploads()
       void refreshDraftPhotos()
     }
   } catch {
@@ -293,11 +306,11 @@ onLoad(async (options) => {
       : '已生成独立草稿。请检查正文，分享范围默认公开。照片和位置未带入。'
 })
 watch(
-  draft,
+  [draft, detailsOpen],
   () => {
     if (!editor.editing.value && !saved.value && available.value && !resetting.value) {
       try {
-        uni.setStorageSync(draftKey.value, draft.value)
+        uni.setStorageSync(draftKey.value, { ...draft.value, detailsExpanded: detailsOpen.value })
       } catch {
         error.value = '设备存储不足，草稿暂时无法自动保存'
       }
@@ -311,6 +324,7 @@ onShow(() => {
   if (resumeMediaPickerPage()) return
   // #endif
   receiveLocation()
+  resumeDraftUploads()
   void startPostLocation()
 
   /* Account restoration is handled by useDraftOwner; guest keys are never imported. */

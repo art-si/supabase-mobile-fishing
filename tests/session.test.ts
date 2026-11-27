@@ -6,6 +6,7 @@ import ts from 'typescript'
 import { ref } from 'vue'
 import { authSessionFromResponse, authSessionFromStorage } from '../src/domain/auth-errors'
 import { privateStorageKey } from '../src/domain/private-storage'
+import { clearDraftUploadLogin } from '../src/services/draft-upload-login'
 import { createCredentialStore } from '../src/_mobile-core/credential-store'
 import { createAppForeground } from '../src/_mobile-core/app-foreground'
 
@@ -76,6 +77,7 @@ function harness(
         }
       })
     },
+    './draft-upload-login': { clearDraftUploadLogin },
     '@capacitor/core': { Capacitor: { isNativePlatform: () => false } }
   }
   const exports: Record<string, any> = {}

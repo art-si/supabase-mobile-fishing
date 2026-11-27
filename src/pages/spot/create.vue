@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { leaveDraftForUploadLogin, returnDraftUploads } from '@/services/draft-upload-login'
 
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
@@ -92,7 +93,15 @@ function uploadRecovery(value: unknown): 'login' | 'retry' | 'remove' {
   return canRetryPhoto(value) ? 'retry' : 'remove'
 }
 function uploadLogin() {
-  uni.navigateTo({ url: '/pages/login/index' })
+  if (!editor.editing.value) {
+    photos.value = leaveDraftForUploadLogin(owner.value, draft.value.id, sessionScope.value, photos.value)
+  }
+  uni.navigateTo({ url: '/pages/login/index', fail: resumeDraftUploads })
+}
+function resumeDraftUploads() {
+  if (pageVisible.value && available.value && !editor.editing.value) {
+    photos.value = returnDraftUploads(owner.value, draft.value.id, sessionScope.value, photos.value)
+  }
 }
 function syncPhotos() {
   draft.value.media = photos.value.flatMap((p) => (p.asset ? [p.asset] : []))
@@ -114,6 +123,7 @@ const { owner, available, resetting } = useDraftOwner(() => {
   photos.value = []
   editor.reset()
   draft.value = freshSpot()
+  detailsOpen.value = false
   errors.value = {}
   saved = false
   if (editor.editing.value) void loadEdit()
@@ -154,8 +164,11 @@ function restore() {
   try {
     const existing = uni.getStorageSync(draftKey())
     if (existing?.id) {
-      draft.value = existing
+      const { detailsExpanded, ...stored } = existing
+      draft.value = stored
+      detailsOpen.value = detailsExpanded === true
       photos.value = (existing.media || []).map(fromAsset)
+      resumeDraftUploads()
       void refreshPhotos()
     }
   } catch {
@@ -174,11 +187,11 @@ onLoad((options) => {
   }
 })
 watch(
-  draft,
+  [draft, detailsOpen],
   () => {
     if (!editor.editing.value && !saved && available.value && !resetting.value)
       try {
-        uni.setStorageSync(draftKey(), draft.value)
+        uni.setStorageSync(draftKey(), { ...draft.value, detailsExpanded: detailsOpen.value })
       } catch {
         error.value = '草稿保存失败，请检查设备空间'
       }
@@ -192,6 +205,7 @@ onShow(() => {
   // #endif
   if (!available.value) return
   const result = consumeSelection({ draftId: draft.value.id, scope: sessionScope.value })
+  resumeDraftUploads()
   if (result) {
     void applySelectedPlace(result)
   } else if (
