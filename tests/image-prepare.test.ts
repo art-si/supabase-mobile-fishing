@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import * as nativeMediaFile from '../src/_mobile-core/native-media-file'
 import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
 
 const core = resolve(resolveMobileProRoot(), 'packages/mobile-core/src/image-prepare.ts')
@@ -15,6 +16,7 @@ function harness(globals: Record<string, unknown> = {}) {
   const exports: any = {}
   runInNewContext(source, {
     exports,
+    require(id: string) { assert.equal(id, './native-media-file'); return nativeMediaFile },
     Error,
     Uint8Array,
     DataView,
@@ -25,6 +27,18 @@ function harness(globals: Record<string, unknown> = {}) {
   return exports
 }
 const image = harness()
+test('Harmony and Android picker files use the file manager before reading image metadata', async () => {
+  for (const path of ['file://media/Photo/1/test.jpg', 'content://media/picker/1/test.jpg']) {
+    const calls: string[] = []
+    const api = harness({ uni: {
+      getFileSystemManager: () => ({ getFileInfo(o: any) { calls.push(o.filePath); o.success({ size: 2048 }) } }),
+      getImageInfo(o: any) { calls.push(o.src); o.success({ width: 32, height: 32, type: 'jpeg' }) }
+    } })
+    const prepared = await api.prepareUploadImage(path, limits)
+    assert.equal(prepared.path, path)
+    assert.deepEqual(calls, [path, path])
+  }
+})
 test('shared image preparation scales proportionally without enlarging small photos', () => {
   for (const [width, height, w, h] of [
     [4000, 3000, 2048, 1536],

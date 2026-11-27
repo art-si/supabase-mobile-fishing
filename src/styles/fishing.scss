@@ -243,8 +243,9 @@
     border-radius: 50%;
     background: var(--lake-soft);
     color: var(--lake);
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-size: var(--fishing-heading-size);
     font-weight: 700;
   }

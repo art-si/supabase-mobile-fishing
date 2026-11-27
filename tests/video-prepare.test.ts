@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import * as nativeMediaFile from '../src/_mobile-core/native-media-file'
 import { Input, Output, BufferSource, BufferTarget, MP4, Conversion, MovOutputFormat, Mp4OutputFormat } from 'mediabunny'
 import { inspectMp4Video } from '../src/_mobile-core/video-prepare'
 
@@ -28,6 +29,7 @@ function harness(original:Uint8Array,converted=source,delayed=false) {
   const exports:any={}
   runInNewContext(ts.transpileModule(nativeSource(readFileSync(new URL('../src/_mobile-core/video-prepare.ts',import.meta.url),'utf8')),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{
     exports,Error,setTimeout,clearTimeout,
+    require(id: string) { assert.equal(id, './native-media-file'); return nativeMediaFile },
     uni:{
       getFileInfo(options:any){calls.push('size');options.success({size:files.get(options.filePath)!.byteLength})},
       getFileSystemManager(){return{

@@ -757,7 +757,8 @@ async function confirmBack() {
 </template>
 <style scoped>
 .compose-media {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 12px;
   min-width: 0;
 }
@@ -772,7 +773,12 @@ async function confirmBack() {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
+  /* #ifndef APP */
   align-items: baseline;
+  /* #endif */
+  /* #ifdef APP */
+  align-items: center;
+  /* #endif */
   gap: 4px 8px;
   min-width: 0;
 }
@@ -808,7 +814,13 @@ async function confirmBack() {
 }
 .compose-privacy :deep(.mobile-icon) {
   flex: none;
+  /* #ifndef APP */
   height: 1.55em;
+  /* #endif */
+  /* #ifdef APP */
+  align-self: flex-start;
+  margin-top: 2px;
+  /* #endif */
 }
 .compose-submit.mobile-action {
   min-height: max(52px, 3.25rem);

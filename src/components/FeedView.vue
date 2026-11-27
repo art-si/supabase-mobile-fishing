@@ -238,7 +238,7 @@ defineExpose({ refresh, reachBottom })
   </view>
 </template>
 <style scoped>
-.feed-city { display: grid; gap: 4px; min-width: 0; }
+.feed-city { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .feed-city__row { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; row-gap: 0; min-width: 0; }
 .feed-city__control { position: relative; flex: 0 1 auto; min-width: 0; max-width: 100%; color: var(--lake); }
 .feed-city__pin { position: absolute; left: 0; top: 50%; transform: translateY(-50%); pointer-events: none; }
