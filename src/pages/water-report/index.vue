@@ -83,8 +83,7 @@ let applying = false, edited = false, formVersion = 0, initialized = false, prep
 let mounted = false, pageOptionsLoaded = false, preparation = 0
 let submitId = '', submitSignature = '', editBaseRevision=1
 const copied = ref(''),
-  errors = ref<Record<string, string>>({}),
-  requestId = ref('')
+  errors = ref<Record<string, string>>({})
 const photos = ref<MediaUploadEntry[]>([]),
   copyOpen = ref(false)
 const unfinishedMedia=new Map<string,{id:string;items:MediaUploadEntry[]}>()
@@ -171,7 +170,6 @@ const { owner, available, resetting } = useDraftOwner(() => {
   applying=true;draft.value = freshWaterReport();applying=false
   photos.value = []
   pinLookup++;selectedRegion.value=null
-  requestId.value = ''
   errors.value = {}
   report.value = null
   if (id.value) void loadReport()
@@ -222,7 +220,7 @@ async function prepareDraft(){
   locationMessage.value=''
  }
  prepared=true
- resumeCurrentLocation()
+  if (!receiveSelectedWater()) resumeCurrentLocation()
 }
 async function currentLocation(fillDraft=false){
  if(!canLocateReport || locating.value)return
@@ -329,14 +327,15 @@ onShow(() => {
     void loadReport()
     return
   }
-  const selected = consumeSelection(requestId.value)
-  if (selected && tab.value==='publish') {
-    requestId.value = ''
-    void applySelectedPlace(selected)
-    return
-  }
-  resumeCurrentLocation()
+  if (!receiveSelectedWater()) resumeCurrentLocation()
 })
+function receiveSelectedWater() {
+  if (!available.value || !active.value || tab.value !== 'publish') return false
+  const selected = consumeSelection({ draftId: draft.value.id, scope: sessionScope.value })
+  if (!selected) return false
+  void applySelectedPlace(selected)
+  return true
+}
 async function applySelectedPlace(selected:{longitude:number;latitude:number;name:string}, region?:RegionNames){
  cancelLocation()
  formVersion++;const version=++pinLookup,scope=sessionScope.value,target=draft.value.id
@@ -369,7 +368,7 @@ async function applySelectedPlace(selected:{longitude:number;latitude:number;nam
  }
 }
 function selectLocation() {
-  if (auth.requireLogin()) requestId.value = pickMap('water')
+  if (auth.requireLogin()) pickMap('water', { draftId: draft.value.id, scope: sessionScope.value })
 }
 function syncMedia() {
   draft.value.media = photos.value.flatMap((p) => (p.asset ? [p.asset] : []))

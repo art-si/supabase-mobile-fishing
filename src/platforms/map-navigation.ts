@@ -7,16 +7,35 @@ import { Capacitor } from '@capacitor/core'
 import { Browser } from '@capacitor/browser'
 // #endif
 export type { SelectedPlace } from '@/domain/map'
-export function pickMap(context?: 'water') {
+type DraftDestination = { draftId: string; scope: number }
+// Web Vapor can recreate the editor on a map redirect. Keep only the return token
+// in memory and require the same draft and sign-in session before reading a place.
+let pending: (DraftDestination & { requestId: string }) | undefined
+
+export function pickMap(context?: 'water', destination?: DraftDestination) {
   const requestId = createId()
+  if (pending) uni.removeStorageSync(`dyj.map.selection.${pending.requestId}`)
+  pending = destination ? { ...destination, requestId } : undefined
   const query = `pick=1&requestId=${requestId}${context ? '&context=water' : ''}`
   uni.navigateTo({ url: `/pages/map/index?${query}` })
   return requestId
 }
-export function consumeSelection(requestId: string): SelectedPlace | null {
+export function consumeSelection(destination: string | DraftDestination): SelectedPlace | null {
+  let requestId: string
+  if (typeof destination === 'string') requestId = destination
+  else {
+    if (pending && pending.scope !== destination.scope) {
+      uni.removeStorageSync(`dyj.map.selection.${pending.requestId}`)
+      pending = undefined
+    }
+    if (!pending || pending.draftId !== destination.draftId) return null
+    requestId = pending.requestId
+  }
   if (!requestId) return null
   const key = `dyj.map.selection.${requestId}`
   const place = uni.getStorageSync(key) as SelectedPlace
+  if (!place) return null
+  if (pending?.requestId === requestId) pending = undefined
   uni.removeStorageSync(key)
   return validSelection(place) ? place : null
 }

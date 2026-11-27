@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { placeSelection, validSelection } from '../src/domain/map'
-import { consumeSelection, returnMapSelection } from '../src/platforms/map-navigation'
+import { consumeSelection, pickMap, returnMapSelection } from '../src/platforms/map-navigation'
 import { amapServiceHost } from '../src/platforms/amap-service-host'
 test('AMap receives only a first-level proxy and never a nested Edge URL', async t => {
   const backend = 'https://jupuypvmgjpnpntfetqv.supabase.co', hosted = `${backend}/functions/v1/amap-js/_AMapService`
@@ -89,4 +89,26 @@ test('map selections only reach a calling form and failed navigation cannot leak
   quotaFull = false; canReturn = false; submit(); assert.match(notices.pop()!, /返回失败/); assert.equal(stored.size, 0)
   canReturn = true; submit(); assert.equal(consumeSelection('test')?.name, '测试水域'); assert.equal(consumeSelection('test'), null)
   assert.deepEqual(notices, [])
+})
+
+test('a recreated editor receives a map result once for the same draft and session', t => {
+  const storage = new Map<string, unknown>()
+  Object.assign(globalThis, { getCurrentPages: () => [{}, {}], uni: {
+    navigateTo() {}, navigateBack() {},
+    setStorageSync: (key: string, value: unknown) => storage.set(key, value),
+    getStorageSync: (key: string) => storage.get(key),
+    removeStorageSync: (key: string) => storage.delete(key)
+  } })
+  t.after(() => { Reflect.deleteProperty(globalThis, 'uni'); Reflect.deleteProperty(globalThis, 'getCurrentPages') })
+  const owner = { scope: 5, draftId: 'catch' }
+  const place = placeSelection([120.62, 31.32], { name: '测试水域' })
+  const choose = () => returnMapSelection(pickMap('water', owner), place, message => assert.fail(message))
+  choose()
+  assert.equal(consumeSelection({ ...owner, draftId: 'spot' }), null)
+  assert.equal(consumeSelection({ ...owner })?.name, place.name)
+  assert.equal(consumeSelection(owner), null)
+  choose()
+  assert.equal(consumeSelection({ ...owner, scope: 6 }), null)
+  assert.equal(consumeSelection(owner), null)
+  assert.equal(storage.size, 0)
 })

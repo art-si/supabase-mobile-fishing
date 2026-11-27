@@ -44,7 +44,7 @@ import {
   experienceTopicOptions
 } from '@/domain/fishing-presets'
 import { validSelection } from '@/domain/map'
-import { pickMap } from '@/platforms/map-navigation'
+import { consumeSelection, pickMap } from '@/platforms/map-navigation'
 import { capturePostLocation } from '@/platforms/post-location'
 import { catchNumber } from '@/domain/catch-measurements'
 import { write } from '@/services/repository'
@@ -79,8 +79,6 @@ const auth = useAuthStore(),
 const { busy, error, run } = useMutation()
 const photos = ref<CompositionPhoto[]>([])
 
-let locationRequestId = '',
-  locationRequestScope = 0
 const locationBusy = ref(false),
   locationNotice = ref('')
 let locationVersion = 0,
@@ -129,27 +127,17 @@ function selectLocation() {
   if (!available.value || !auth.requireLogin()) return
   locationVersion++
   locationBusy.value = false
-  if (locationRequestId) uni.removeStorageSync(`dyj.map.selection.${locationRequestId}`)
-  locationRequestScope = sessionScope.value
-  locationRequestId = pickMap('water')
+  pickMap('water', { draftId: draft.value.id, scope: sessionScope.value })
 }
 function receiveLocation() {
-  if (!locationRequestId) return
-  const key = `dyj.map.selection.${locationRequestId}`
-  try {
-    const place = uni.getStorageSync(key)
-    if (!place) return
-    uni.removeStorageSync(key)
-    if (!available.value || locationRequestScope !== sessionScope.value || !validSelection(place) || place.kind !== 'water')
-      return
-    draft.value.location_label = place.name.slice(0, 80)
-    draft.value.location_longitude = Math.round(place.longitude / 0.02) * 0.02
-    draft.value.location_latitude = Math.round(place.latitude / 0.02) * 0.02
-    locationNotice.value = ''
-    delete errors.value['post-location']
-  } finally {
-    locationRequestId = ''
-  }
+  if (!available.value) return
+  const place = consumeSelection({ draftId: draft.value.id, scope: sessionScope.value })
+  if (!place || place.kind !== 'water') return
+  draft.value.location_label = place.name.slice(0, 80)
+  draft.value.location_longitude = Math.round(place.longitude / 0.02) * 0.02
+  draft.value.location_latitude = Math.round(place.latitude / 0.02) * 0.02
+  locationNotice.value = ''
+  delete errors.value['post-location']
 }
 function checkCount(value: string) {
   try {
@@ -187,8 +175,6 @@ const { owner, available, resetting } = useDraftOwner(() => {
   settleDraftChoice(false)
   draft.value = freshDraft()
   photos.value = []
-  if (locationRequestId) uni.removeStorageSync(`dyj.map.selection.${locationRequestId}`)
-  locationRequestId = ''
   locationVersion++
   attemptedLocationDraft = ''
   locationBusy.value = false

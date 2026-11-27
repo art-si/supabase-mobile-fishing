@@ -28,7 +28,7 @@ function harness(globals: Record<string, unknown> = {}) {
 }
 const image = harness()
 test('Harmony and Android picker files use the file manager before reading image metadata', async () => {
-  for (const path of ['file://media/Photo/1/test.jpg', 'content://media/picker/1/test.jpg']) {
+  for (const path of ['file://media/Photo/1/test.jpg', 'content://media/picker/1/test.jpg', 'unifile://cache/uni-store/test.jpg']) {
     const calls: string[] = []
     const api = harness({ uni: {
       getFileSystemManager: () => ({ getFileInfo(o: any) { calls.push(o.filePath); o.success({ size: 2048 }) } }),

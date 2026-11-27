@@ -43,7 +43,6 @@ import { useDraftOwner } from '@/composables/useDraftOwner'
 import { leadSourceName, shareSources } from '../../../supabase/functions/_shared/discovery-contract'
 const auth = useAuthStore(),
   draft = ref(freshSpot()),
-  requestId = ref(''),
   errors = ref<Record<string, string>>({})
 const photos = ref<CompositionPhoto[]>([]),
   pageVisible = ref(true)
@@ -115,7 +114,6 @@ const { owner, available, resetting } = useDraftOwner(() => {
   photos.value = []
   editor.reset()
   draft.value = freshSpot()
-  requestId.value = ''
   errors.value = {}
   saved = false
   if (editor.editing.value) void loadEdit()
@@ -193,9 +191,8 @@ onShow(() => {
   if (resumeMediaPickerPage()) return
   // #endif
   if (!available.value) return
-  const result = consumeSelection(requestId.value)
+  const result = consumeSelection({ draftId: draft.value.id, scope: sessionScope.value })
   if (result) {
-    requestId.value = ''
     void applySelectedPlace(result)
   } else if (
     !locating.value &&
@@ -237,7 +234,7 @@ function select() {
   if (!available.value) return
   try {
     invalidateLocation()
-    requestId.value = pickMap('water')
+    pickMap('water', { draftId: draft.value.id, scope: sessionScope.value })
   } catch (e) {
     error.value = errorText(e)
   }
