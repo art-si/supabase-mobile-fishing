@@ -111,14 +111,14 @@ onBeforeUnmount(() => {
     <view v-if="preview" class="mobile-action-group static-map-actions">
       <MobileAction
         class="secondary"
-        :aria-disabled="!canZoom(-1) || undefined"
+        :disabled="!canZoom(-1)"
         aria-label="缩小静态地图"
         @click="changeZoom(-1)"
         >缩小</MobileAction
       >
       <MobileAction
         class="secondary"
-        :aria-disabled="!canZoom(1) || undefined"
+        :disabled="!canZoom(1)"
         aria-label="放大静态地图"
         @click="changeZoom(1)"
         >放大</MobileAction
@@ -172,7 +172,7 @@ onBeforeUnmount(() => {
   transform: translate(-50%, -100%);
   pointer-events: none;
 }
-.static-map-actions :deep(.mobile-action[aria-disabled='true']) {
+.static-map-actions :deep(.mobile-action--disabled) {
   color: var(--reed);
   background: var(--inset);
 }

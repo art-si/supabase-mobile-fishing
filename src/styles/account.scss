@@ -22,7 +22,7 @@
     background: var(--paper);
     font-size: var(--fishing-input-size);
   }
-  .mobile-field__control:not(.mobile-field__control--error):focus-within {
+  .mobile-field__control--focused {
     outline-offset: -1px;
   }
   .mobile-field__required {
@@ -98,7 +98,7 @@
   background: var(--lake-soft);
   padding-inline: 12px;
 }
-.account-code-row input {
+.account-code-row .mobile-field__control {
   font-variant-numeric: tabular-nums;
 }
 .account-step {

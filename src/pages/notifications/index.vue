@@ -358,13 +358,13 @@ onLoad((options) => {
 }
 /* These notification rows use this app's semantic surfaces even while disabled;
    uni-app's default button fill is a light surface in both appearances. */
-.notification-content :deep(.mobile-action.text-action[disabled]),
-.notification-content :deep(.mobile-action.inbox-row[disabled]),
-.notification-settings :deep(.mobile-action.list-row[disabled]) {
+.notification-content :deep(.mobile-action.text-action.mobile-action--disabled),
+.notification-content :deep(.mobile-action.inbox-row.mobile-action--disabled),
+.notification-settings :deep(.mobile-action.list-row.mobile-action--disabled) {
   background: transparent;
   color: var(--reed);
 }
-.notification-content :deep(.mobile-action.secondary[disabled]) {
+.notification-content :deep(.mobile-action.secondary.mobile-action--disabled) {
   background: var(--lake-soft);
   color: var(--lake);
 }

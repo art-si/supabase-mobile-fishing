@@ -37,6 +37,8 @@ const nativePageStyle = computed(() => {
     '--mobile-workspace-ink': ink, '--mobile-workspace-muted': reed,
     '--mobile-workspace-accent': lake, '--mobile-workspace-on-accent': onLake,
     '--mobile-workspace-line': line,
+    '--mobile-segmented-background': inset, '--mobile-segmented-selection': paper,
+    '--mobile-segmented-touch-height': '48px',
     '--mobile-header-background': mist,
     '--mobile-header-foreground': ink, '--mobile-header-meta-color': reed,
     '--mobile-header-accessory-background': paper, '--mobile-header-accessory-color': lake,

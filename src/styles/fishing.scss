@@ -1,6 +1,6 @@
 @mixin components() {
-  .fishing-page .mobile-confirm__submit.mobile-action:not(.mobile-confirm__submit--danger),
-  .wd-root-portal .mobile-confirm__submit.mobile-action:not(.mobile-confirm__submit--danger) {
+  .fishing-page .mobile-confirm__submit.mobile-confirm__submit--normal,
+  .wd-root-portal .mobile-confirm__submit.mobile-confirm__submit--normal {
     color: var(--on-lake);
   }
   page {
@@ -67,6 +67,14 @@
     grid-template-columns: minmax(0, 1fr);
     padding: var(--fishing-page-top) var(--fishing-page-end) 24px var(--fishing-page-start);
     gap: 20px;
+    /* #ifdef APP && VUE3-VAPOR */
+    display: flex;
+    flex-direction: column;
+    padding-top: 12px;
+    padding-right: var(--mobile-page-inset-right, 16px);
+    padding-bottom: 24px;
+    padding-left: var(--mobile-page-inset-left, 16px);
+    /* #endif */
   }
   .fishing-page .top-bar {
     flex: none;
@@ -208,6 +216,7 @@
   .mobile-action-group .mobile-action.text-action {
     font-size: var(--fishing-action-size);
   }
+  /* #ifndef APP && VUE3-VAPOR */
   .mobile-action[disabled] {
     opacity: 0.55;
   }
@@ -218,6 +227,19 @@
     color: var(--reed);
     opacity: 1;
   }
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  .mobile-action.mobile-action--disabled {
+    opacity: 0.55;
+  }
+  .mobile-action.primary.mobile-action--disabled,
+  .mobile-action.secondary.mobile-action--disabled,
+  .mobile-action.danger.mobile-action--disabled {
+    background: var(--inset);
+    color: var(--reed);
+    opacity: 1;
+  }
+  /* #endif */
   .mobile-action:focus-visible {
     outline: 2px solid var(--lake);
     outline-offset: 2px;
