@@ -250,8 +250,9 @@ test('Pro default font remains unchanged and system-font opt-out keeps all contr
   )
   assert.ok(/--tms-font-family:\s*-apple-system/.test(system), 'platform font is first')
   assert.ok(Buffer.byteLength(bundled) - Buffer.byteLength(system) > 1_000_000)
+  // Sass includes both the App and browser token scopes before uni removes the inactive platform.
   const omitFont = (value: string) =>
-    value.replace(bodyFace, '').replace(/--tms-font-family:[^;]+;/, '--tms-font-family:FONT;')
+    value.replace(bodyFace, '').replace(/--tms-font-family:[^;]+;/g, '--tms-font-family:FONT;')
   assert.equal(
     hash(omitFont(bundled)),
     hash(omitFont(system)),
