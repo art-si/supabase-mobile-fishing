@@ -457,6 +457,25 @@ async function check(name, action) {
   }
 }
 try {
+  await check('short-login-link', async ({ page }) => {
+    const login = page.getByRole('button', { name: '先逛逛', exact: true })
+    const query = '?from=fish%2Fhome&tag=1&tag=2'
+    const canonical = `${base}/#/pages/login/index${query}`
+    await page.goto('about:blank')
+    await page.goto(`${base}/#/login${query}`)
+    await page.waitForURL((url) => url.href === canonical)
+    await login.waitFor()
+
+    await page.getByRole('button', { name: '隐私说明', exact: true }).click()
+    await page.waitForURL((url) => url.hash.startsWith('#/pages/settings/legal'))
+    const previous = page.url()
+    await page.goto(`${base}/#/login/${query}`)
+    await page.waitForURL((url) => url.href === canonical)
+    await login.waitFor()
+    await page.goBack()
+    assert.equal(page.url(), previous)
+    await page.locator('.legal-section').first().waitFor()
+  })
   if (currentUnavailable) {
     await check('actual-unavailable-responsive-no-auth', async ({ page, state }) => {
       await page.getByRole('heading', { name: '登录暂未开放', exact: true }).waitFor()

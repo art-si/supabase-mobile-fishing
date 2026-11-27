@@ -1,6 +1,19 @@
 import { createSSRApp } from 'vue'
 import App from './App.vue'
 import { installMobilePlugins } from '@mobile-core/app'
+
+// #ifdef H5
+function normalizeLoginLink() {
+  const hash = window.location.hash
+  const canonical = hash.replace(/^#\/login\/?(?=[?#]|$)/, '#/pages/login/index')
+  if (canonical !== hash) window.history.replaceState(window.history.state, '', canonical)
+}
+
+// Run before Uni's hash router reads the initial URL or handles browser navigation.
+normalizeLoginLink()
+window.addEventListener('popstate', normalizeLoginLink)
+// #endif
+
 export function createApp() {
   const app = createSSRApp(App)
   installMobilePlugins(app)
