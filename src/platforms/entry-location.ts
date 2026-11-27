@@ -122,7 +122,8 @@ export async function captureEntryLocation(): Promise<EntryLocation> {
   // #endif
   // #ifdef APP && VUE3-VAPOR
   const fix = await captureNativeGcj02()
-  return { longitude: fix.longitude, latitude: fix.latitude, accuracyM: fix.accuracyM,
-    crs: 'GCJ-02', coarse: (fix.accuracyM ?? 0) >= 1000 || uni.getAppAuthorizeSetting().locationAccuracy === 'reduced' }
+  const coarse = (fix.accuracyM ?? 0) >= 1000 ||
+    (fix.reducedAccuracy ?? (uni.getAppAuthorizeSetting().locationAccuracy === 'reduced'))
+  return { longitude: fix.longitude, latitude: fix.latitude, accuracyM: fix.accuracyM, crs: 'GCJ-02', coarse }
   // #endif
 }
