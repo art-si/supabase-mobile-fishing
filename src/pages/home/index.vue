@@ -76,9 +76,7 @@ async function change(tab: string, remember = true) {
   visited.value[target] = true
   active.value = target
   // #ifdef H5
-  const next = new URL(window.location.href)
-  next.hash = `/pages/home/index?tab=${tab}`
-  window.history.replaceState(window.history.state, '', next)
+  writeHomeTabUrl(target)
   // #endif
   await restorePosition(target, Boolean(wasVisited) && target !== 'feed')
 }
@@ -102,11 +100,23 @@ async function restorePosition(target: Tab, reload = false) {
 // Same-page hash links do not re-run Uni's onLoad. Keep deep links and browser
 // history aligned with the selected tab without remounting the whole app.
 // #ifdef H5
-function syncRouteTab() {
+function writeHomeTabUrl(tab: Tab) {
+  const next = new URL(window.location.href)
+  next.hash = `/pages/home/index?tab=${tab}`
+  window.history.replaceState(window.history.state, '', next)
+}
+function syncRouteTab(event: HashChangeEvent) {
   const [path, query] = window.location.hash.slice(1).split('?')
   if (path !== '/pages/home/index') return
-  const tab = new URLSearchParams(query).get('tab') || 'feed'
-  if (tab !== active.value) void change(tab)
+  const tab = new URLSearchParams(query).get('tab')
+  const previousPath = new URL(event.oldURL).hash.split('?')[0]
+  if (!tab && previousPath !== '#/pages/home/index') {
+    // Uni may restore the original home URL on back, before the tab was selected.
+    if (active.value !== 'feed') writeHomeTabUrl(active.value)
+    return
+  }
+  const target = tab || 'feed'
+  if (target !== active.value) void change(target)
 }
 onMounted(() => window.addEventListener('hashchange', syncRouteTab))
 onUnload(() => window.removeEventListener('hashchange', syncRouteTab))
@@ -144,9 +154,19 @@ usePageActivity(appForeground, refresh, () => {})
     "
   >
     <view class="fishing-content">
+      <!-- #ifdef APP && VUE3-VAPOR -->
+      <!-- Keep each tab's query/data instance, but recreate native descendants
+           after returning from a hidden tab. Hidden Vapor lists can retain
+           measured children without painting updated cards. -->
+      <FeedView v-if="visited.feed" ref="feed" :panel-visible="active === 'feed'" />
+      <SpotsView v-if="visited.spots" ref="spots" :panel-visible="active === 'spots'" />
+      <MineView v-if="visited.mine" ref="mine" :panel-visible="active === 'mine'" />
+      <!-- #endif -->
+      <!-- #ifndef APP && VUE3-VAPOR -->
       <view v-if="visited.feed" v-show="active === 'feed'"><FeedView ref="feed" /></view>
       <view v-if="visited.spots" v-show="active === 'spots'"><SpotsView ref="spots" /></view>
       <view v-if="visited.mine" v-show="active === 'mine'"><MineView ref="mine" /></view>
+      <!-- #endif -->
     </view>
     <FishingPrimaryNav :active="active" @navigate="change" />
   </FishingShell>

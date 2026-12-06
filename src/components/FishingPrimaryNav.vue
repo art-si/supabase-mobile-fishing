@@ -17,7 +17,7 @@ const tabs = [
   <MobileBottomNav :items="tabs" :active="active" in-place @navigate="$emit('navigate', $event)">
     <template #icon="{ item, active: selected }">
       <FishMark v-if="item.key === 'feed'" :size="28" :tone="selected ? 'brand' : 'muted'" />
-      <MobileIcon v-else :name="item.icon" :size="20" />
+      <MobileIcon v-else :name="item.icon" :size="20" :tone="selected ? 'accent' : 'muted'" />
     </template>
   </MobileBottomNav>
 </template>

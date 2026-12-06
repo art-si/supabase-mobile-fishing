@@ -29,7 +29,7 @@ export async function appearanceContract({ page, go, visible, pass, overflow, sc
           const shell = document.querySelector(`.fishing-skin-${id}`)
           return (
             shell &&
-            getComputedStyle(shell.querySelector('.skin-choice--selected')).borderTopColor ===
+            getComputedStyle(shell.querySelector('.theme-picker__choice--selected')).borderTopColor ===
               expected
           )
         },
@@ -89,7 +89,7 @@ export async function appearanceContract({ page, go, visible, pass, overflow, sc
   ]) {
     await page.setViewportSize({ width, height })
     await overflow(`appearance ${width}x${height}`)
-    const boxes = await page.locator('.skin-choice').evaluateAll((elements) =>
+    const boxes = await page.locator('.theme-picker__choice').evaluateAll((elements) =>
       elements.map((el) => ({
         w: el.getBoundingClientRect().width,
         h: el.getBoundingClientRect().height

@@ -10,6 +10,20 @@
   </head>
   <body>
     <div id="app"><!-- mobile-boot --></div>
+    <script>
+      // Normalize legacy hash links before the Uni router starts or handles history.
+      function normalizeLoginAlias(event) {
+        const match = /^#\/login\/?(\?.*)?$/.exec(window.location.hash)
+        if (!match) return
+        if (event) event.stopImmediatePropagation()
+        window.history.replaceState(window.history.state, '',
+          window.location.pathname + window.location.search + '#/pages/login/index' + (match[1] || ''))
+        if (event) window.location.reload()
+      }
+      normalizeLoginAlias()
+      window.addEventListener('popstate', normalizeLoginAlias, true)
+      window.addEventListener('hashchange', normalizeLoginAlias, true)
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

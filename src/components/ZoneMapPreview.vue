@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineOptions({ options: { styleIsolation: 'apply-shared' } })
 // H5/Capacitor: the same shared map renders saved boundaries and browsing maps.
 import { computed, ref } from 'vue'
 import MobileMap from '@mobile-core/components/MobileMap.vue'

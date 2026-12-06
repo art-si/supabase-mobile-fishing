@@ -3,10 +3,43 @@
   "harmonySystemText": true,
   "harmonyServices": true,
   "nativeLinks": true,
+  "nativeMap": { "app-harmony": "amap" },
   "manifest": {
-    "app-android": { "distribute": { "modules": { "uni-location": { "system": {} } } } },
-    "app-ios": { "distribute": { "modules": { "uni-location": { "system": {} } } } },
-    "app-harmony": { "distribute": { "bundleName": "com.diaoyouji.fishing", "modules": { "uni-location": { "system": {} } } } }
+    "app": { "defaultAppTheme": "auto" },
+    "app-android": {
+      "distribute": {
+        "modules": {
+          "uni-location": {
+            "system": {}
+          },
+          "uni-map": {
+            "tencent": {}
+          }
+        }
+      }
+    },
+    "app-ios": {
+      "distribute": {
+        "modules": {
+          "uni-location": {
+            "system": {}
+          },
+          "uni-map": {
+            "tencent": {}
+          }
+        }
+      }
+    },
+    "app-harmony": {
+      "distribute": {
+        "bundleName": "com.diaoyouji.fishing",
+        "modules": {
+          "uni-location": {
+            "system": {}
+          }
+        }
+      }
+    }
   },
   "platforms": [
     "web",

@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import MobileAction from '@mobile-core/components/MobileAction.vue'
+// #ifdef APP
+import MobileNativeMap from '@mobile-core/components/MobileNativeMap.vue'
+import MobileNativeDragHandle from '@mobile-core/components/MobileNativeDragHandle.vue'
+import type { DragPoint } from '@mobile-core/native-drag'
+import { entryPrivacyReady } from '@/services/entry-privacy'
+const nativeMap = ref<InstanceType<typeof MobileNativeMap>>()
+// #endif
 import { useAuthStore } from '@/stores/auth'
 import { useAppearanceStore } from '@/stores/appearance'
 import { validCoordinates } from '@/domain/rules'
@@ -17,8 +23,8 @@ defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } }
 const props = defineProps<{ center: { longitude: number; latitude: number }; zoom: number; size: { width: number; height: number }
   active: boolean; selected: SelectedPlace | null; water?: NearbyWater; zones: Zone[]; operationPending?: boolean; cameraRequest?: number; threeDimensional?:boolean }>()
 const emit = defineEmits<{ interact: []; point: [{ longitude: number; latitude: number; radius: number }]; bounds: [ZoneBounds]
-  busy: [boolean]; zoom: [number]; pan: [{ longitude: number; latitude: number }]; gesture: [boolean]
-  pinDrag: [boolean]; pinDrop: [{ longitude: number; latitude: number; radius: number }]; pinError: [string]; zone: [string] }>()
+  busy: [boolean]; available: [boolean]; zoom: [number]; pan: [{ longitude: number; latitude: number }]; gesture: [boolean]
+  pinDrag: [boolean]; pinDrop: [{ longitude: number; latitude: number; radius: number }]; pinError: [string]; zone: [string]; failure: [string] }>()
 const auth = useAuthStore()
 const appearance = useAppearanceStore()
 const instance = getCurrentInstance()
@@ -27,9 +33,9 @@ const mapId = `native-water-map-${instance?.uid ?? 0}`
 type Location = { longitude: number; latitude: number }
 type Camera = Location & { zoom: number }
 type Region = { southwest: Location; northeast: Location }
-type Detail = { type?: string; causedBy?: string; longitude?: number; latitude?: number; scale?: number
+type Detail = { type?: string; causedBy?: string | null; longitude?: number; latitude?: number; scale?: number
   centerLocation?: Location; region?: Region }
-type MapEvent = { type?: string; causedBy?: string; detail?: Detail }
+type MapEvent = { type?: string; causedBy?: string | null; detail?: Detail }
 const validLocation = (point?: Location): point is Location => !!point && validCoordinates(point.longitude, point.latitude)
 const nativeZoom = (zoom: number) => Number.isFinite(zoom) ? Math.max(3, Math.min(20, zoom)) : undefined
 function targetCamera(): Camera | undefined {
@@ -45,8 +51,10 @@ let observedCamera = targetCamera(), gestureOrigin = observedCamera
 let requestedCamera = targetCamera()
 let requestVersion = props.cameraRequest
 const ready = ref(false), error = ref(''), mapKey = ref(0)
+watch(error, value => emit('failure', value), { immediate: true })
 const busy = computed(() => props.active && !ready.value && !error.value)
 watch(busy, value => emit('busy', value), { immediate: true })
+watch(() => props.active && ready.value && !error.value, value => emit('available', value), { immediate: true })
 let mounted = false, disposed = false, generation = 0, readRevision = 0, tapRevision = 0, userGesture = false, needsViewportRead = true
 let publishingRead: number | undefined
 let context: ReturnType<typeof uni.createMapContext> | undefined, owner = auth.context, wasActive = props.active
@@ -111,7 +119,14 @@ function invalidate() {
 }
 function nativeContext() {
   if (!context && mounted && !disposed && camera.value) {
-    try { context = uni.createMapContext(mapId, scope) } catch { /* The native updated event can retry context creation. */ }
+    try {
+      // #ifdef APP
+      context = nativeMap.value?.getMapContext()
+      // #endif
+      // #ifndef APP
+      context = uni.createMapContext(mapId, scope)
+      // #endif
+    } catch { /* The native updated event can retry context creation. */ }
   }
   return context
 }
@@ -158,7 +173,10 @@ async function readViewport(publish: boolean, detail: Detail = {}) {
   const bounds = regionBounds(region)
   if(bounds)observedRegion=region
   if (bounds) emit('bounds', bounds)
-  if (bounds || validLocation(center)) { ready.value = true; error.value = '' }
+  // #ifndef APP
+  // WeChat sometimes reports viewport readiness before emitting updated.
+  if (!error.value && (bounds || validLocation(center))) ready.value = true
+  // #endif
   if (!validLocation(center)) { if (publish) emit('gesture', false); return }
   const zoom = nativeZoom(scale?.scale ?? NaN) ?? camera.value?.zoom
   if (zoom === undefined) { if (publish) emit('gesture', false); return }
@@ -218,13 +236,16 @@ async function onTap(event: MapEvent) {
     radius: waterTapRadiusM(point.latitude, zoom, 160) })
 }
 function onError() {
-  if (!props.active || disposed) return
+  // Initialization may time out while the app is backgrounded. Keep the error
+  // for the next foreground frame rather than leaving a permanently blank map.
+  if (disposed) return
   tapRevision++; invalidate(); emit('gesture', false); ready.value = false; error.value = '地图未能加载，请重试。'
 }
 function retry() {
   tapRevision++; invalidate(); context = undefined; ready.value = false; error.value = ''; mapKey.value++
   void nextTick(() => { if (props.active && !disposed) void readViewport(false) })
 }
+defineExpose({ retry })
 function syncProps() {
   const next = targetCamera(), changed = requestVersion !== props.cameraRequest || !sameCamera(requestedCamera, next)
   const boundary = owner !== auth.context || wasActive !== props.active
@@ -239,9 +260,13 @@ function syncProps() {
   }
   tapRevision++; invalidate(); owner = auth.context; wasActive = props.active; requestedCamera = next; requestVersion = props.cameraRequest
   if (!next) { ready.value = false; error.value = '地图位置无效，请重新定位。'; camera.value = undefined; return }
-  if (changed) { camera.value = next; observedCamera = next }
+  if (changed) {
+    // Recover invalid input once valid coordinates arrive. A failure of an
+    // existing native surface still requires its render update or retry.
+    if (!camera.value) error.value = ''
+    camera.value = next; observedCamera = next
+  }
   emit('gesture', false)
-  error.value = ''
   if (props.active && mounted && (!changed || !ready.value)) void nextTick(() => { if (!disposed && props.active) void readViewport(false) })
 }
 function points(path?: MapPoint[]) {
@@ -299,10 +324,18 @@ watch(() => [props.center.longitude, props.center.latitude, props.zoom, props.ca
 watch(() => [props.selected?.longitude, props.selected?.latitude, props.operationPending], () => { if (!pinDragging.value) void syncPin() }, { flush: 'post' })
 onMounted(() => { mounted = true; if (props.active && camera.value) void readViewport(false) })
 onUnmounted(() => { disposed = true; invalidate(); context = undefined })
+// #ifdef APP
+function moveNativePin(point: DragPoint) {
+  if (!pinDragging.value) return
+  pinOffset = point
+  pinPosition.value = point
+}
+// #endif
 </script>
 
 <template>
   <view class="native-water-map">
+    <!-- #ifndef APP -->
     <map v-if="!!camera" :id="mapId" :key="mapKey" class="native-water-map__surface"
       :style="{ width: size.width + 'px', height: size.height + 'px' }"
       :longitude="camera.longitude" :latitude="camera.latitude" :scale="camera.zoom"
@@ -317,17 +350,32 @@ onUnmounted(() => { disposed = true; invalidate(); context = undefined })
         <image class="native-water-map__pin-image" src="/static/map/water-pin.png" mode="aspectFit" />
       </movable-view>
     </movable-area>
-    <view v-if="error" class="native-water-map__error" role="alert">
-      <text>{{ error }}</text><MobileAction variant="link" @click="retry">重新加载地图</MobileAction>
-    </view>
+    <!-- #endif -->
+    <!-- #ifdef APP -->
+    <MobileNativeMap v-if="!!camera" ref="nativeMap" :key="mapKey" :map-id="mapId"
+      :width="size.width" :height="size.height" :longitude="camera.longitude" :latitude="camera.latitude" :scale="camera.zoom"
+      :markers="markers" :polygons="overlays.polygons" :polylines="overlays.polyline"
+      :interactive="active && !pinDragging" :three-dimensional="!!threeDimensional" :privacy-allowed="entryPrivacyReady" label="水域地图"
+      @marker="onZoneTap" @regionchange="onRegionChange" @updated="onUpdated" @point="onTap" @error="onError" />
+    <MobileNativeDragHandle v-if="pinVisible" :model-value="pinPosition!" :bounds="size" :disabled="operationPending"
+      label="拖动标记微调位置" @start="startPinDrag" @update:model-value="moveNativePin" @end="endPinDrag($event)">
+      <image class="native-water-map__pin-image" src="/static/map/water-pin.png" mode="aspectFit" />
+    </MobileNativeDragHandle>
+    <!-- #endif -->
   </view>
 </template>
 
 <style scoped>
-.native-water-map { position: absolute; inset: 0; overflow: hidden; background: var(--lake-soft); }
+.native-water-map { position: absolute; /* #ifndef APP && VUE3-VAPOR */
+inset: 0;
+/* #endif */ overflow: hidden; background: var(--lake-soft); }
+/* #ifndef APP */
 .native-water-map__surface { position: absolute; inset: 0; width: 100%; height: 100%; }
 .native-water-map__pin-area { position: absolute; inset: 0; z-index: 60; pointer-events: none; }
 .native-water-map__pin { width: 48px; height: 56px; pointer-events: auto; touch-action: none; }
+/* #endif */
 .native-water-map__pin-image { position: absolute; left: 9px; top: 8px; width: 30px; height: 40px; pointer-events: none; }
-.native-water-map__error { position: absolute; z-index: 90; top: 68px; inset-inline: var(--fishing-page-start) var(--fishing-page-end); display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 12px; background: var(--paper); color: var(--danger); }
+/* #ifdef APP && VUE3-VAPOR */
+.native-water-map { left: 0; top: 0; right: 0; bottom: 0; }
+/* #endif */
 </style>

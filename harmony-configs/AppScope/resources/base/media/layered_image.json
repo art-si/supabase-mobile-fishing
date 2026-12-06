@@ -1,0 +1,6 @@
+{
+  "layered-image": {
+    "background": "$media:fishing_icon_background",
+    "foreground": "$media:fishing_icon_foreground"
+  }
+}

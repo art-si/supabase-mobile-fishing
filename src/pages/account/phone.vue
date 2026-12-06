@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref, shallowRef, watch } from 'vue'
 import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import AccountPhoneVerification from '@/components/AccountPhoneVerification.vue'
@@ -10,7 +10,16 @@ import { maskPhone } from '@/domain/account-security'
 import { errorText } from '@/domain/rules'
 import { ApiError } from '@/services/http'
 import { useAuthStore } from '@/stores/auth'
+import type { AccountVerificationState } from '@/services/verification-return-state'
+// #ifdef H5
+import { rememberVerificationReturn, takeVerificationReturn, clearVerificationReturn } from '@/services/verification-return-state'
+// #endif
 const auth = useAuthStore()
+const verificationControl = ref<InstanceType<typeof AccountPhoneVerification>>()
+const savedVerification = shallowRef<AccountVerificationState>()
+// #ifdef H5
+savedVerification.value = takeVerificationReturn(auth.context)
+// #endif
 const step = ref(1),
   phone = ref(''),
   oldPhone = ref(''),
@@ -18,16 +27,18 @@ const step = ref(1),
   busy = ref(false),
   loading = ref(true),
   active = ref(false)
-let flow: ReturnType<typeof createAccountSecurityFlow> | undefined,
-  version = 0
+const flow = shallowRef<ReturnType<typeof createAccountSecurityFlow>>()
+let version = 0
 let alive = true
 watch(
   () => auth.context,
   () => {
-    if (!alive || loading.value) return
+    if (!alive) return
+    savedVerification.value = undefined
+    if (loading.value) return
     version++
-    flow?.cancel()
-    flow = undefined
+    flow.value?.cancel()
+    flow.value = undefined
     phone.value = ''
     oldPhone.value = ''
     step.value = 1
@@ -49,7 +60,7 @@ async function open() {
     if (current !== version) return
     oldPhone.value = identity.phone
     phone.value = identity.phone
-    flow = createAccountSecurityFlow(identity.id, () => alive && current === version)
+    flow.value = createAccountSecurityFlow(identity.id, () => alive && current === version)
   } catch (e) {
     if (current === version) error.value = errorText(e)
   } finally {
@@ -57,8 +68,11 @@ async function open() {
   }
 }
 onShow(() => {
+  // #ifdef H5
+  clearVerificationReturn()
+  // #endif
   active.value = true
-  if (!flow && step.value !== 3) void open()
+  if (!flow.value && step.value !== 3) void open()
 })
 onHide(() => {
   active.value = false
@@ -66,51 +80,66 @@ onHide(() => {
 onUnload(() => {
   alive = false
   version++
-  flow?.cancel()
-  flow = undefined
+  flow.value?.cancel()
+  flow.value = undefined
   phone.value = ''
   oldPhone.value = ''
   step.value = 1
 })
 async function send(number: string) {
-  if (!flow) throw new ApiError('请重新打开页面后重试', 0, 'ACCOUNT_FLOW_EXPIRED')
-  if (step.value === 1) await flow.send(oldPhone.value)
-  else await flow.sendNew(number)
+  if (!flow.value) throw new ApiError('请重新打开页面后重试', 0, 'ACCOUNT_FLOW_EXPIRED')
+  if (step.value === 1) await flow.value.send(oldPhone.value)
+  else await flow.value.sendNew(number)
 }
 async function verify(number: string, token: string) {
-  if (!flow) throw new ApiError('请重新打开页面后重试', 0, 'ACCOUNT_FLOW_EXPIRED')
-  if (step.value === 1) await flow.verify(oldPhone.value, token)
-  else await flow.verifyNew(number, token)
+  if (!flow.value) throw new ApiError('请重新打开页面后重试', 0, 'ACCOUNT_FLOW_EXPIRED')
+  if (step.value === 1) await flow.value.verify(oldPhone.value, token)
+  else await flow.value.verifyNew(number, token)
 }
 function verified() {
+  savedVerification.value = undefined
   busy.value = false
   if (step.value === 1) {
     step.value = 2
     phone.value = ''
   } else step.value = 3
 }
+function openHelp() {
+  if (busy.value) return
+  // #ifdef H5
+  const state = verificationControl.value?.snapshot()
+  if (state) rememberVerificationReturn(state, auth.context)
+  else clearVerificationReturn()
+  // #endif
+  uni.navigateTo({ url: '/pages/contact/index', fail() {
+    // #ifdef H5
+    clearVerificationReturn()
+    // #endif
+  } })
+}
 function restart() {
-  flow?.cancel()
-  flow = undefined
+  savedVerification.value = undefined
+  flow.value?.cancel()
+  flow.value = undefined
   void open()
 }
 </script>
 <template>
   <FishingShell title="更换手机号" back narrow :confirm-back="async () => !busy">
     <view class="fishing-content account-content">
-      <text v-if="loading" class="caption" role="status">正在读取手机号…</text>
+      <text v-if="loading" class="caption account-section account-caption" role="status">正在读取手机号…</text>
       <template v-else-if="step === 3">
-        <view class="account-heading" role="status"
+        <view class="account-heading account-section" role="status"
           ><text class="account-title" role="heading" aria-level="1">手机号已换绑</text
           ><text class="account-description"
             >新手机号 {{ maskPhone(phone) }} 已生效。资料、记录、收藏和关注关系均已保留。</text
           ></view
         >
-        <text class="caption">以后请使用新手机号登录，原手机号将无法进入此账号。</text>
-        <MobileAction class="primary" @click="uni.navigateBack()">完成</MobileAction>
+        <text class="caption account-section account-caption">以后请使用新手机号登录，原手机号将无法进入此账号。</text>
+        <MobileAction class="primary account-section" @click="uni.navigateBack()">完成</MobileAction>
       </template>
       <template v-else>
-        <view class="account-heading"
+        <view class="account-heading account-section"
           ><text class="account-step">{{
             step === 1 ? '1 / 2 · 验证原手机号' : '2 / 2 · 绑定新手机号'
           }}</text
@@ -123,7 +152,9 @@ function restart() {
               : '请在 5 分钟内完成。新手机号生效后，原手机号不再用于登录。'
           }}</text></view
         >
-        <AccountPhoneVerification
+        <AccountPhoneVerification class="account-section"
+          ref="verificationControl"
+          :initial-state="savedVerification"
           v-if="flow"
           :key="step"
           v-model="phone"
@@ -134,18 +165,18 @@ function restart() {
           @verified="verified"
           @busy="busy = $event"
         />
-        <text v-if="error" class="error" role="alert">{{ error }}</text>
-        <MobileAction v-if="!flow" class="secondary" @click="open">重新读取</MobileAction>
-        <view v-if="step === 2" class="account-links"
+        <text v-if="error" class="error account-section" role="alert">{{ error }}</text>
+        <MobileAction v-if="!flow" class="secondary account-section" @click="open">重新读取</MobileAction>
+        <view v-if="step === 2" class="account-links account-section"
           ><MobileAction class="text-action" :disabled="busy" @click="restart"
             >重新验证原手机号</MobileAction
           ></view
         >
         <MobileAction
           v-if="step === 1"
-          class="text-action"
+          class="text-action account-section"
           :disabled="busy"
-          @click="uni.navigateTo({ url: '/pages/contact/index' })"
+          @click="openHelp"
           >原手机号无法接收短信？联系运营者</MobileAction
         >
       </template>

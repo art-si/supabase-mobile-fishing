@@ -14,37 +14,77 @@ import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 import FishMark from './FishMark.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import FishingLocationGate from './FishingLocationGate.vue'
+// #ifdef APP && VUE3-VAPOR
+import FishingPrivacyGate from './FishingPrivacyGate.vue'
+// #endif
+import { entryPrivacyReady } from '@/services/entry-privacy'
 import { entryLocationReady } from '@/services/entry-location'
 import { useAppearanceStore } from '@/stores/appearance'
 import { useAuthStore } from '@/stores/auth'
+// #ifdef APP && VUE3-VAPOR
+import { useSystemInsets } from '@mobile-core/system-insets'
+import { resolveNativeStyleAliases } from '@mobile-core/native-style-tokens'
+const nativeInsets = useSystemInsets()
+const nativeAliases = {
+  '--fishing-title-size': '--mobile-type-title',
+  '--fishing-heading-size': '--mobile-type-heading',
+  '--fishing-text-size': '--mobile-type-body',
+  '--fishing-input-size': '--mobile-type-input',
+  '--fishing-label-size': '--mobile-type-label',
+  '--fishing-caption-size': '--mobile-type-caption',
+  '--fishing-small-size': '--mobile-type-caption',
+  '--fishing-name-size': '--mobile-type-name',
+  '--fishing-nav-size': '--mobile-type-nav',
+  '--fishing-value-size': '--mobile-type-value',
+  '--mobile-header-title-size': '--fishing-title-size',
+  '--mobile-action-link-font-size': '--fishing-label-size',
+  '--mobile-header-padding-left': '--mobile-page-inset-left',
+  '--mobile-header-padding-right': '--mobile-page-inset-right',
+  '--mobile-workspace-inset': '--mobile-page-inset-left'
+}
+// #endif
 import { sessionNotice, sessionReady } from '@/services/session'
 const theme = useAppearanceStore()
 const auth = useAuthStore()
 const nativePageStyle = computed(() => {
   // #ifdef APP && VUE3-VAPOR
   const { mist, paper, inset, ink, reed, lake, lakeRgb, lakeSoft, onLake, line, danger, float, floatSoft, discussionName } = theme.palette
+  const actionScale = Number.parseFloat(nativeInsets.value['--mobile-type-action'] || '15') / 15
+  const cardPadding = Number.parseFloat(nativeInsets.value['--mobile-window-width'] || '390') <= 360 ? '16px' : '20px'
   return {
+    ...resolveNativeStyleAliases(nativeInsets.value, nativeAliases),
     backgroundColor: mist, color: ink,
     '--mist': mist, '--paper': paper, '--inset': inset, '--ink': ink, '--reed': reed,
     '--lake': lake, '--lake-rgb': lakeRgb, '--lake-soft': lakeSoft, '--on-lake': onLake,
     '--line': line, '--danger': danger, '--float': float, '--float-soft': floatSoft,
     '--discussion-name': discussionName,
     '--tms-primary': lake, '--tms-primary-strong': lake, '--tms-primary-soft': lakeSoft,
-    '--tms-bg': mist, '--tms-surface': paper, '--tms-surface-soft': inset,
+    '--tms-bg': mist, '--tms-surface': paper, '--tms-surface-soft': inset, '--tms-surface-muted': inset,
     '--tms-text': ink, '--tms-text-strong': ink, '--tms-muted': reed,
     '--tms-line': line, '--tms-line-subtle': line, '--tms-red-strong': danger,
     '--mobile-workspace-canvas': mist, '--mobile-workspace-surface': paper,
+    '--mobile-workspace-card-padding': cardPadding, '--mobile-workspace-card-radius': '20px',
     '--mobile-workspace-ink': ink, '--mobile-workspace-muted': reed,
-    '--mobile-workspace-accent': lake, '--mobile-workspace-on-accent': onLake,
+    '--mobile-workspace-accent': lake, '--mobile-workspace-focus': lake, '--mobile-workspace-on-accent': onLake,
     '--mobile-workspace-line': line,
+    '--mobile-workspace-danger': danger,
+    '--mobile-avatar-background': inset,
+    '--fishing-action-size': `${Math.round(14 * actionScale * 100) / 100}px`,
+    '--mobile-empty-description-width': `${Math.round(210 * actionScale)}px`,
+    '--fishing-card-padding': cardPadding,
     '--mobile-segmented-background': inset, '--mobile-segmented-selection': paper,
     '--mobile-segmented-touch-height': '48px',
     '--mobile-header-background': mist,
     '--mobile-header-foreground': ink, '--mobile-header-meta-color': reed,
     '--mobile-header-accessory-background': paper, '--mobile-header-accessory-color': lake,
     '--mobile-header-accessory-border': line, '--mobile-header-pressed-background': lakeSoft,
-    '--mobile-field-background': paper, '--mobile-field-line': line,
-    '--mobile-field-error': danger, '--tms-control-height': '48px'
+    '--mobile-field-background': inset, '--mobile-field-line': line,
+    '--tms-control-radius': '14px', '--mobile-field-focus-radius': '17px',
+    '--mobile-field-error': danger,
+    '--mobile-field-grouped-textarea-height': `${Math.max(102, Number.parseFloat(nativeInsets.value['--mobile-multiline-content-height'] || '100'))}px`,
+    '--tms-control-height': `${Math.max(48, Number.parseFloat(nativeInsets.value['--mobile-control-content-height'] || '48'))}px`,
+    '--mobile-select-options-top': '8px', '--mobile-select-option-border-width': '0px'
+    , '--mobile-sheet-close-size': '48px'
   }
   // #endif
   return {}
@@ -60,53 +100,61 @@ const props = defineProps<{
   actionIcon?: string
   confirmBack?: () => Promise<boolean>
   withoutLocation?: boolean
+  withoutPrivacy?: boolean
   hideSessionNotice?: boolean
+  scrollBodyId?: string
 }>()
 const locationBlocked = computed(() => !entryLocationReady.value && !props.withoutLocation)
+const privacyBlocked = computed(() => !entryPrivacyReady.value && !props.withoutPrivacy)
+const entryBlocked = computed(() => privacyBlocked.value || locationBlocked.value)
 defineEmits<{ action: [] }>()
 </script>
 <template>
   <wd-config-provider :theme="theme.dark ? 'dark' : 'light'" :theme-vars="theme.variables">
     <MobileWorkspace
-      :style="nativePageStyle"
+      :native-style="nativePageStyle"
+      :scroll-body-id="entryBlocked ? undefined : scrollBodyId"
       :container-class="[
         'page',
         'fishing-page',
         `fishing-skin-${theme.skin}`,
         narrow ? 'fishing-page--narrow' : '',
         edgeToBottom ? 'fishing-page--edge-to-bottom' : '',
-        tabbed && !locationBlocked ? 'fishing-page--tabbed' : ''
+        tabbed && !entryBlocked ? 'fishing-page--tabbed' : ''
       ]"
     >
-      <MobileTopBar
-        :title="locationBlocked ? '钓友集' : title"
-        :subtitle="locationBlocked ? undefined : subtitle"
-        :show-back="!locationBlocked && back"
-        capsule="always"
-        back-fallback="/pages/home/index"
-        :confirm-back="confirmBack"
-        :show-menu="!locationBlocked && !!action"
-        :menu-label="action"
-        :menu-icon="actionIcon || 'add'"
-        @menu="$emit('action')"
-      >
-        <template #title>
-          <view v-if="locationBlocked || title === '钓友集'" class="fishing-wordmark" role="heading" aria-level="1">
-            <FishMark :size="28" /><text class="fishing-wordmark__name">钓友集</text>
-          </view>
-          <text v-else-if="title" class="fishing-shell-title" role="heading" aria-level="1">{{
-            title
-          }}</text>
-          <view v-else aria-hidden="true" />
-        </template>
-      </MobileTopBar>
+      <template #header>
+        <MobileTopBar
+          :title="entryBlocked ? '钓友集' : title"
+          :subtitle="entryBlocked ? undefined : subtitle"
+          :show-back="!entryBlocked && back"
+          capsule="always"
+          back-fallback="/pages/home/index"
+          :confirm-back="confirmBack"
+          :show-menu="!entryBlocked && !!action"
+          :menu-label="action"
+          :menu-icon="actionIcon || 'add'"
+          @menu="$emit('action')"
+        >
+          <template #title>
+            <view v-if="entryBlocked || title === '钓友集'" class="fishing-wordmark" role="heading" aria-level="1">
+              <FishMark :size="28" /><text class="fishing-wordmark__name">钓友集</text>
+            </view>
+            <text v-else-if="title" class="fishing-shell-title" role="heading" aria-level="1">{{ title }}</text>
+            <view v-else aria-hidden="true" />
+          </template>
+        </MobileTopBar>
+      </template>
       <!-- #ifdef MP-WEIXIN -->
       <view v-if="listRefreshing && !locationBlocked" class="fishing-refresh-indicator" role="status" aria-label="正在刷新列表">
         <MobileLoadingStatus label="" />
       </view>
       <!-- #endif -->
-      <FishingLocationGate v-if="locationBlocked" />
-      <template v-else>
+      <!-- #ifdef APP && VUE3-VAPOR -->
+      <FishingPrivacyGate v-if="privacyBlocked" />
+      <!-- #endif -->
+      <FishingLocationGate v-if="!privacyBlocked && locationBlocked" />
+      <template v-if="!entryBlocked">
         <view v-if="!hideSessionNotice && entryLocationReady && sessionNotice" class="session-notice notice stack stack--tight" role="status">
           <text>{{ sessionNotice }}</text>
           <view class="session-notice__actions">
@@ -123,6 +171,7 @@ defineEmits<{ action: [] }>()
         </view>
         <slot v-else />
       </template>
+      <template #overlay><slot name="overlay" /></template>
     </MobileWorkspace>
   </wd-config-provider>
 </template>

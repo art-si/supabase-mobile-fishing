@@ -106,6 +106,10 @@ try {
       ['ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png', 1024]
     ])
       await render(path, size, size, centered('#ffffff', '78%'), '#0f6b5b')
+    const harmonyMedia = 'harmony-configs/AppScope/resources/base/media'
+    await render(`${harmonyMedia}/fishing_icon_foreground.png`, 1024, 1024, centered('#ffffff', '78%'))
+    await render(`${harmonyMedia}/fishing_icon_background.png`, 1024, 1024, '', '#0f6b5b')
+    await render(`${harmonyMedia}/fishing_start_icon.png`, 216, 216, centered('#0f6b5b', '78%'))
     // Use the same glyph and the installed project font family for a transparent lockup.
     for (const [path, width, height] of [
       ['assets/brand/logo-horizontal.png', 1728, 576],

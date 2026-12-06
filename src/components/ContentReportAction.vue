@@ -102,7 +102,7 @@ async function submit() {
         <text class="caption"
           >仅向社区审核员提交，不是向政府部门报案。请勿填写手机号等私人信息。</text
         >
-        <MobileField
+        <MobileField no-bottom-space class="mobile-stack-item"
           v-model="reason"
           :field="`content-report-reason-${type}-${id}`"
           label="问题说明"
@@ -118,8 +118,8 @@ async function submit() {
               : '例如信息不实、广告骚扰，或钓位开放情况有误'
           "
         />
-        <text v-if="error" class="error" role="alert">{{ error }}</text>
-        <MobileAction class="primary" :disabled="busy" @click="submit">{{
+        <text v-if="error" class="error mobile-stack-item" role="alert">{{ error }}</text>
+        <MobileAction class="primary mobile-stack-item" :disabled="busy" @click="submit">{{
           busy ? '正在提交…' : '提交举报'
         }}</MobileAction>
       </view>

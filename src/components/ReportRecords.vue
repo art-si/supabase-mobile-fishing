@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onHide } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileActionPair from '@mobile-core/components/MobileActionPair.vue'
 
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
@@ -75,18 +76,22 @@ async function remove(){
     <template v-else>
       <MobileLoadError v-if="error" :message="error" @retry="load" />
       <MobileSkeleton v-if="loading && !data.items.length" label="正在读取上报记录…" />
-      <view v-for="item in data.items" :key="item.id" class="panel stack report-records__item">
+      <view v-for="item in data.items" :key="item.id" class="panel stack report-records__item mobile-stack-item">
         <MobileAction class="report-records__content" aria-label="查看详情" :disabled="mutation.busy.value" @click="emit('open',item)">
-          <text class="name">{{ reportCategories.find(category=>category.id===item.category)?.name }}</text>
-          <text class="caption">{{ localReportTime(new Date(item.observed_at)) }} · 私密保存</text>
-          <text class="body">{{ item.location_label }}</text>
-          <text class="caption report-records__description" :max-lines="2">{{ item.description }}</text>
+          <text class="name report-records__line">{{ reportCategories.find(category=>category.id===item.category)?.name }}</text>
+          <text class="caption report-records__line report-records__line--next">{{ localReportTime(new Date(item.observed_at)) }} · 私密保存</text>
+          <text class="body report-records__line report-records__line--next">{{ item.location_label }}</text>
+          <text class="caption report-records__line report-records__line--next report-records__description" :max-lines="2">{{ item.description }}</text>
         </MobileAction>
-        <FishingPhotos v-if="item.media.length" :media="item.media" label="上报记录附件" compact />
-        <view class="mobile-action-group">
-          <MobileAction class="secondary" :disabled="mutation.busy.value" @click="emit('edit',item)">编辑材料</MobileAction>
-          <MobileAction class="danger" :disabled="mutation.busy.value" @click="askRemove(item)">删除材料</MobileAction>
-        </view>
+        <FishingPhotos v-if="item.media.length" class="mobile-stack-item" :media="item.media" label="上报记录附件" compact />
+        <MobileActionPair class="mobile-stack-item">
+          <template #leading>
+            <MobileAction class="secondary" block :disabled="mutation.busy.value" @click="emit('edit',item)">编辑材料</MobileAction>
+          </template>
+          <template #trailing>
+            <MobileAction class="danger" block :disabled="mutation.busy.value" @click="askRemove(item)">删除材料</MobileAction>
+          </template>
+        </MobileActionPair>
       </view>
       <template v-if="!loading && !error && !data.items.length">
         <text class="notice">还没有保存的上报记录。</text>
@@ -112,5 +117,10 @@ async function remove(){
   /* #endif */
   overflow: hidden;
 }
-.report-records__content.mobile-action { display: grid; gap: 6px; width: 100%; padding: 0; text-align: left; background: transparent; color: var(--ink); white-space: normal; border-radius: 0; }
+.report-records__content.mobile-action { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; text-align: left; background: transparent; color: var(--ink); white-space: normal; border-radius: 0; }
+/* #ifdef APP && VUE3-VAPOR */
+.report-records__content { align-items: stretch; justify-content: flex-start; }
+.report-records__line { text-align: left; }
+.report-records__line--next { margin-top: 6px; }
+/* #endif */
 </style>

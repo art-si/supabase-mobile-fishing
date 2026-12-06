@@ -184,6 +184,24 @@
       "sha256": "e51c4c5b0a16bf6be431b54bc9c2dd95bb7c6b1ce8cefc208caab27684d10372"
     },
     {
+      "path": "harmony-configs/AppScope/resources/base/media/fishing_icon_foreground.png",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "8e8fb280f4fd413608f1d23793810c8bc15c58fb55f6bb7832a3b477e2d2929d"
+    },
+    {
+      "path": "harmony-configs/AppScope/resources/base/media/fishing_icon_background.png",
+      "width": 1024,
+      "height": 1024,
+      "sha256": "a83a935b38819c9c74dd7021c7e5b81d23c2ab2ca1e9223eddecd8b6f6a006ee"
+    },
+    {
+      "path": "harmony-configs/AppScope/resources/base/media/fishing_start_icon.png",
+      "width": 216,
+      "height": 216,
+      "sha256": "c6bd5fc7330244be42e9ec838f52e1286c590e459e2e9498b7c89fed6987f863"
+    },
+    {
       "path": "assets/brand/logo-horizontal.png",
       "width": 1728,
       "height": 576,

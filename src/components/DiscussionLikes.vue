@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 
 import { ref, watch } from 'vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
@@ -57,7 +58,7 @@ const end = useListEnd('.discussion-likes__end', () => expanded.value && !!next.
 </script>
 <template>
   <view v-if="people.length || failed" class="discussion-likes" aria-label="赞过的钓友">
-    <view class="discussion-likes__heart" aria-hidden="true"><wd-icon name="heart" size="20px" /></view>
+    <view class="discussion-likes__heart" aria-hidden="true"><MobileIcon name="heart" size="20px" color="var(--discussion-name)" /></view>
     <view class="discussion-likes__people">
       <MobileAction v-for="person in people.slice(0, 18)" :key="person.id" class="discussion-likes__person"
         :aria-label="`查看${person.nickname}的主页`" @click="openProfile(person.id)">

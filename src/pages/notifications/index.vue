@@ -7,6 +7,7 @@ import DiscussionAvatar from '@/components/DiscussionAvatar.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileActionPair from '@mobile-core/components/MobileActionPair.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
@@ -15,6 +16,9 @@ import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import { usePageActivity } from '@mobile-core/page-activity'
 import { useListRefresh } from '@/composables/useListRefresh'
 import { useAuthStore } from '@/stores/auth'
+// #ifdef APP && VUE3-VAPOR
+import { useAppearanceStore } from '@/stores/appearance'
+// #endif
 import { appForeground } from '@/services/app-activity'
 import { onSocialUpdate } from '@/services/live-updates'
 import { notifications } from '@/services/notifications'
@@ -36,9 +40,17 @@ import {
 
 const auth = useAuthStore(),
   category = ref<NotificationCategory>('interaction')
+// #ifdef APP && VUE3-VAPOR
+const appearance = useAppearanceStore()
+// #endif
+const inboxTitleStyle = computed(() => {
+  // #ifdef APP && VUE3-VAPOR
+  return { color: appearance.palette.discussionName }
+  // #endif
+})
 const items = ref<InboxNotification[]>([]),
   next = ref<string | null>(null)
-const summary = ref<NotificationCounts>({ interaction: 0, system: 0 })
+const summary = ref<NotificationCounts | null>(null)
 const preferences = ref<NotificationPreferences | null>(null),
   settingsOpen = ref(false)
 const operation = ref(''),
@@ -60,18 +72,21 @@ useListRefresh(async () => {
   version++; operation.value = ''
   await load()
 }, () => !settingsOpen.value && (!operation.value || ['page', 'more', 'refresh'].includes(operation.value)))
-function clear() {
+function clearPage() {
   version++
   items.value = []
   next.value = null
   firstId = undefined
-  summary.value = { interaction: 0, system: 0 }
-  preferences.value = null
   operation.value = ''
   error.value = ''
   moreError.value = ''
   status.value = ''
   hasNew.value = false
+}
+function clear() {
+  clearPage()
+  summary.value = null
+  preferences.value = null
 }
 async function run(name: string, task: (current: () => boolean) => Promise<void>) {
   if (operation.value === 'refresh' && name !== 'refresh') {
@@ -95,7 +110,7 @@ async function run(name: string, task: (current: () => boolean) => Promise<void>
     // Never leave private previews on screen after reauthorization fails.
     items.value = []
     next.value = null
-    summary.value = { interaction: 0, system: 0 }
+    summary.value = null
     preferences.value = null
     error.value = errorText(e)
   } finally {
@@ -183,7 +198,7 @@ async function preference(key: keyof NotificationPreferences) {
 }
 function change(value: NotificationCategory) {
   category.value = value
-  clear()
+  clearPage()
   void load()
 }
 function start() {
@@ -223,7 +238,7 @@ onLoad((options) => {
 <template>
   <FishingShell title="通知" back>
     <view class="fishing-content notification-content stack">
-      <FishingEmptyState
+      <FishingEmptyState show-actions
         v-if="!auth.signedIn"
         icon="message"
         title="登录后查看通知"
@@ -238,50 +253,54 @@ onLoad((options) => {
           :options="notificationSections"
           @update:model-value="change"
         />
-        <view class="row row--between row--wrap">
+        <view class="row row--between row--wrap mobile-stack-item">
           <text class="caption"
-            >{{ category === 'interaction' ? '互动' : '系统' }} ·
-            {{ notificationCount(summary[category]) }} 条未读</text
+            >{{ category === 'interaction' ? '互动' : '系统' }}{{ summary ? ` · ${notificationCount(summary[category])} 条未读` : '' }}</text
           >
           <MobileAction class="text-action" @click="settingsOpen = true">通知设置</MobileAction>
         </view>
-        <MobileAction v-if="hasNew" class="secondary" :disabled="busy" @click="load()"
+        <MobileAction v-if="hasNew" class="secondary mobile-stack-item" :disabled="busy" @click="load()"
           >有新通知，刷新查看</MobileAction>
-        <MobileLoadError v-if="error" title="通知未能更新" :message="error" @retry="load()" />
+        <MobileLoadError v-if="error" class="mobile-stack-item" title="通知未能更新" :message="error" @retry="load()" />
         <MobileSkeleton
-          v-if="operation === 'page'"
+          v-if="operation === 'page' && !items.length"
+          class="mobile-stack-item"
+          :row="category === 'interaction' ? 'avatar' : 'text'"
           label="正在读取通知…"
         />
-        <view v-if="items.length" class="panel inbox-list">
-          <template v-for="item in items" :key="item.id">
+        <view v-if="items.length" class="panel inbox-list mobile-stack-item">
+          <template v-for="(item, index) in items" :key="item.id">
             <MobileAction
               v-if="item.available"
-              class="inbox-row list-row"
+              class="inbox-row list-row list-row--inset-minimum"
+              :class="{ 'list-row--last': index === items.length - 1 }"
               :disabled="busy"
               @click="open(item)"
             >
               <DiscussionAvatar v-if="item.actor && item.category === 'interaction'" :person="item.actor" />
-              <view class="grow stack stack--tight">
+              <view class="grow stack stack--tight inbox-row__body"
+                :class="{ 'inbox-row__body--with-avatar': !!item.actor && item.category === 'interaction' }">
                 <view class="row row--between row--wrap">
-                  <text class="name inbox-text">{{ item.title }}</text>
+                  <text class="name inbox-title inbox-text" :style="inboxTitleStyle">{{ item.title }}</text>
                   <text class="caption">{{ relativeTime(item.created_at) }}</text>
                 </view>
-                <text class="muted inbox-text">{{ item.preview }}</text>
-                <text v-if="!item.read" class="inbox-unread">未读</text>
+                <text class="muted inbox-text mobile-stack-item--tight">{{ item.preview }}</text>
+                <text v-if="!item.read" class="inbox-unread mobile-stack-item--tight">未读</text>
               </view>
               <MobileIcon name="chevron" :size="16" />
             </MobileAction>
-            <view v-else class="inbox-row list-row">
+            <view v-else class="inbox-row list-row list-row--inset-minimum" :class="{ 'list-row--last': index === items.length - 1 }">
               <view class="stack stack--tight"
                 ><text class="caption">{{ relativeTime(item.created_at) }}</text
-                ><text class="name">内容已不可见</text
-                ><text class="muted">内容或关系已变化，不再展示原信息。</text></view
+                ><text class="name inbox-title mobile-stack-item--tight" :style="inboxTitleStyle">内容已不可见</text
+                ><text class="muted mobile-stack-item--tight">内容或关系已变化，不再展示原信息。</text></view
               >
             </view>
           </template>
         </view>
         <FishingEmptyState
           v-else-if="!error && !hasNew && !next && operation !== 'page' && operation !== 'more'"
+          class="mobile-stack-item"
           icon="message"
           :title="category === 'interaction' ? '还没有互动通知' : '还没有系统通知'"
           :description="
@@ -290,25 +309,32 @@ onLoad((options) => {
               : '内容审核、社区举报和禁钓提醒的处理结果会出现在这里。'
           "
         />
-        <view class="mobile-action-group">
-          <MobileAction class="text-action" :disabled="busy" @click="load()">刷新通知</MobileAction>
-          <MobileAction v-if="unread" class="text-action" :disabled="busy" @click="refresh(true)"
-            >已显示的标为已读</MobileAction>
-        </view>
-        <MobileListFooter :loading="operation === 'more'" :error="moreError"
+        <MobileActionPair class="mobile-stack-item" :single="!unread">
+          <template #leading>
+            <MobileAction class="text-action inbox-footer-action" block :disabled="busy" @click="load()">
+              <text class="inbox-footer-label">刷新通知</text>
+            </MobileAction>
+          </template>
+          <template #trailing>
+            <MobileAction class="text-action inbox-footer-action" block :disabled="busy" @click="refresh(true)">
+              <text class="inbox-footer-label">已显示的标为已读</text>
+            </MobileAction>
+          </template>
+        </MobileActionPair>
+        <MobileListFooter class="mobile-stack-item" :loading="operation === 'more'" :error="moreError"
           :can-load-more="!!next && !busy && !error && !settingsOpen"
           :finished="!next && !busy && !error" :count="items.length"
           loading-label="正在加载更早的通知…" more-text="加载更早的通知"
           error-title="更早的通知暂未加载" @more="load(true)" />
         <text
           v-if="status && !settingsOpen"
-          class="caption"
+          class="caption mobile-stack-item"
           role="status"
           aria-live="polite"
           aria-atomic="true"
           >{{ status }}</text
         >
-        <text class="caption"
+        <text class="caption mobile-stack-item"
           >站内通知，暂不提供离线推送。处理结果记录当时的决定，打开后以内容当前状态为准。</text
         >
       </template>
@@ -317,7 +343,7 @@ onLoad((options) => {
       <view class="notification-settings stack">
         <view v-if="preferences">
           <MobileAction
-            class="list-row"
+            class="list-row list-row--inset-minimum"
             :aria-pressed="preferences.likes"
             :disabled="busy"
             @click="preference('likes')"
@@ -326,7 +352,7 @@ onLoad((options) => {
               preferences.likes ? '已开启' : '已关闭'
             }}</text></MobileAction>
           <MobileAction
-            class="list-row"
+            class="list-row list-row--inset-minimum list-row--last"
             :aria-pressed="preferences.comments"
             :disabled="busy"
             @click="preference('comments')"
@@ -338,11 +364,11 @@ onLoad((options) => {
         <MobileSkeleton v-if="operation === 'preference'" label="正在保存设置…" />
         <MobileLoadError v-if="error" :message="error" @retry="load()" />
         <MobileSkeleton v-else-if="!preferences" label="正在读取设置…" />
-        <text class="muted"
+        <text class="muted mobile-stack-item"
           >更改只影响之后的新通知，不删除已有记录。审核和举报结果仍会保留。</text
         >
-        <text class="caption">这些开关只影响站内通知。</text>
-        <text v-if="status" class="caption" role="status" aria-live="polite" aria-atomic="true">{{
+        <text class="caption mobile-stack-item">这些开关只影响站内通知。</text>
+        <text v-if="status" class="caption mobile-stack-item" role="status" aria-live="polite" aria-atomic="true">{{
           status
         }}</text>
       </view>
@@ -351,7 +377,8 @@ onLoad((options) => {
 </template>
 <style scoped>
 .inbox-list {
-  padding-block: 0;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .notification-settings {
   padding: 16px var(--mobile-workspace-inset, 16px) 24px;
@@ -369,10 +396,18 @@ onLoad((options) => {
   color: var(--lake);
 }
 .inbox-row {
-  padding-block: 14px;
+  padding-top: 14px;
+  padding-bottom: 14px;
   text-align: start;
 }
-.inbox-row .name { color: var(--discussion-name); }
+/* #ifdef APP && VUE3-VAPOR */
+/* Match the 12px Web flex gap on each side of the text column. */
+.inbox-row__body { margin-right: 12px; }
+.inbox-row__body--with-avatar { margin-left: 12px; }
+.inbox-footer-action { align-items: center; justify-content: center; }
+.inbox-footer-label { color: var(--lake); font-size: var(--fishing-action-size, 14px); text-align: center; }
+/* #endif */
+.inbox-title { color: var(--discussion-name); }
 .inbox-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

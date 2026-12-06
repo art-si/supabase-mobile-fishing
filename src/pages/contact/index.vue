@@ -7,6 +7,16 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileImagePreview from '@mobile-core/components/MobileImagePreview.vue'
 import { LEGAL_CONTACT } from '@/domain/legal'
+import { useSystemInsets } from '@mobile-core/system-insets'
+
+const systemInsets = useSystemInsets()
+const nativeCodeStyle = computed(() => {
+  // #ifdef APP && VUE3-VAPOR
+  const width = Number.parseFloat(systemInsets.value['--mobile-window-width'])
+  if (width > 0) return { height: Math.min(200, Math.max(132, width * 0.44)) + 'px' }
+  // #endif
+  return undefined
+})
 
 let imageRoot = '/pages/contact/static'
 // #ifdef H5
@@ -43,7 +53,7 @@ function copyNumber(label: string, value: string) {
 </script>
 
 <template>
-  <FishingShell title="联系与反馈" back without-location>
+  <FishingShell title="联系与反馈" back without-location without-privacy>
     <view class="fishing-content stack contact-page">
       <view class="contact-codes">
         <MobileAction
@@ -57,13 +67,13 @@ function copyNumber(label: string, value: string) {
             <text class="grow name">{{ code.title }}</text>
             <MobileIcon name="chevron" :size="16" />
           </view>
-          <image class="contact-code__image" :src="code.image" mode="aspectFit" show-menu-by-longpress aria-hidden="true" />
-          <text class="caption">{{ code.detail }}</text>
+          <image class="contact-code__image mobile-stack-item--tight" :style="nativeCodeStyle" :src="code.image" mode="aspectFit" show-menu-by-longpress aria-hidden="true" />
+          <text class="caption mobile-stack-item--tight">{{ code.detail }}</text>
         </MobileAction>
       </view>
-      <text v-if="!groupAvailable" class="caption">群二维码已到期，可通过个人微信联系入群。</text>
+      <text v-if="!groupAvailable" class="caption mobile-stack-item">群二维码已到期，可通过个人微信联系入群。</text>
 
-      <view class="panel contact-details">
+      <view class="panel contact-details mobile-stack-item">
         <text class="body">使用问题、隐私请求和内容申诉可联系运营者{{ LEGAL_CONTACT.operator }}。</text>
         <view class="contact-detail-row">
           <text class="body" selectable>微信：{{ LEGAL_CONTACT.wechat }}</text>
@@ -74,7 +84,7 @@ function copyNumber(label: string, value: string) {
           <MobileAction variant="link" aria-label="复制运营者QQ号" @click="copyNumber('QQ号', LEGAL_CONTACT.qq)">复制QQ号</MobileAction>
         </view>
         <text class="caption" role="status" aria-live="polite">{{ feedback }}</text>
-        <text class="caption">请勿向任何联系人发送短信验证码、密码或无关的身份证明材料。</text>
+        <text class="caption mobile-stack-item--tight">请勿向任何联系人发送短信验证码、密码或无关的身份证明材料。</text>
       </view>
       <MobileImagePreview ref="viewer" />
     </view>
@@ -82,11 +92,22 @@ function copyNumber(label: string, value: string) {
 </template>
 
 <style scoped>
+/* #ifndef APP && VUE3-VAPOR */
 .contact-codes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr));
   gap: var(--fishing-gap);
 }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.contact-codes {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--fishing-gap);
+}
+.contact-code { flex: 1 1 132px; min-width: 0; }
+/* #endif */
 .contact-code.mobile-action {
   display: flex;
   flex-direction: column;
@@ -99,7 +120,12 @@ function copyNumber(label: string, value: string) {
 .contact-code__image {
   display: block;
   width: 100%;
+  /* #ifndef APP && VUE3-VAPOR */
   height: clamp(132px, 44vw, 200px);
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  height: 158px;
+  /* #endif */
 }
 .contact-details {
   display: flex;
@@ -115,6 +141,11 @@ function copyNumber(label: string, value: string) {
   gap: 0 var(--fishing-gap);
   border-bottom: 1px solid var(--line);
 }
+/* #ifdef APP && VUE3-VAPOR */
+.contact-detail-row {
+  min-height: 49px;
+}
+/* #endif */
 .contact-details > .caption:last-child {
   margin-top: var(--fishing-gap-small);
 }

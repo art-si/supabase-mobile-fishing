@@ -5,8 +5,13 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { ref, watch } from 'vue'
 import { serviceErrorMessage, userErrorText } from '../src/domain/user-errors'
-import { createUploadCancellation, trackUpload, type UploadOptions } from '../src/_mobile-core/upload-progress'
+import type { UploadOptions } from '../src/_mobile-core/upload-progress'
 import { VideoPreparationError } from '../src/_mobile-core/video-prepare'
+
+const uploadProgressCode = ts.transpileModule(
+  readFileSync(new URL('../src/_mobile-core/upload-progress.ts', import.meta.url), 'utf8'),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }
+).outputText
 
 function harness(
   options: {
@@ -22,6 +27,25 @@ function harness(
     disposed = 0
   const scope = ref(1),
     requests: any[] = []
+  const uni = {
+    uploadFile(o: any) {
+      uploads++
+      requests.push(o)
+      if (options.fail) o.fail({ errMsg: 'private diagnostic' })
+      else
+        o.success({
+          statusCode: options.status ?? 200,
+          data:
+            options.body ??
+            JSON.stringify(o.formData?.kind === 'video'
+              ? { id: '11111111-1111-4111-8111-111111111111', path: 'owner/11111111-1111-4111-8111-111111111111.mp4', kind: 'video', width: 320, height: 180, duration: 2, size: 1000 }
+              : { id: 'asset', path: 'owner/asset.jpg', width: 2048, height: 1536 })
+        })
+      return { abort() {}, onProgressUpdate() {}, offProgressUpdate() {} }
+    }
+  }
+  const uploadProgress = {}
+  runInNewContext(uploadProgressCode, { exports: uploadProgress, uni })
   class ApiError extends Error {
     constructor(
       message: string,
@@ -50,7 +74,7 @@ function harness(
     '@/stores/auth': {},
     '@/domain/user-errors': { serviceErrorMessage },
     '@mobile-core/video-choose': { chooseVideoFile: async () => null },
-    '@mobile-core/upload-progress': { trackUpload, createUploadCancellation },
+    '@mobile-core/upload-progress': uploadProgress,
     '@/platforms/video-conversion': { convertBrowserVideo: async () => new Blob() },
     '@/platforms/heif-image': { normalizeHeifImage: async () => new Blob() },
     '@mobile-core/video-prepare': {
@@ -90,23 +114,7 @@ function harness(
         assert.ok(name in dependencies, name)
         return dependencies[name]
       },
-      uni: {
-        uploadFile(o: any) {
-          uploads++
-          requests.push(o)
-          if (options.fail) o.fail({ errMsg: 'private diagnostic' })
-          else
-            o.success({
-              statusCode: options.status ?? 200,
-              data:
-                options.body ??
-                JSON.stringify(o.formData?.kind === 'video'
-                  ? { id: '11111111-1111-4111-8111-111111111111', path: 'owner/11111111-1111-4111-8111-111111111111.mp4', kind: 'video', width: 320, height: 180, duration: 2, size: 1000 }
-                  : { id: 'asset', path: 'owner/asset.jpg', width: 2048, height: 1536 })
-            })
-          return { abort() {}, onProgressUpdate() {}, offProgressUpdate() {} }
-        }
-      }
+      uni
     }
   )
   return { api: exports, scope, requests, stats: () => ({ uploads, disposed }) }

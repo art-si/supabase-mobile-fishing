@@ -12,6 +12,7 @@ import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileSelect from '@mobile-core/components/MobileSelect.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 import MobileMediaUploader from '@mobile-core/components/MobileMediaUploader.vue'
 import { preserveMediaPickerPage, resumeMediaPickerPage } from '@mobile-core/media-picker-session'
 import MobileMultiChoice from '@mobile-core/components/MobileMultiChoice.vue'
@@ -160,6 +161,7 @@ async function loadEdit(discard = false) {
     if (draft.value.precision === 'exact') void resolveStoredLocation()
   }
 }
+let draftRestored = false
 function restore() {
   try {
     const existing = uni.getStorageSync(draftKey())
@@ -173,6 +175,8 @@ function restore() {
     }
   } catch {
     /* keep a fresh draft */
+  } finally {
+    draftRestored = true
   }
 }
 const draftKey = () => `dyj.live.spot-draft.${owner.value || 'guest'}`
@@ -186,24 +190,26 @@ onLoad((options) => {
     void initializeLocation()
   }
 })
-watch(
-  [draft, detailsOpen],
-  () => {
-    if (!editor.editing.value && !saved && available.value && !resetting.value)
-      try {
-        uni.setStorageSync(draftKey(), { ...draft.value, detailsExpanded: detailsOpen.value })
-      } catch {
-        error.value = '草稿保存失败，请检查设备空间'
-      }
-  },
-  { deep: true }
-)
+function persistDraft() {
+  if (editor.editing.value || saved || !active || !pageVisible.value ||
+      !available.value || resetting.value || !draftRestored) return false
+  try {
+    uni.setStorageSync(draftKey(), { ...draft.value, detailsExpanded: detailsOpen.value })
+    return true
+  } catch {
+    error.value = '草稿保存失败，请检查设备空间'
+    return false
+  }
+}
+watch([draft, detailsOpen], persistDraft, { deep: true })
 onShow(() => {
   pageVisible.value = true
   // #ifdef MP-WEIXIN
   if (resumeMediaPickerPage()) return
   // #endif
   if (!available.value) return
+  // Web Vapor can recreate this editor when returning from map selection.
+  if (!editor.editing.value && !draftRestored) restore()
   const result = consumeSelection({ draftId: draft.value.id, scope: sessionScope.value })
   resumeDraftUploads()
   if (result) {
@@ -246,6 +252,7 @@ async function refreshPhotos() {
 }
 function select() {
   if (!available.value) return
+  if (!editor.editing.value && !persistDraft()) return
   try {
     invalidateLocation()
     pickMap('water', { draftId: draft.value.id, scope: sessionScope.value })
@@ -387,6 +394,7 @@ async function submit() {
         v-if="editor.editing.value"
         direct-publication
         :loading="editor.loading.value"
+        :loading-fields="[48, 48]"
         :ready="editor.ready.value"
         :error="editor.error.value"
         :conflict="editor.conflict.value"
@@ -397,7 +405,7 @@ async function submit() {
         @reload="loadEdit"
       />
       <template v-if="!editor.editing.value || editor.ready.value">
-        <view class="panel stack">
+        <view class="panel stack" :class="{ 'mobile-stack-item': editor.editing.value }">
           <view class="spot-entry__place">
             <MobileIcon name="location" :size="22" class="spot-entry__pin" />
             <view class="stack stack--tight spot-entry__address" aria-live="polite">
@@ -406,35 +414,36 @@ async function submit() {
                   ? '正在确认水域…'
                   : locationLabel || '选择钓位水域'
               }}</text>
-              <text v-if="exactPoint" class="caption">{{ draft.city }}</text>
-              <text v-else-if="editor.editing.value && draft.precision !== 'exact'" class="caption"
+              <text v-if="exactPoint" class="caption mobile-stack-item--tight">{{ draft.city }}</text>
+              <text v-else-if="editor.editing.value && draft.precision !== 'exact'" class="caption mobile-stack-item--tight"
                 >原记录未开放精确位置，请重新选点后保存。</text
               >
-              <text v-else class="caption">定位附近水域，也可以在地图上点选水面。</text>
+              <text v-else class="caption mobile-stack-item--tight">定位附近水域，也可以在地图上点选水面。</text>
             </view>
           </view>
-          <view class="mobile-action-group">
+          <MobileControlRow class="mobile-stack-item" :field-basis="136" :action-basis="136" :field-grow="1" :gap="8" stretch>
             <MobileAction class="secondary" :disabled="busy" @click="select">{{
               exactPoint ? '更换水域' : '水域地图选点'
             }}</MobileAction>
-            <MobileAction
+            <template #action><MobileAction
               class="text-action"
               :disabled="busy || locating"
               @click="locateCurrentPoint"
-              >{{ locating ? '正在定位…' : '重新定位' }}</MobileAction
-            >
-          </view>
-          <text v-if="locationError || errors.location" class="error" role="alert">{{
+              ><text class="spot-entry__relocate-label" :class="{ 'spot-entry__relocate-label--disabled': busy || locating }">{{ locating ? '正在定位…' : '重新定位' }}</text></MobileAction
+            ></template>
+          </MobileControlRow>
+          <text v-if="locationError || errors.location" class="error mobile-stack-item" role="alert">{{
             errors.location || locationError
           }}</text>
           <MobileField
+            class="mobile-stack-item" no-bottom-space
             v-model="draft.name"
             field="spot-name"
             label="钓位名称（选填）"
             :maxlength="60"
             hint="留空时使用所选地点的名称。"
           />
-          <MobileField field="water-type" label="水域类型"
+          <MobileField class="mobile-stack-item" no-bottom-space field="water-type" label="水域类型"
             ><MobileSelect
               v-model="draft.water_type"
               field="water-type"
@@ -442,9 +451,10 @@ async function submit() {
               placeholder="选择水域类型"
               :options="['自然水域', '水库', '钓场', '其他'].map((id) => ({ id, name: id }))"
           /></MobileField>
-          <view v-if="editor.editing.value" class="stack stack--tight">
+          <view v-if="editor.editing.value" class="stack stack--tight mobile-stack-item">
             <text class="name">垂钓状态</text>
             <MobileSegmented
+              class="mobile-stack-item--tight"
               label="垂钓状态"
               :model-value="draft.fishing_status || 'allowed'"
               :options="[
@@ -454,12 +464,12 @@ async function submit() {
               :disabled="busy"
               @update:model-value="draft.fishing_status = $event as 'allowed' | 'prohibited'"
             />
-            <text v-if="draft.fishing_status === 'prohibited' && draft.audience === 'public' && draft.precision === 'exact'" class="caption">
+            <text v-if="draft.fishing_status === 'prohibited' && draft.audience === 'public' && draft.precision === 'exact'" class="caption mobile-stack-item--tight">
               保存后会在水域地图的这个位置显示禁钓图钉。
             </text>
           </view>
         </view>
-        <view class="panel stack">
+        <view class="panel stack mobile-stack-item">
           <MobileAction
             class="spot-entry__disclosure"
             :aria-expanded="detailsOpen"
@@ -468,7 +478,7 @@ async function submit() {
           >
             <view class="stack stack--tight"
               ><text class="name">补充钓位信息（选填）</text
-              ><text class="caption">到达说明、鱼情和现场照片</text></view
+              ><text class="caption mobile-stack-item--tight">到达说明、鱼情和现场照片</text></view
             >
             <MobileIcon
               name="chevron"
@@ -476,8 +486,9 @@ async function submit() {
               :class="['spot-entry__chevron', { 'spot-entry__chevron--open': detailsOpen }]"
             />
           </MobileAction>
-          <view v-show="detailsOpen" id="spot-details" class="stack">
+          <view v-show="detailsOpen" id="spot-details" class="stack mobile-stack-item">
             <MobileField
+              no-bottom-space
               v-model="draft.access_note"
               field="spot-access"
               label="到达说明"
@@ -485,15 +496,17 @@ async function submit() {
               multiline
               placeholder="记录停车入口、步行路线和岸边位置"
             />
-            <MobileMultiChoice
+            <view class="mobile-stack-item"><MobileMultiChoice
+              no-bottom-space
               v-model="draft.species"
               field="spot-species"
               label="常见鱼种"
               :maxlength="60"
               :options="fishSpeciesOptions"
               placeholder="选择见过的鱼种（可多选）"
-            />
+            /></view>
             <MobileField
+              class="mobile-stack-item" no-bottom-space
               v-model="draft.description"
               field="spot-description"
               label="水域与鱼情"
@@ -502,12 +515,12 @@ async function submit() {
               placeholder="水情、钓法、环境和安全提醒"
               :hint="sourceHint"
             />
-            <view class="stack stack--tight">
+            <view class="stack stack--tight mobile-stack-item">
               <view class="row row--between row--wrap"
                 ><text class="name">现场照片（选填）</text
                 ><text class="caption">{{ photos.length }} / 9</text></view
               >
-              <MobileMediaUploader
+              <view class="mobile-stack-item--tight"><MobileMediaUploader
                 v-model="photos"
                 :scope="`${auth.context}:${draft.id}`"
                 :active="pageVisible"
@@ -520,10 +533,11 @@ async function submit() {
                 upload-label="添加照片"
                 @change="syncPhotos"
                 @login="uploadLogin"
-              />
-              <text v-if="errors.media" class="error" role="alert">{{ errors.media }}</text>
+              /></view>
+              <text v-if="errors.media" class="error mobile-stack-item--tight" role="alert">{{ errors.media }}</text>
             </view>
-            <MobileComboField
+            <view class="mobile-stack-item"><MobileComboField
+              no-bottom-space
               v-model="draft.fee_note"
               field="spot-fee"
               label="费用与来源"
@@ -532,18 +546,19 @@ async function submit() {
                 ['未核实', '免费', '收费，出行前向经营方核实'].map((name) => ({ id: name, name }))
               "
               placeholder="选择或补充费用说明"
-            />
-            <MobileDateTimeField
+            /></view>
+            <view class="mobile-stack-item"><MobileDateTimeField
+              no-bottom-space
               v-model:date="draft.observed_on"
               field="spot-date"
               label="信息核实日期"
               :error="errors.observed_on"
               date-only
-            />
+            /></view>
           </view>
         </view>
-        <view class="panel stack">
-          <MobileField field="spot-audience" label="谁可以看"
+        <view class="panel stack mobile-stack-item">
+          <MobileField no-bottom-space field="spot-audience" label="谁可以看"
             ><MobileSelect
               v-model="draft.audience"
               field="spot-audience"
@@ -551,7 +566,7 @@ async function submit() {
               placeholder="选择分享范围"
               :options="audienceOptions(draft.audience)"
           /></MobileField>
-          <text class="caption">{{
+          <text class="caption mobile-stack-item">{{
             draft.audience === 'public'
               ? '公开位置和钓位信息。'
               : draft.audience === 'friends'
@@ -559,9 +574,9 @@ async function submit() {
                 : '仅自己可见。'
           }}</text>
         </view>
-        <text v-if="error && !editor.conflict.value" class="error" role="alert">{{ error }}</text>
+        <text v-if="error && !editor.conflict.value" class="error mobile-stack-item" role="alert">{{ error }}</text>
         <MobileAction
-          class="primary"
+          class="primary mobile-stack-item"
           :disabled="
             busy ||
             uploading ||
@@ -573,7 +588,7 @@ async function submit() {
           @click="submit"
           >{{ busy ? '正在保存…' : editor.editing.value ? '保存修改' : '保存钓位' }}</MobileAction
         >
-        <SpotDeleteAction v-if="editor.editing.value" :id="draft.id" :owner="auth.userId" />
+        <SpotDeleteAction v-if="editor.editing.value" class="mobile-stack-item" :id="draft.id" :owner="auth.userId" />
       </template>
     </view>
     <view v-else class="fishing-content stack"
@@ -582,16 +597,23 @@ async function submit() {
           ? '原账号钓位草稿已隐藏。登录原账号后可继续编辑。'
           : '登录后记录钓位，草稿只归属于你的账号。'
       }}</text
-      ><MobileAction class="primary" @click="auth.requireLogin()">手机号登录</MobileAction></view
+      ><MobileAction class="primary mobile-stack-item" @click="auth.requireLogin()">手机号登录</MobileAction></view
     >
   </FishingShell>
 </template>
 <style scoped>
 .spot-entry__place {
   display: flex;
+  flex-direction: row;
   align-items: flex-start;
   gap: 12px;
 }
+.spot-entry__relocate-label { color: var(--lake); font-size: var(--fishing-action-size, 14px); line-height: 1.45; }
+.spot-entry__relocate-label--disabled { color: var(--reed); }
+/* #ifdef APP && VUE3-VAPOR */
+.spot-entry__address { margin-left: 12px; }
+.spot-entry__chevron { margin-left: 12px; }
+/* #endif */
 .spot-entry__pin {
   color: var(--lake);
   flex: 0 0 auto;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineOptions({ options: { styleIsolation: 'apply-shared' } })
 import { computed } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'

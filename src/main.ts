@@ -2,10 +2,6 @@ import { createSSRApp } from 'vue'
 import App from './App.vue'
 import { installMobilePlugins } from '@mobile-core/app'
 
-// #ifdef APP-HARMONY && VUE3-VAPOR
-import { installHarmonyServices } from '@mobile-core/harmony-services'
-// #endif
-
 // #ifdef H5
 function normalizeLoginLink() {
   const hash = window.location.hash
@@ -16,6 +12,10 @@ function normalizeLoginLink() {
 // Run before Uni's hash router reads the initial URL or handles browser navigation.
 normalizeLoginLink()
 window.addEventListener('popstate', normalizeLoginLink)
+// #endif
+
+// #ifdef APP-HARMONY && VUE3-VAPOR
+import { installHarmonyServices } from '@mobile-core/harmony-services'
 // #endif
 
 export function createApp() {

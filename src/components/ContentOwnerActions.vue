@@ -100,14 +100,14 @@ async function submit() {
     v-if="owner === auth.userId"
     :class="['stack stack--tight', { 'content-owner-actions--compact': compact }]"
   >
-    <view class="mobile-action-group">
+    <view class="mobile-action-group" :class="{ 'content-owner-actions__compact-group': compact }">
       <MobileAction
         class="text-action"
+        :class="{ 'content-owner-actions__compact-button': compact }"
         :disabled="mutation.busy.value"
         @click="uni.navigateTo({ url: editRoute(type, id) })"
-        ><MobileIcon v-if="compact" name="document" :size="18" />{{
-          compact ? '编辑' : type === 'spot' ? '编辑与分享设置' : '编辑这条鱼情'
-        }}</MobileAction
+        ><MobileIcon v-if="compact" class="content-owner-actions__icon" name="document" :size="18" tone="accent" />
+        <text class="content-owner-actions__label">{{ compact ? '编辑' : type === 'spot' ? '编辑与分享设置' : '编辑这条鱼情' }}</text></MobileAction
       >
       <MobileAction
         v-if="type === 'spot' && update"
@@ -119,11 +119,11 @@ async function submit() {
       <MobileAction
         v-if="audience !== 'private'"
         class="text-action"
+        :class="{ 'content-owner-actions__compact-button': compact }"
         :disabled="mutation.busy.value || conflict"
         @click="prepare('withdraw_content')"
-        ><MobileIcon v-if="compact" name="back" :size="18" />{{
-          compact ? '撤回' : '撤回分享'
-        }}</MobileAction
+        ><MobileIcon v-if="compact" class="content-owner-actions__icon" name="back" :size="18" tone="accent" />
+        <text class="content-owner-actions__label">{{ compact ? '撤回' : '撤回分享' }}</text></MobileAction
       >
     </view>
     <text v-if="mutation.error.value" class="error" role="alert">{{ mutation.error.value }}</text>
@@ -147,3 +147,26 @@ async function submit() {
     />
   </view>
 </template>
+<style scoped>
+/* #ifdef APP && VUE3-VAPOR */
+.content-owner-actions--compact {
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.content-owner-actions__compact-group {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.content-owner-actions__compact-button.mobile-action {
+  flex: 1 1 96px;
+  min-width: 0;
+  min-height: 48px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.content-owner-actions__icon { margin-right: 8px; }
+.content-owner-actions__label { color: var(--lake); font-size: var(--mobile-type-label, 13px); line-height: 1.5; }
+/* #endif */
+</style>

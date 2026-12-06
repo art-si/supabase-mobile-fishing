@@ -6,21 +6,14 @@ import { runInNewContext } from 'node:vm'
 import { compileScript, parse } from '@vue/compiler-sfc'
 import * as Vue from 'vue'
 import ts from 'typescript'
+import { platformSfc } from './platform-sfc'
 import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
 import { placeSelection, waterSelection } from '../src/domain/map'
 import { returnMapSelection } from '../src/platforms/map-navigation'
 import { containsWaterPoint } from '../src/domain/water-geometry'
+import * as mapFooterLayout from '../src/_mobile-core/map-footer-layout'
 
-function nativeSource(source: string) {
-  const enabled = [true]
-  return source.split('\n').filter(line => {
-    const directive = line.match(/^\s*\/\/ #(ifdef|ifndef|endif)(?:\s+(\S+))?/)
-    if (!directive) return enabled.at(-1)
-    if (directive[1] === 'endif') enabled.pop()
-    else enabled.push(Boolean(enabled.at(-1)) && (directive[1] === 'ifdef' ? directive[2] === 'MP-WEIXIN' : directive[2] !== 'MP-WEIXIN'))
-    return false
-  }).join('\n')
-}
+const nativeSource = (source: string) => platformSfc(source, { MP_WEIXIN: true, VUE3: true })
 function deferred() {
   let resolve!: (value: any) => void, reject!: (error: Error) => void
   return { promise: new Promise((ok, fail) => { resolve = ok; reject = fail }), resolve, reject }
@@ -55,6 +48,7 @@ function runtime(pick = true) {
     '@/domain/water-geometry': { waterTapRadiusM: () => 100, containsWaterPoint },
     '@/domain/zones': { circleBounds: () => ({}) },
     '@mobile-core/action-keyboard': {},
+    '@mobile-core/map-footer-layout': mapFooterLayout,
     '../action-keyboard': {},
     '../form-focus': { useNativeFieldAttributes: () => Vue.ref(), nativeFieldOf: () => undefined },
   }

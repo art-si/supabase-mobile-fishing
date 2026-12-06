@@ -3,6 +3,7 @@
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { onHide } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import { matchingReportChannels, preferredReportChannels, type ReportChannel } from '@/domain/report-channels'
@@ -151,12 +152,14 @@ async function source(channel: ReportChannel) {
 </script>
 <template>
   <view class="stack">
-    <MobileAction v-if="compact" class="report-channel__toggle" aria-label="举报联系方式" :aria-expanded="expanded" @click="expanded=!expanded">
-      <text class="name">举报联系方式</text>
-      <text class="caption report-channel__area">{{ region.district || region.city || region.province || '全国' }}</text>
-      <view aria-hidden="true" class="report-channel__arrow" :class="{ 'report-channel__arrow--open': expanded }"><MobileIcon name="chevron" size="18px" /></view>
+    <MobileAction v-if="compact" class="report-channel__toggle" block aria-label="举报联系方式" :aria-expanded="expanded" @click="expanded=!expanded">
+      <view class="report-channel__toggle-content">
+        <text class="name report-channel__heading">举报联系方式</text>
+        <text class="caption report-channel__area">{{ region.district || region.city || region.province || '全国' }}</text>
+        <view aria-hidden="true" class="report-channel__arrow" :class="{ 'report-channel__arrow--open': expanded }"><MobileIcon name="chevron" size="18px" tone="muted" /></view>
+      </view>
     </MobileAction>
-    <view v-if="showChannels" class="stack">
+    <view v-if="showChannels" class="stack" :class="{ 'mobile-stack-item': compact }">
     <view v-if="!compact" class="stack stack--tight">
       <text class="heading">官方举报渠道</text>
       <text v-if="incidentPoint && region.province" class="caption">{{ regionLabel(region) }}</text>
@@ -165,30 +168,30 @@ async function source(channel: ReportChannel) {
     <text v-if="!resolving && !channels.length" class="notice"
       >此地区暂无可用的已核验渠道，请查看当地政府公布的联系方式。</text
     >
-    <view v-for="channel in (resolving ? [] : channels)" :key="channel.id" class="panel stack stack--tight">
+    <view v-for="(channel, index) in (resolving ? [] : channels)" :key="channel.id" class="panel stack stack--tight" :class="{ 'mobile-stack-item': !compact || index > 0 }">
       <text class="name">{{ channel.name }}</text>
-      <text v-if="channel.kind !== 'phone'" class="caption">{{ reportChannelType(channel) }}</text>
-      <text v-if="locations[channel.id] && incidentPoint" class="caption">{{ channelDistanceLabel(channelDistance(incidentPoint,locations[channel.id])) }} · 直线距离</text>
-      <text v-if="channel.address" class="caption">{{ channel.address }}</text>
-      <text v-if="channel.value !== channel.name && channel.kind !== 'website'" class="body" selectable>{{ channel.value }}</text>
-      <text v-if="channel.email" class="body report-channel__email" selectable>{{ channel.email }}</text>
-      <text class="caption">{{ channel.instructions }}</text>
-      <view class="mobile-action-group">
+      <text v-if="channel.kind !== 'phone'" class="caption mobile-stack-item--tight">{{ reportChannelType(channel) }}</text>
+      <text v-if="locations[channel.id] && incidentPoint" class="caption mobile-stack-item--tight">{{ channelDistanceLabel(channelDistance(incidentPoint,locations[channel.id])) }} · 直线距离</text>
+      <text v-if="channel.address" class="caption mobile-stack-item--tight">{{ channel.address }}</text>
+      <text v-if="channel.value !== channel.name && channel.kind !== 'website'" class="body mobile-stack-item--tight" selectable>{{ channel.value }}</text>
+      <text v-if="channel.email" class="body report-channel__email mobile-stack-item--tight" selectable>{{ channel.email }}</text>
+      <text class="caption mobile-stack-item--tight">{{ channel.instructions }}</text>
+      <MobileControlRow class="mobile-stack-item--tight" :field-basis="136" :action-basis="136" :field-grow="1" :gap="8" stretch>
         <MobileAction
-          class="secondary"
+          class="secondary" block
           :aria-label="actionLabel(channel)"
           @click="choose(channel)"
           >{{ entry(channel).label }}</MobileAction
         >
-        <MobileAction class="secondary" @click="source(channel)">查看官方来源</MobileAction>
-      </view>
-      <text v-if="reportEntryHelp(channel,reportEntryPlatform)" class="caption">{{ reportEntryHelp(channel,reportEntryPlatform) }}</text>
-      <view v-if="channel.email" class="mobile-action-group">
-        <MobileAction class="secondary" @click="composeEmail(channel)">发送邮件</MobileAction>
-        <MobileAction class="secondary" @click="copyEmail(channel)">复制邮箱</MobileAction>
-      </view>
-      <text v-if="channel.email" class="caption">打开自己的邮箱确认发送；文字自动填入，图片和视频需在邮件中添加。</text>
-      <text v-if="!compact || expanded" class="caption">信息核对：{{ channel.checked }}</text>
+        <template #action><MobileAction class="secondary" block @click="source(channel)">查看官方来源</MobileAction></template>
+      </MobileControlRow>
+      <text v-if="reportEntryHelp(channel,reportEntryPlatform)" class="caption mobile-stack-item--tight">{{ reportEntryHelp(channel,reportEntryPlatform) }}</text>
+      <MobileControlRow v-if="channel.email" class="mobile-stack-item--tight" :field-basis="136" :action-basis="136" :field-grow="1" :gap="8" stretch>
+        <MobileAction class="secondary" block @click="composeEmail(channel)">发送邮件</MobileAction>
+        <template #action><MobileAction class="secondary" block @click="copyEmail(channel)">复制邮箱</MobileAction></template>
+      </MobileControlRow>
+      <text v-if="channel.email" class="caption mobile-stack-item--tight">打开自己的邮箱确认发送；文字自动填入，图片和视频需在邮件中添加。</text>
+      <text v-if="!compact || expanded" class="caption mobile-stack-item--tight">信息核对：{{ channel.checked }}</text>
     </view>
     <MobileAction v-if="auth.signedIn && channels.some(c=>c.email)" class="text-action" @click="emailChannel=undefined;emailOpen=true">我的联系邮箱</MobileAction>
     </view>
@@ -210,9 +213,23 @@ async function source(channel: ReportChannel) {
 </template>
 <style scoped>
 .report-channel__email { overflow-wrap:anywhere; }
-.report-channel__toggle { display:flex; align-items:center; gap:0.65rem; width:100%; min-height:3.25rem; padding:0.65rem 1rem; background:var(--paper); border-radius:var(--fishing-control-radius); color:var(--ink); text-align:start; }
-.report-channel__toggle > .name { flex:1; min-width:0; }
-.report-channel__area { flex:none; max-width:40%; overflow-wrap:anywhere; margin-inline-start:auto; }
+.report-channel__toggle { display:flex; align-items:center; width:100%; min-height:3.25rem; padding:0.65rem 1rem; background:var(--paper); border-radius:var(--fishing-control-radius); color:var(--ink); text-align:left; }
+.report-channel__toggle-content { display:flex; flex-direction:row; align-items:center; width:100%; min-width:0; }
+/* #ifndef APP && VUE3-VAPOR */
+.report-channel__toggle-content { gap:0.65rem; }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.report-channel__toggle { min-height:52px; padding:0 16px; }
+.report-channel__area, .report-channel__arrow { margin-left:10px; }
+/* #endif */
+.report-channel__heading { flex:1; min-width:0; }
+.report-channel__area { flex:none; text-align:right; /* #ifndef APP && VUE3-VAPOR */
+max-width:40%;
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+flex:0 1 40%;
+min-width:0;
+/* #endif */ overflow-wrap:anywhere; }
 .report-channel__arrow { display:flex; flex:none; color:var(--reed); transform:rotate(90deg); }
 .report-channel__arrow--open { transform:rotate(-90deg); }
 </style>

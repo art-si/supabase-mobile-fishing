@@ -9,12 +9,13 @@ withDefaults(
     title: string
     description?: string
     announce?: 'status' | 'alert'
+    showActions?: boolean
   }>(),
-  { announce: 'status' }
+  { announce: 'status', showActions: false }
 )
 </script>
 <template>
-  <MobileEmptyState :icon="icon" :title="title" :description="description" :announce="announce">
+  <MobileEmptyState :icon="icon" :title="title" :description="description" :announce="announce" :show-actions="showActions">
     <template #illustration
       ><FishScene :social="icon === 'message' || icon === 'user'" :place="icon === 'location'"
     /></template>

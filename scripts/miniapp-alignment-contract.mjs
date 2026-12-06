@@ -9,7 +9,7 @@ export async function miniappAlignmentContract({ page, go, screenshot, pass }) {
   const cases = [
     ['feed', '/pages/home/index', '.post-content'],
     ['mine', '/pages/home/index?tab=mine', '.mine-profile'],
-    ['settings', '/pages/settings/index', '.skin-choice'],
+    ['settings', '/pages/settings/index', '.theme-picker__choice'],
     ['compose', '/pages/post/compose', '.compose-submit'],
     ['post', '/pages/post/detail?id=a1111111-1111-4111-8111-111111111111', '.fishing-place-link'],
     ['report', '/pages/water-report/index?tabbed=1', '#report-region']
@@ -28,7 +28,7 @@ export async function miniappAlignmentContract({ page, go, screenshot, pass }) {
       await setH5TextScale(page, scale)
       await page.evaluate(() => document.fonts.ready)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name}/${mode}: no horizontal overflow`)
-      const pairs = await page.locator('.fishing-place-link, .skin-choice__state, .mine-profile__edit').evaluateAll(nodes => nodes.map(node => {
+      const pairs = await page.locator('.fishing-place-link, .theme-picker__state, .mine-profile__edit').evaluateAll(nodes => nodes.map(node => {
         const icon = node.querySelector('.mobile-icon')?.getBoundingClientRect()
         const label = node.querySelector('uni-text')?.getBoundingClientRect()
         return icon && label ? Math.abs((icon.top + icon.bottom - label.top - label.bottom) / 2) : 0
@@ -46,7 +46,7 @@ export async function miniappAlignmentContract({ page, go, screenshot, pass }) {
   await skin.focus()
   assert.ok(await skin.evaluate(node => getComputedStyle(node).outlineStyle !== 'none'))
   await page.keyboard.press('Enter')
-  await page.waitForFunction(() => document.querySelector('.skin-choice[aria-label="日出橙"]')?.getAttribute('aria-pressed') === 'true')
+  await page.waitForFunction(() => document.querySelector('.theme-picker__choice[aria-label="日出橙"]')?.getAttribute('aria-pressed') === 'true')
   await screenshot('alignment-settings-focus.png')
   await page.getByRole('button', { name: '湖畔青', exact: true }).click()
   await go('/pages/home/index')

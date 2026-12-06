@@ -4,14 +4,15 @@ import { onHide, onLoad, onReady, onShow, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
-// #ifdef MP-WEIXIN
+// #ifdef MP-WEIXIN || APP
 import MiniWaterMap from './components/MiniWaterMap.vue'
 // #endif
-import FishingEmptyState from '@/components/FishingEmptyState.vue'
+import WaterMapUnavailable from './components/WaterMapUnavailable.vue'
 import MapZones from '@/components/MapZones.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 // #ifdef H5
 import MobileMap from '@mobile-core/components/MobileMap.vue'
+import { mapFooterLayout } from '@mobile-core/map-footer-layout'
 import {
   createMapPin,
   createMapImagePin,
@@ -74,6 +75,12 @@ const placePick = computed(() => pick.value && !waterPick.value)
 const staticSearchUrl = computed(() =>
   `/pages/map/search?pick=${pick.value ? '1' : '0'}&requestId=${encodeURIComponent(requestId.value)}${waterPick.value ? '&context=water' : ''}`
 )
+function openStaticSearch() {
+  uni.redirectTo({
+    url: staticSearchUrl.value,
+    fail: () => uni.showToast({ title: '无法打开地点搜索，请重试。', icon: 'none' })
+  })
+}
 const waterLookupHint = '正在查找附近水域…'
 const waterTapPixels = 160
 const fences = ref<MapFence[]>([])
@@ -106,6 +113,8 @@ const searchStack = ref<HTMLElement | ComponentPublicInstance>()
 const waterCredit = ref<HTMLElement>()
 const pinDragging = ref(false)
 const creditHeight = ref(0)
+const showWaterCredit = computed(() => !!(waterAttribution.value || zoneAttribution.value) && mapReady.value && !loading.value && !error.value)
+const footerLayout = computed(() => mapFooterLayout(0, showWaterCredit.value, creditHeight.value))
 watchPostEffect(cleanup => {
   const credit = waterCredit.value
   const measure = () => { creditHeight.value = credit?.offsetHeight ?? 0 }
@@ -132,7 +141,11 @@ const suggestions = computed(() =>
   results.value.map((p) => ({ id: p.id, label: p.name, description: p.address }))
 )
 const zoneBounds = ref<ZoneBounds | null>(null),
-  zoneFocusRequest = ref<{ id: string } | null>(null)
+  zoneFocusRequest = ref<{ id: string; request: number } | null>(null)
+let zoneFocusRequestId = 0
+function focusZone(id: string) {
+  zoneFocusRequest.value = { id, request: ++zoneFocusRequestId }
+}
 let disposed = false,
   selectionVersion = 0,
   searchVersion = 0,
@@ -169,7 +182,9 @@ onShow(() => {
 })
 onHide(() => {
   pageVisible = false
+  // #ifdef H5
   pinDragging.value = false
+  // #endif
   locationVersion++
   selectionVersion++
   searchVersion++
@@ -408,7 +423,7 @@ function drawSpotPins(zones: Zone[]) {
     button.addEventListener('click', (event) => {
       event.stopPropagation()
       interacted()
-      zoneFocusRequest.value = { id: zone.id }
+      focusZone(zone.id)
     })
     const pin = new sdk.Marker({
       position: point, content: button, anchor: 'bottom-center', zIndex: 95, bubble: false
@@ -773,13 +788,18 @@ function confirm() {
     edge-to-bottom
   >
     <!-- #ifdef MP-WEIXIN -->
-    <MiniWaterMap v-if="pageOptionsReady" :key="auth.context" :pick="pick" :water-pick="waterPick" :request-id="requestId" />
+    <MiniWaterMap v-if="pageOptionsReady" :key="auth.context" :pick="pick" :water-pick="waterPick" :request-id="requestId"
+      @static-search="openStaticSearch" />
+    <!-- #endif -->
+    <!-- #ifdef APP -->
+    <MiniWaterMap v-if="pageOptionsReady" :key="auth.context" :pick="pick" :water-pick="waterPick" :request-id="requestId"
+      @static-search="openStaticSearch" />
     <!-- #endif -->
     <!-- #ifdef H5 -->
     <view
       class="map-stage"
-      :class="{ 'map-stage--failed': !!error && !loading, 'map-stage--credit': !!(waterAttribution || zoneAttribution) && mapReady && !loading && !error }"
-      :style="{ '--water-credit-height': creditHeight + 'px' }"
+      :class="{ 'map-stage--failed': !!error && !loading }"
+      :style="{ '--map-bottom-gap': footerLayout.edge + 'px', '--map-credit-space': footerLayout.creditSpace + 'px', '--map-control-bottom': footerLayout.controls + 'px', '--map-selection-bottom': footerLayout.selection + 'px' }"
     >
       <MobileMap
         ref="mapPanel"
@@ -794,7 +814,7 @@ function confirm() {
         @ready="mapCreated"
         @loading="loading = $event"
         @error="mapFailed"
-        @fence="zoneFocusRequest = { id: $event }"
+        @fence="focusZone"
         @interact="mapInteracted"
       >
         <template #search>
@@ -821,22 +841,7 @@ function confirm() {
               @preview="previewPlace"
               @dismiss="dismissSearch"
             />
-            <view v-if="error && !loading" class="map-unavailable">
-              <FishingEmptyState
-                class="map-unavailable__content"
-                icon="location"
-                title="地图暂时未能加载"
-                :description="error"
-                announce="alert"
-              >
-                <MobileAction class="primary map-unavailable__retry" @click="init">重新加载地图</MobileAction>
-                <MobileAction
-                  class="text-action"
-                  @click="uni.redirectTo({ url: staticSearchUrl })"
-                  >改用地点搜索与静态预览</MobileAction
-                >
-              </FishingEmptyState>
-            </view>
+            <WaterMapUnavailable v-if="error && !loading" :message="error" @retry="init" @static-search="openStaticSearch" />
             <text v-else-if="searchError" class="map-status" role="alert">{{ searchError }}</text>
             <text v-else-if="locationHint && locationHint !== waterLookupHint" class="map-status" role="status">{{ locationHint }}</text>
             <text class="map-place-announcement" role="status">{{ focusedPlace }}</text>
@@ -880,7 +885,7 @@ function confirm() {
           ></template
         >
       </MobileMap>
-      <div ref="waterCredit" v-if="(waterAttribution || zoneAttribution) && mapReady && !loading && !error"
+      <div ref="waterCredit" v-if="showWaterCredit"
         class="map-water-credit">
         <template v-if="waterAttribution === 'live'">
           <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>
@@ -907,8 +912,7 @@ function confirm() {
   position: relative;
   flex: 1 0 220px;
   min-height: 220px;
-  margin-bottom: var(--mobile-safe-bottom, 0px);
-  --map-control-bottom: 30px;
+  margin-bottom: calc(var(--mobile-safe-bottom, 0px) + var(--map-bottom-gap));
   --mobile-map-fence-color: var(--danger);
   --mobile-map-search-max-width: none;
   --mobile-search-selection: var(--lake-soft);
@@ -920,7 +924,7 @@ function confirm() {
 .map-stage :deep(.mobile-map__loading) {
   display: none;
 }
-.map-stage--credit :deep(.mobile-map) { height: calc(100% - max(16px, var(--water-credit-height, 0px))); }
+.map-stage :deep(.mobile-map) { height: calc(100% - var(--map-credit-space)); }
 .map-stage :deep(.mobile-map__controls) {
   inset-inline-end: var(--fishing-page-end);
   bottom: var(--map-control-bottom);
@@ -929,7 +933,7 @@ function confirm() {
 .map-stage :deep(.mobile-map__selection) {
   inset-inline-start: var(--fishing-page-start);
   inset-inline-end: calc(var(--fishing-page-end) + var(--fishing-target) + var(--fishing-gap-small));
-  bottom: max(var(--map-control-bottom), calc(21px + var(--water-credit-height, 0px)));
+  bottom: var(--map-selection-bottom);
 }
 .map-control {
   width: var(--fishing-target);
@@ -944,6 +948,7 @@ function confirm() {
   display: flex;
   flex-direction: column;
   gap: var(--fishing-gap-small);
+  overflow: visible;
 }
 .map-water-credit {
   position: absolute;
@@ -952,7 +957,7 @@ function confirm() {
   column-gap: 6px;
   max-inline-size: calc(100% - 72px);
   inset-inline-start: 4px;
-  inset-block-end: 2px;
+  inset-block-end: 0;
   z-index: 1;
   padding: 0 4px;
   background: var(--paper);
@@ -962,9 +967,11 @@ function confirm() {
 }
 .map-stage :deep(.water-map-drag-pin) { display: flex; align-items: flex-start; justify-content: center; width: 48px; height: 56px; padding-top: 6px; box-sizing: border-box; cursor: grab; touch-action: none; }
 .map-stage :deep(.water-map-drag-pin:active) { cursor: grabbing; }
+/* #ifdef H5 */
 .map-water-credit a {
   color: inherit;
 }
+/* #endif */
 .map-place-announcement {
   position: absolute;
   clip-path: inset(50%);
@@ -992,27 +999,6 @@ function confirm() {
 }
 .map-stage--failed .map-search-stack {
   height: 100%;
-}
-.map-unavailable {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  justify-content: center;
-  overflow-y: auto;
-}
-.map-unavailable :deep(.map-unavailable__content) {
-  width: 100%;
-  max-width: 320px;
-  margin-block: auto;
-  padding: 12px 0;
-}
-.map-unavailable__retry {
-  width: 100%;
-}
-@media (orientation: landscape) and (max-height: 500px) {
-  .map-unavailable :deep(.fish-scene) {
-    display: none;
-  }
 }
 .map-selection {
   padding: 12px;

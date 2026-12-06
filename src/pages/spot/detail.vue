@@ -136,8 +136,8 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
           :owner="data.author.id"
         /><view class="panel stack spot-summary"
           ><view class="row row--between row--wrap spot-summary__meta"
-            ><text class="badge">{{ data.water_type }}</text
-            ><text class="caption">{{ data.city }}</text></view
+            ><text class="badge spot-summary__badge">{{ data.water_type }}</text
+            ><text class="caption spot-summary__city">{{ data.city }}</text></view
           ><text class="heading spot-summary__title">{{ data.name }}</text
           ><text v-if="community?.status === 'unavailable'" class="badge badge--warm">钓友反馈点位已失效</text
           ><text v-if="share.description" class="body">{{ share.description }}</text
@@ -240,13 +240,18 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
 .spot-summary__title {
   overflow-wrap: anywhere;
 }
-.spot-summary__meta .badge {
+.spot-summary__badge {
   flex: none;
   white-space: nowrap;
 }
-.spot-summary__meta .caption {
+.spot-summary__city {
   min-width: 0;
+  /* #ifndef APP && VUE3-VAPOR */
   max-width: 100%;
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  flex-shrink: 1;
+  /* #endif */
   overflow-wrap: anywhere;
 }
 .spot-summary__facts {
@@ -254,19 +259,36 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
   gap: 12px;
 }
 .spot-summary__facts--prohibited {
+  /* #ifndef APP && VUE3-VAPOR */
   min-height: clamp(52px, 3.8rem, 76px);
   padding-right: calc(clamp(52px, 3.8rem, 76px) + 12px);
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  min-height: 61px;
+  padding-right: 73px;
+  /* #endif */
 }
 .spot-summary__stamp {
   position: absolute;
   right: 0;
   top: 0;
 }
+/* #ifndef APP && VUE3-VAPOR */
 .spot-tools__primary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
   gap: 8px;
 }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.spot-tools__primary {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.spot-tool-action.mobile-action { flex: 1 1 96px; min-width: 0; }
+/* #endif */
 .spot-summary__place {
   padding: 8px 12px;
   border-radius: 12px;
@@ -274,11 +296,12 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
 }
 .spot-summary__author.mobile-action {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 10px;
   justify-content: flex-start;
   width: 100%;
-  min-height: var(--fishing-target);
+  min-height: 44px;
   padding: 4px 0;
   text-align: left;
 }
@@ -289,4 +312,8 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* #ifdef APP && VUE3-VAPOR */
+.spot-summary__author.mobile-action { gap: 0; }
+.spot-summary__author-copy { flex: 1; margin-left: 10px; }
+/* #endif */
 </style>

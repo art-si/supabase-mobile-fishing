@@ -15,7 +15,7 @@ import DiscussionLikes from '@/components/DiscussionLikes.vue'
 import { canRetryPhoto, uploadPhoto, uploadVideo } from '@/services/media'
 import { canUseCamera, chooseCommentMedia } from '@/platforms/comment-camera'
 import { preserveMediaPickerPage } from '@mobile-core/media-picker-session'
-import { revealControl } from '@mobile-core/form-focus'
+import { revealControl, usePageKeyboardAvoidance } from '@mobile-core/form-focus'
 // #ifdef MP-WEIXIN
 import { getCapsuleClearance } from '@mobile-core/system-insets'
 // #endif
@@ -47,6 +47,11 @@ const body = ref(''),
   focus = ref(false)
 const media=ref<MediaUploadEntry[]>([]), active=ref(true), emojiOpen=ref(false)
 const keyboardHeight = ref(0)
+// #ifdef APP && VUE3-VAPOR
+const { spacerStyle: nativeKeyboardSpacerStyle, update: updateNativeKeyboard } = usePageKeyboardAvoidance('post-comment-composer', {
+  height: keyboardHeight, active: () => active.value, nativeScope
+})
+// #endif
 let keyboardRevision = 0
 // #ifdef MP-WEIXIN
 let layoutHeight = uni.getWindowInfo().windowHeight
@@ -69,16 +74,19 @@ const reporting = ref<Comment>(),
   reportAction = ref<InstanceType<typeof ContentReportAction>>()
 let generation = 0,
   attempt: CommentAttempt | undefined
-function invalidate() {
+function invalidate(clearComments = true) {
   generation++
   keyboardRevision++
   busy.value = loading.value = false
   confirming.value = false
-  deleting.value = reply.value = undefined
+  deleting.value = undefined
   reporting.value = undefined
-  emojiOpen.value=false
-  items.value = []
-  next.value = null
+  emojiOpen.value = false
+  if (clearComments) {
+    reply.value = undefined
+    items.value = []
+    next.value = null
+  }
   error.value = pageError.value = notice.value = ''
 }
 watch(
@@ -113,17 +121,19 @@ onHide(()=>{
   keyboardRevision++
   keyboardHeight.value=0
   focus.value=false
-  // #ifdef MP-WEIXIN
+  // #ifdef MP-WEIXIN || APP && VUE3-VAPOR
   if(preserveMediaPickerPage())return
   // #endif
   // #ifdef H5
   // The native camera temporarily backgrounds the web view; route exits still invalidate.
   if(document.visibilityState==='hidden' && preserveMediaPickerPage())return
   // #endif
-  active.value=false;keyboardHeight.value=0;invalidate()
+  active.value = false
+  // The detail page refreshes on show. Keep the current list while that request runs.
+  invalidate(false)
 })
-onShow(()=>{
-  active.value=true
+onShow(() => {
+  active.value = true
   // #ifdef MP-WEIXIN
   layoutHeight = uni.getWindowInfo().windowHeight
   // #endif
@@ -141,6 +151,9 @@ function inaccessible(e: unknown) {
   return false
 }
 async function moveAboveKeyboard(height: number) {
+  // #ifdef APP && VUE3-VAPOR
+  await updateNativeKeyboard(height)
+  // #endif
   // #ifdef MP-WEIXIN
   const revision = ++keyboardRevision
   keyboardHeight.value = Math.max(0, height)
@@ -334,7 +347,7 @@ async function reload() {
     </view>
     <DiscussionLikes v-if="likes" :target="'post:' + post" :count="likes" />
     <text v-if="!items.length" class="muted">还没有评论，聊聊你的经验。</text>
-    <DiscussionComment v-for="item in items" :key="item.id" :item="item" :can-reply="item.status !== 'hidden'"
+    <DiscussionComment v-for="item in items" :key="item.id" :item="item" :can-reply="item.status !== 'hidden'" :management="true"
       :disabled="busy || loading" :reply-label="`回复 ${item.author.nickname}`" media-label="评论附件" @reply="selectReply(item)">
       <ContentReviewStatus
         v-if="item.status === 'hidden'"
@@ -383,13 +396,14 @@ async function reload() {
       :show-camera="showCamera"
       :show-reply="!!replyId"
       :show-meta="!!(media.length || body.length)"
+      :metadata="[...(media.length ? [`附件 ${media.length}/6`] : []), ...(body.length ? [`${body.length}/500`] : [])]"
       emoji-trigger-id="comment-emoji-trigger"
       @emoji="showEmoji"
       @camera="chooseMedia('camera')"
       @media="chooseMedia('album')"
       @send="send"
     >
-      <template v-if="replyId" #reply><view class="post-comments__replying row row--between row--wrap">
+      <template #reply><view v-if="replyId" class="post-comments__replying row row--between row--wrap">
         <view class="stack stack--tight post-comments__reply">
           <text class="name">{{ reply ? `回复 ${reply.author.nickname}` : '回复对象待确认' }}</text>
           <text v-if="reply" class="caption post-comments__excerpt" :max-lines="2">{{ reply.body || (reply.media?.some(asset => asset.kind === 'video') ? '[附件]' : '[图片]') }}</text>
@@ -411,10 +425,9 @@ async function reload() {
         :maxlength="500"
         :placeholder="reply ? `回复 ${reply.author.nickname}…` : '分享有用的经验，友善交流'"
       />
-      <template v-if="auth.signedIn" #attachments>
-        <MobileMediaUploader ref="uploader" v-model="media" :scope="`${auth.context}:${post}`" :poster-scope="auth.context" :active="active" :accept="['image','video']" :limit="6" :upload-image="uploadPhoto" :upload-video="uploadVideo" :media-picker="chooseCommentMedia" :error-text="errorText" :recovery="uploadRecovery" :disabled="busy || !active" hide-add-button compact @change="error=''" />
+      <template #attachments>
+        <MobileMediaUploader v-if="auth.signedIn" ref="uploader" v-model="media" :scope="`${auth.context}:${post}`" :poster-scope="auth.context" :active="active" :accept="['image','video']" :limit="6" :upload-image="uploadPhoto" :upload-video="uploadVideo" :media-picker="chooseCommentMedia" :error-text="errorText" :recovery="uploadRecovery" :disabled="busy || !active" hide-add-button compact @change="error=''" />
       </template>
-      <template v-if="media.length || body.length" #meta><text v-if="media.length">附件 {{ media.length }}/6</text><text v-if="body.length">{{ body.length }}/500</text></template>
     </MobileCommentComposer>
     </view>
     <text v-if="notice" class="caption" :class="{ 'post-comments__announcement': notice !== '评论已删除' }" role="status">{{ notice }}</text>
@@ -438,6 +451,9 @@ async function reload() {
       <text v-if="error" class="error" role="alert">{{ error }}</text>
     </MobileConfirmDialog>
     <MobileEmojiPicker v-model="emojiOpen" trigger-id="comment-emoji-trigger" @select="insertEmoji" />
+    <!-- #ifdef APP && VUE3-VAPOR -->
+    <view v-if="keyboardHeight > 0" :style="nativeKeyboardSpacerStyle" aria-hidden="true" />
+    <!-- #endif -->
   </view>
 </template>
 
@@ -455,6 +471,9 @@ async function reload() {
   gap: 4px;
   padding-bottom: calc(var(--fishing-card-padding, 20px) + var(--post-comment-keyboard-inset, 0px));
 }
+/* #ifdef APP && VUE3-VAPOR */
+.post-comments { margin-top: 12px; padding-bottom: var(--fishing-card-padding, 20px); }
+/* #endif */
 .post-comments__composer {
   --mobile-comment-input-height: clamp(52px, 11vh, 84px);
   display: block;

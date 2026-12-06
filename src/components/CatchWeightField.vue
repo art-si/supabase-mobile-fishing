@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileSelect from '@mobile-core/components/MobileSelect.vue'
 import { changeWeightUnit, weightUnits, type WeightUnit } from '@/domain/catch-measurements'
@@ -10,6 +11,7 @@ const props = defineProps<{
   inputLabel?: string
   error?: string
   disabled?: boolean
+  noBottomSpace?: boolean
 }>()
 const value = defineModel<string>({ default: '' })
 const unit = defineModel<WeightUnit>('unit', { default: 'kg' })
@@ -31,9 +33,8 @@ const selection = computed({
 })
 </script>
 <template>
-  <view class="catch-weight">
+  <MobileControlRow :field-grow="1" :action-grow="1" :action-basis="128">
     <MobileField
-      class="catch-weight__field"
       v-model="value"
       :field="field"
       :label="`${label}（${unitName}）`"
@@ -44,27 +45,20 @@ const selection = computed({
       :maxlength="24"
       :disabled="disabled"
       :error="localError || error"
+      :no-bottom-space="noBottomSpace"
       @update:model-value="localError = ''"
     />
-    <MobileField class="catch-weight__field" :field="`${field}-unit`" label="单位">
-      <MobileSelect
-        v-model="selection"
-        :field="`${field}-unit`"
-        :label="`${inputLabel || label}单位`"
-        placeholder="选择单位"
-        :options="weightUnits"
-        :disabled="disabled"
-      />
-    </MobileField>
-  </view>
+    <template #action>
+      <MobileField :field="`${field}-unit`" label="单位" :no-bottom-space="noBottomSpace">
+        <MobileSelect
+          v-model="selection"
+          :field="`${field}-unit`"
+          :label="`${inputLabel || label}单位`"
+          placeholder="选择单位"
+          :options="weightUnits"
+          :disabled="disabled"
+        />
+      </MobileField>
+    </template>
+  </MobileControlRow>
 </template>
-<style lang="scss">
-.catch-weight {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 12px;
-  min-width: 0;
-}
-.catch-weight__field { flex: 1 1 max(128px, 8rem); min-width: 0; }
-</style>

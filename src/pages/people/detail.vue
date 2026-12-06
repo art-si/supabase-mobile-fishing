@@ -123,17 +123,17 @@ async function react(post: Post, kind: 'like' | 'bookmark') {
       ><MobileLoadError v-if="error" :message="error" @retry="load" />
       <MobileSkeleton v-if="loading && !data" label="正在读取这位钓友的鱼情…" />
       <template v-if="data"
-        ><view class="panel stack"
+        ><view class="panel stack" :class="{ 'mobile-stack-item': !!error }"
           ><view class="row people-profile__header"
             ><MobileAvatar :src="data.profile.avatar?.url" :name="data.profile.nickname" :size="64" />
             <view class="grow stack stack--tight people-profile__copy"
               ><text class="heading">{{ data.profile.nickname }}</text
-              ><text class="caption">{{ data.profile.handle }}</text
-              ><text v-if="data.profile.city || data.profile.method" class="muted">{{ [data.profile.city, data.profile.method].filter(Boolean).join(' · ') }}</text></view
+              ><text class="caption mobile-stack-item--tight">{{ data.profile.handle }}</text
+              ><text v-if="data.profile.city || data.profile.method" class="muted mobile-stack-item--tight">{{ [data.profile.city, data.profile.method].filter(Boolean).join(' · ') }}</text></view
             ></view
-          ><text class="body">{{ data.profile.bio || '这位钓友还没写简介。' }}</text
+          ><text class="body mobile-stack-item">{{ data.profile.bio || '这位钓友还没写简介。' }}</text
           ><template v-if="id !== auth.userId"
-            ><view class="mobile-action-group"
+            ><view class="mobile-action-group mobile-stack-item"
               ><MobileAction
                 class="secondary grow"
                 :disabled="mutation.busy.value || data.blocked"
@@ -143,10 +143,11 @@ async function react(post: Post, kind: 'like' | 'bookmark') {
               ></view></template
           ></view
         >
-        <text class="heading">TA 的鱼情</text
+        <text class="heading mobile-stack-item">TA 的鱼情</text
         ><PostCard
           v-for="post in data.posts"
           :key="post.id"
+          class="mobile-stack-item"
           :post="post"
           :busy="mutation.busy.value"
           @react="react(post, $event)"
@@ -156,9 +157,9 @@ async function react(post: Post, kind: 'like' | 'bookmark') {
           :can-load-more="!!data.posts_next && !loading && !error"
           :finished="!data.posts_next && !loading && !error" :count="data.posts.length"
           loading-label="正在加载更多鱼情…" @more="loadMore" />
-        <text v-if="!data.posts.length && !data.posts_next" class="muted">暂时没有你可查看的公开记录。</text>
+        <text v-if="!data.posts.length && !data.posts_next" class="muted mobile-stack-item">暂时没有你可查看的公开记录。</text>
         <template v-if="id !== auth.userId && auth.signedIn"
-          ><MobileAction class="text-action" @click="block">{{
+          ><MobileAction class="text-action mobile-stack-item" @click="block">{{
             data.blocked ? '解除拉黑' : '拉黑这位钓友'
           }}</MobileAction></template
         > </template
@@ -177,4 +178,7 @@ async function react(post: Post, kind: 'like' | 'bookmark') {
 <style scoped>
 .people-profile__header { align-items: flex-start; }
 .people-profile__copy { overflow-wrap: anywhere; }
+/* #ifdef APP && VUE3-VAPOR */
+.people-profile__copy { margin-left: var(--fishing-gap, 12px); }
+/* #endif */
 </style>

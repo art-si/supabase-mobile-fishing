@@ -208,9 +208,9 @@ function confirm() {
     <view class="fishing-content stack">
       <view class="stack stack--tight">
         <text class="heading">先找到那片水</text>
-        <text class="muted">搜索城市、水域或地标，查看高德静态地图。</text>
+        <text class="muted mobile-stack-item--tight">搜索城市、水域或地标，查看高德静态地图。</text>
       </view>
-      <view :key="auth.context" class="panel stack">
+      <view :key="auth.context" class="panel stack mobile-stack-item">
         <MobileField field="map-city" label="城市（选填）" hint="选择后只搜索这个城市；留空搜索全国"
           ><FishingCityPicker
             v-model="city"
@@ -220,6 +220,7 @@ function confirm() {
         /></MobileField>
         <MobileSearch
           v-model="query"
+          class="mobile-stack-item"
           name="static-map-search"
           label="搜索高德地点"
           placeholder="水域或地标"
@@ -231,83 +232,87 @@ function confirm() {
           @select="choose"
           @dismiss="reset"
         />
-        <MobileAction v-if="!auth.signedIn" class="secondary" @click="auth.requireLogin()"
+        <MobileAction v-if="!auth.signedIn" class="secondary mobile-stack-item" @click="auth.requireLogin()"
           >登录后搜索地点</MobileAction
         >
       </view>
-      <text class="caption"
+      <text class="caption mobile-stack-item"
         >搜索结果是高德地点，不是钓友认证的钓位。禁钓、开放和安全情况需现场核实。</text
       >
       <MobileLoadError
         v-if="error && (!retryMore || selected)"
+        class="mobile-stack-item"
         title="地点搜索未完成"
         :message="error"
         @retry="search(retryMore)"
       />
-      <MobileSkeleton v-if="loading && !items.length" label="正在查找地点…" />
-      <view v-if="selected" class="panel stack">
+      <MobileSkeleton v-if="loading && !items.length" class="mobile-stack-item" label="正在查找地点…" />
+      <view v-if="selected" class="panel stack mobile-stack-item">
         <text v-if="waterPick" class="caption">搜索地点：{{ selected.name }}</text>
         <view v-else class="stack stack--tight"
           ><text class="badge">{{ pick ? '待回填的位置' : '选中地点' }}</text
           ><text class="heading">{{ selected.name }}</text
           ><text class="caption">{{ selected.address }}</text></view
         >
-        <text v-if="waterTarget" :class="waterPick ? 'heading' : 'name'" role="status">{{
+        <text v-if="waterTarget" class="mobile-stack-item" :class="waterPick ? 'heading' : 'name'" role="status">{{
           waterTarget.name
         }}</text>
-        <text v-if="waterPick && waterTarget" class="caption">{{ formatMapCoordinates(waterTarget.longitude, waterTarget.latitude) }}</text>
-        <text v-if="waterPick && waterLoading" class="caption" role="status">正在查找附近水域…</text>
-        <MobileAction v-if="waterPick && waterHint" class="secondary" @click="findNearbyWater">重新查找水域</MobileAction>
+        <text v-if="waterPick && waterTarget" class="caption mobile-stack-item">{{ formatMapCoordinates(waterTarget.longitude, waterTarget.latitude) }}</text>
+        <text v-if="waterPick && waterLoading" class="caption mobile-stack-item" role="status">正在查找附近水域…</text>
+        <MobileAction v-if="waterPick && waterHint" class="secondary mobile-stack-item" @click="findNearbyWater">重新查找水域</MobileAction>
         <template v-if="!pick">
           <MobileAction
-            class="secondary"
+            class="secondary mobile-stack-item"
             :aria-disabled="waterLoading || undefined"
             @click="waterTarget ? clearWater() : findNearbyWater()"
             >{{ waterTarget ? '查看原地点' : waterLoading ? '正在查找附近水域…' : '查找附近水域' }}</MobileAction
           >
         </template>
-        <text v-if="waterHint" class="caption" role="status">{{ waterHint }}</text>
+        <text v-if="waterHint" class="caption mobile-stack-item" role="status">{{ waterHint }}</text>
         <StaticMapPreview
           v-if="previewTarget"
+          class="mobile-stack-item"
           :target="{ longitude: previewTarget.longitude, latitude: previewTarget.latitude }"
           automatic
         />
         <template v-if="pick">
-          <text class="muted">确认后返回上一页，不会自动保存或公开。</text>
-          <MobileAction class="primary" :disabled="!requestId || (waterPick && !waterTarget)" @click="confirm"
+          <text class="muted mobile-stack-item">确认后返回上一页，不会自动保存或公开。</text>
+          <MobileAction class="primary mobile-stack-item" :disabled="!requestId || (waterPick && !waterTarget)" @click="confirm"
             >{{ waterPick ? '确认这处水域' : '确认这个位置' }}</MobileAction
           >
-          <text v-if="!requestId" class="error">请返回表单，重新进入地图选点。</text>
-          <text v-else-if="selectionHint" class="caption" role="status">{{ selectionHint }}</text>
+          <text v-if="!requestId" class="error mobile-stack-item">请返回表单，重新进入地图选点。</text>
+          <text v-else-if="selectionHint" class="caption mobile-stack-item" role="status">{{ selectionHint }}</text>
         </template>
         <template v-else>
-          <MobileAction class="secondary" @click="zonePanel?.openList()">查看附近禁钓区域</MobileAction>
+          <MobileAction class="secondary mobile-stack-item" @click="zonePanel?.openList()">查看附近禁钓区域</MobileAction>
         </template>
-        <text v-if="waterSource === 'index'" class="caption">岸线数据 © OpenStreetMap</text>
-        <text v-if="waterSource === 'live'" class="caption">OpenFreeMap · © OpenMapTiles · © OpenStreetMap</text>
+        <text v-if="waterSource === 'index'" class="caption mobile-stack-item">岸线数据 © OpenStreetMap</text>
+        <text v-if="waterSource === 'live'" class="caption mobile-stack-item">OpenFreeMap · © OpenMapTiles · © OpenStreetMap</text>
       </view>
       <MapZones
         ref="zonePanel"
         v-if="selected && !pick"
+        class="mobile-stack-item"
         :key="auth.context"
         :bounds="zoneBounds"
         :active="zonesActive"
       />
       <MapWeather
         v-if="selected && !pick"
+        class="mobile-stack-item"
         :target="{ adcode: selected.adcode || '' }"
         :active="weatherVisible"
         static-mode
       />
-      <MobileListFooter v-if="!selected" :loading="loading && (!!items.length || hasMore)"
+      <MobileListFooter v-if="!selected" class="mobile-stack-item" :loading="loading && (!!items.length || hasMore)"
         :error="retryMore ? error : ''" :can-load-more="hasMore && !loading"
         :finished="searched && !hasMore && !loading && !error" :count="items.length"
         loading-label="正在加载更多地点…" more-text="加载更多地点"
         error-title="更多地点暂未加载" @more="search(true)" />
-      <text v-if="searched && !items.length && !hasMore && !loading && !error" class="notice"
+      <text v-if="searched && !items.length && !hasMore && !loading && !error" class="notice mobile-stack-item"
         >没有找到相关地点，试试附近的桥、公园或更换城市。</text
       >
-      <text class="caption">地图与地点数据由高德提供。</text>
+      <text class="caption mobile-stack-item">地图与地点数据由高德提供。</text>
     </view>
   </FishingShell>
 </template>

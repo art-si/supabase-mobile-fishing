@@ -2,12 +2,15 @@
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 import { revealControl, nativeFieldOf, type ElementTarget } from '@mobile-core/form-focus'
 import { normalizePhone, errorText } from '@/domain/rules'
 import { maskPhone } from '@/domain/account-security'
 import { ApiError } from '@/services/http'
+import type { AccountVerificationState } from '@/services/verification-return-state'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = defineProps<{
+  initialState?: AccountVerificationState
   readonlyPhone?: boolean
   send: (phone: string) => Promise<void>
   verify: (phone: string, code: string) => Promise<void>
@@ -16,14 +19,15 @@ const props = defineProps<{
 const phone = defineModel<string>({ default: '' })
 const phoneControl = ref<ElementTarget>(), codeControl = ref<ElementTarget>()
 const emit = defineEmits<{ verified: []; busy: [value: boolean] }>()
-const code = ref(''),
+const saved = props.initialState?.phone === phone.value ? props.initialState : undefined
+const code = ref(saved?.code ?? ''),
   phoneError = ref(''),
   codeError = ref(''),
   error = ref('')
 const activity = ref(''),
-  sentTo = ref(''),
-  until = ref(0),
-  verifyUntil = ref(0),
+  sentTo = ref(saved?.sentTo ?? ''),
+  until = ref(saved?.until ?? 0),
+  verifyUntil = ref(saved?.verifyUntil ?? 0),
   now = ref(Date.now()),
   focused = ref('')
 const busy = computed(() => Boolean(activity.value))
@@ -31,6 +35,14 @@ const remaining = computed(() => Math.max(0, Math.ceil((until.value - now.value)
 const verifyRemaining = computed(() =>
   Math.max(0, Math.ceil((verifyUntil.value - now.value) / 1000))
 )
+function snapshot(): AccountVerificationState {
+  return {
+    phone: nativeFieldOf(phoneControl.value)?.value ?? phone.value,
+    code: nativeFieldOf(codeControl.value)?.value ?? code.value,
+    sentTo: sentTo.value, until: until.value, verifyUntil: verifyUntil.value
+  }
+}
+defineExpose({ snapshot })
 let active = true
 const timer = setInterval(() => {
   now.value = Date.now()
@@ -126,35 +138,44 @@ async function run(kind: 'send' | 'verify') {
 </script>
 <template>
   <view class="account-form">
-    <view v-if="readonlyPhone" class="account-number">
+    <view v-if="readonlyPhone" class="account-number account-form-item">
       <text class="account-label">当前手机号</text
       ><text class="account-phone-value">{{ maskPhone(phone) }}</text>
     </view>
-    <MobileField
-      v-else
-      ref="phoneControl"
-      v-model="phone"
-      field="account-phone"
-      label="手机号码"
-      inputmode="tel"
-      autocomplete="tel"
-      :maxlength="16"
-      placeholder="中国大陆手机号"
-      :error="phoneError"
-      :focus="focused === 'account-phone'"
-      :disabled="busy"
-      required
-    />
-    <view class="account-code-block">
-      <label class="account-label" for="account-code-input" @click="focus('account-code')"
-        >短信验证码</label
-      >
-      <view class="account-code-row">
+    <view v-else class="account-form-item">
+      <MobileField
+        ref="phoneControl"
+        v-model="phone"
+        field="account-phone"
+        label="手机号码"
+        inputmode="tel"
+        autocomplete="tel"
+        :maxlength="16"
+        placeholder="中国大陆手机号"
+        :error="phoneError"
+        :focus="focused === 'account-phone'"
+        :disabled="busy"
+        :show-required-mark="false"
+        surface
+        no-bottom-space
+        required
+      />
+    </view>
+    <view class="account-code-block account-form-item">
+      <!-- #ifndef APP -->
+      <label class="account-label" for="account-code-input" @click="focus('account-code')">短信验证码</label>
+      <!-- #endif -->
+      <!-- #ifdef APP && VUE3-VAPOR -->
+      <text class="account-label account-code-label" @click="focus('account-code')">短信验证码</text>
+      <!-- #endif -->
+      <MobileControlRow class="account-code-row">
         <MobileField
           ref="codeControl"
           v-model="code"
           field="account-code"
+          inset-focus-ring
           label="短信验证码"
+          :show-label="false"
           inputmode="numeric"
           autocomplete="one-time-code"
           :maxlength="6"
@@ -163,22 +184,27 @@ async function run(kind: 'send' | 'verify') {
           :focus="focused === 'account-code'"
           :disabled="busy"
           @confirm="run('verify')"
+          :show-required-mark="false"
+          surface
+          no-bottom-space
           required
         />
-        <MobileAction
-          class="secondary account-send"
-          :disabled="busy || remaining > 0"
-          @click="run('send')"
-          >{{
-            activity === 'send' ? '正在发送…' : remaining ? `${remaining} 秒后重发` : '获取验证码'
-          }}</MobileAction
-        >
-      </view>
+        <template #action>
+          <MobileAction
+            class="secondary account-send"
+            :disabled="busy || remaining > 0"
+            @click="run('send')"
+            >{{
+              activity === 'send' ? '正在发送…' : remaining ? `${remaining} 秒后重发` : '获取验证码'
+            }}</MobileAction
+          >
+        </template>
+      </MobileControlRow>
     </view>
-    <text v-if="sentTo" class="caption" role="status"
+    <text v-if="sentTo" class="caption account-caption account-form-item" role="status"
       >验证码已发送至 {{ sentTo }}，请留意短信。</text
     >
-    <text v-if="error" class="error" role="alert">{{ error }}</text>
+    <text v-if="error" class="error account-form-item" role="alert">{{ error }}</text>
     <MobileAction class="primary" :disabled="busy || verifyRemaining > 0" @click="run('verify')">{{
       activity === 'verify'
         ? '正在验证…'

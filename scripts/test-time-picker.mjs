@@ -7,7 +7,11 @@ const base = process.env.FISHING_H5_URL || 'http://127.0.0.1:5178'
 const output = 'artifacts/time-picker'
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-const context = await browser.newContext({ viewport: { width: 375, height: 812 }, reducedMotion: 'reduce' })
+const context = await browser.newContext({
+  viewport: { width: 375, height: 812 }, reducedMotion: 'reduce',
+  permissions: ['geolocation'], geolocation: { longitude: 120.62, latitude: 31.32 },
+  serviceWorkers: 'block'
+})
 const checks = []
 await context.addInitScript(() => localStorage.setItem('dyj.auth.v1', JSON.stringify({ type: 'object', data: {
   access_token: 'isolated-time-ui', refresh_token: 'isolated-time-refresh',
@@ -31,6 +35,7 @@ try {
   await trigger.click()
   const dialog = page.getByRole('dialog', { name: '选择出钓时间', exact: true })
   await dialog.waitFor()
+  await dialog.getByRole('spinbutton', { name: '小时', exact: true }).waitFor()
   assert.equal(await page.locator('uni-picker').count(), 0)
   checks.push('time uses the shared themed sheet instead of the native white/blue picker')
   await dialog.getByRole('spinbutton', { name: '小时', exact: true }).focus()
@@ -54,7 +59,8 @@ try {
   checks.push('keyboard changes hour and minute, confirmation writes HH:mm once')
   for (const [name, width, height, dark, scale] of [
     ['375',375,812,false,16], ['320',320,720,false,16], ['440',440,956,false,16],
-    ['landscape',844,390,false,16], ['wide',1280,900,false,16], ['dark-large',320,812,true,24]
+    ['landscape',844,390,false,16], ['wide',1280,900,false,16], ['dark-large',320,812,true,24],
+    ['large200',320,812,false,32]
   ]) {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' })
@@ -64,12 +70,13 @@ try {
     await page.waitForTimeout(300)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
     await dialog.getByRole('button', { name: '确定', exact: true }).scrollIntoViewIfNeeded()
-    const alignment = await page.locator('.mobile-time__wheel').evaluate((node) => [...node.querySelectorAll('uni-picker-view-column')].map((column) => {
-      const indicator = column.querySelector('.uni-picker-view-indicator')
+    const alignment = await page.locator('.mobile-time__wheel').evaluate((node) => [...node.querySelectorAll('.mobile-web-wheel,uni-picker-view-column')].map((column) => {
+      const indicator = column.querySelector('.mobile-web-wheel__indicator,.uni-picker-view-indicator')
       const content = column.querySelector('.uni-picker-view-content')
       const option = column.querySelector('.mobile-time__option')
-      return { indicator: indicator.getBoundingClientRect().toJSON(), style: indicator.getAttribute('style'), content: content.getAttribute('style'), optionHeight: option.getBoundingClientRect().height, selected: column.querySelector('.mobile-time__option--selected')?.getBoundingClientRect().toJSON() }
+      return { indicator: indicator.getBoundingClientRect().toJSON(), style: indicator.getAttribute('style'), content: content?.getAttribute('style'), optionHeight: option.getBoundingClientRect().height, selected: column.querySelector('.mobile-time__option--selected')?.getBoundingClientRect().toJSON() }
     }))
+    assert.equal(alignment.length, 2, `${name}: both time columns are rendered`)
     assert.ok(alignment.every((a) => Math.abs(a.indicator.y - a.selected.y) <= 1), `${name}: selected time is centered in both columns`)
     await page.screenshot({ path: `${output}/${name}.png` })
     await page.keyboard.press('Escape')

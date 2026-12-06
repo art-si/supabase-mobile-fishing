@@ -48,11 +48,13 @@ async function remove() {
 defineExpose({ open })
 </script>
 <template>
-  <view v-if="owned" class="content-delete stack stack--tight" data-longpress-ignore>
+  <view v-if="owned" class="content-delete stack stack--tight"
+    :class="{ 'content-delete--overlay-only': !showButton }" data-longpress-ignore>
     <MobileAction v-if="showButton !== false" class="text-action content-delete__action"
       :aria-label="`删除${label}${title ? `：${title}` : ''}`" :disabled="disabled || mutation.busy.value"
       @click="open">
-      <MobileIcon name="close" :size="18" />{{ compact ? '删除' : `删除${label}` }}
+      <MobileIcon class="content-delete__icon" name="close" :size="18" color="var(--danger)" />
+      <text class="content-delete__label">{{ compact ? '删除' : `删除${label}` }}</text>
     </MobileAction>
     <MobileConfirmDialog v-model="confirm" :title="confirmationTitle" :message="mutation.error.value || prompt"
       :confirm-text="`删除${label}`" :cancel-text="`保留${label}`" destructive keep-open-on-confirm
@@ -60,5 +62,11 @@ defineExpose({ open })
   </view>
 </template>
 <style scoped>
+.content-delete--overlay-only { position: absolute; }
 .content-delete__action.mobile-action { color: var(--danger); }
+/* #ifdef APP && VUE3-VAPOR */
+.content-delete__action.mobile-action { flex-direction: row; justify-content: center; align-items: center; min-height: 48px; }
+.content-delete__icon { margin-right: 8px; }
+.content-delete__label { color: var(--danger); font-size: var(--mobile-type-label, 13px); line-height: 1.5; }
+/* #endif */
 </style>

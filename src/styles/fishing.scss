@@ -1,3 +1,10 @@
+@use '@mobile-core/styles/actions.scss' as actions;
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
+$list-row-minimum: 72px;
+$list-row-padding: 14px;
+$list-row-border: 1px;
+
 @mixin components() {
   .fishing-page .mobile-confirm__submit.mobile-confirm__submit--normal,
   .wd-root-portal .mobile-confirm__submit.mobile-confirm__submit--normal {
@@ -143,10 +150,32 @@
     min-width: 0;
   }
   .field-grid {
+    /* #ifndef APP && VUE3-VAPOR */
     display: grid;
     gap: 18px;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    /* #endif */
+    /* #ifdef APP && VUE3-VAPOR */
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: -9px;
+    /* #endif */
   }
+  /* #ifdef APP && VUE3-VAPOR */
+  .field-grid__cell {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    flex-basis: 194px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    padding: 9px;
+  }
+  .field-grid__cell--full { flex-basis: 100%; }
+  /* #endif */
   .full {
     grid-column: 1 / -1;
   }
@@ -157,7 +186,7 @@
     border-radius: var(--fishing-control-radius);
     padding: 10px 18px;
     /* #ifdef APP && VUE3-VAPOR */
-    min-height: 48px;
+    min-height: var(--tms-control-height, 48px);
     padding: 0 18px;
     /* #endif */
     line-height: 1.45;
@@ -174,6 +203,15 @@
     --mobile-inline-label-size: var(--fishing-action-size);
     --mobile-inline-label-weight: 650;
   }
+  /* #ifdef APP && VUE3-VAPOR */
+  .mobile-action__label--primary,
+  .mobile-action__label--secondary,
+  .mobile-action__label--danger {
+    font-size: var(--fishing-action-size, 14px);
+    font-weight: 650;
+    line-height: 1.45;
+  }
+  /* #endif */
   .primary { --mobile-inline-label-color: var(--on-lake); }
   .secondary { --mobile-inline-label-color: var(--lake); }
   .danger { --mobile-inline-label-color: var(--danger); }
@@ -203,7 +241,7 @@
     min-width: var(--fishing-target);
     padding: 8px;
     /* #ifdef APP && VUE3-VAPOR */
-    min-height: 48px;
+    min-height: var(--tms-control-height, 48px);
     padding: 0 8px;
     /* #endif */
     font-size: var(--fishing-label-size);
@@ -216,30 +254,13 @@
   .mobile-action-group .mobile-action.text-action {
     font-size: var(--fishing-action-size);
   }
-  /* #ifndef APP && VUE3-VAPOR */
-  .mobile-action[disabled] {
-    opacity: 0.55;
+  @each $tone in primary, secondary, danger {
+    @include actions.disabled-state('.mobile-action.#{$tone}') {
+      background: var(--inset);
+      color: var(--reed);
+      opacity: 1;
+    }
   }
-  .mobile-action.primary[disabled],
-  .mobile-action.secondary[disabled],
-  .mobile-action.danger[disabled] {
-    background: var(--inset);
-    color: var(--reed);
-    opacity: 1;
-  }
-  /* #endif */
-  /* #ifdef APP && VUE3-VAPOR */
-  .mobile-action.mobile-action--disabled {
-    opacity: 0.55;
-  }
-  .mobile-action.primary.mobile-action--disabled,
-  .mobile-action.secondary.mobile-action--disabled,
-  .mobile-action.danger.mobile-action--disabled {
-    background: var(--inset);
-    color: var(--reed);
-    opacity: 1;
-  }
-  /* #endif */
   .mobile-action:focus-visible {
     outline: 2px solid var(--lake);
     outline-offset: 2px;
@@ -306,6 +327,14 @@
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
+  /* #ifdef APP && VUE3-VAPOR */
+  .panel { padding: var(--fishing-card-padding, 20px); }
+  .caption, .badge { font-size: var(--mobile-type-caption, 12px); }
+  .muted { font-size: var(--mobile-type-label, 13px); }
+  .name { font-size: var(--mobile-type-name, 14px); }
+  .heading { font-size: var(--mobile-type-heading, 16px); }
+  .body { font-size: var(--mobile-type-body, 16px); }
+  /* #endif */
   .section-head {
     display: flex;
     flex-wrap: wrap;
@@ -328,16 +357,28 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 72px;
+    min-height: $list-row-minimum;
     width: 100%;
-    padding: 14px 0;
-    border-bottom: 1px solid var(--line);
+    padding: $list-row-padding 0;
+    border-bottom: $list-row-border solid var(--line);
     text-align: left;
     color: var(--ink);
   }
   .list-row:last-child {
     border-bottom: 0;
   }
+  /* #ifdef APP && VUE3-VAPOR */
+  // API 24 Vapor measures min-height before padding/border even when its
+  // computed box-sizing is border-box (72 + 28 + 1 = 101px). Keep the same
+  // outer minimum as H5 while still allowing long or enlarged text to grow.
+  .list-row--inset-minimum {
+    min-height: native-layout.inset-minimum($list-row-minimum, 2 * $list-row-padding, $list-row-border);
+  }
+  .list-row--last {
+    min-height: native-layout.inset-minimum($list-row-minimum, 2 * $list-row-padding);
+    border-bottom-width: 0;
+  }
+  /* #endif */
   .fishing-menu {
     padding: 4px var(--fishing-inset);
   }
@@ -387,10 +428,12 @@
       font-size: var(--fishing-action-size);
     }
   }
-  .mobile-field:not(.mobile-field--plain) .mobile-field__control--textarea {
-    height: var(--fishing-multiline-height, max(102px, calc(4.2em + 22px)));
+  /* #ifndef APP && VUE3-VAPOR */
+  .mobile-field__control--grouped-textarea.mobile-field__control--textarea {
+    --mobile-field-grouped-textarea-height: var(--fishing-multiline-height, max(102px, calc(4.2em + 22px)));
     min-height: 0;
   }
+  /* #endif */
   .mobile-field__placeholder {
     color: var(--reed);
   }
@@ -398,9 +441,6 @@
     background: var(--inset);
   }
   .fish-facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
     padding: 12px 0 12px 12px;
     border-inline-start: 3px solid var(--lake);
     color: var(--reed);
@@ -418,7 +458,12 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-    max-width: 100%;
+    /* #ifndef APP && VUE3-VAPOR */
+max-width: 100%;
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+flex-shrink: 1;
+/* #endif */
   }
   .mobile-action.post-title {
     display: block;
@@ -426,6 +471,10 @@
     min-height: 48px;
     text-align: left;
     white-space: normal;
+    /* #ifdef APP && VUE3-VAPOR */
+    align-items: flex-start;
+    justify-content: flex-start;
+    /* #endif */
   }
   .post-card {
     display: flex;
@@ -439,10 +488,6 @@
     -webkit-line-clamp: 3;
     /* #endif */
     overflow: hidden;
-  }
-  .fishing-page .mobile-media-gallery .mobile-media-gallery__status,
-  .fishing-page .mobile-media-gallery .mobile-media-gallery__recovery {
-    display: none;
   }
   .post-actions {
     /* #ifndef APP && VUE3-VAPOR */
@@ -549,11 +594,6 @@
     border-radius: 6px;
     font-size: var(--mobile-type-caption, 12px);
   }
-  .photo-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
   .photo {
     width: 100%;
     height: 100px;
@@ -578,10 +618,7 @@ body::after {
   animation: none !important;
   background-image: none !important;
 }
-/* Match the H5 selection sheet on Android WebView, including the space below its header. */
-.mobile-select__option-list { padding-top: 8px; }
-.mobile-select__option.mobile-action { border-top: 0; }
 /* #endif */
 .fishing-sheet-content {
-  padding: 8px max(16px, var(--mobile-safe-right, 0px)) 20px max(16px, var(--mobile-safe-left, 0px));
+  @include native-layout.sheet-content-insets();
 }

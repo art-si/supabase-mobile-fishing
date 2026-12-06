@@ -90,6 +90,7 @@ test('a disabled system switch is explained and opens its system prompt only aft
   }).outputText
   const modules: Record<string, unknown> = {
     vue,
+    './entry-privacy': { entryPrivacyReady: vue.ref(true) },
     '@/domain/rules': { validCoordinates: () => true },
     '@/platforms/entry-location': {
       readEntryPermission: async () => 'granted',
@@ -108,6 +109,38 @@ test('a disabled system switch is explained and opens its system prompt only aft
   await exports.retryEntryLocation()
   assert.deepEqual(requests, [false, false, true])
   assert.equal(exports.entryLocationStatus.value, 'ready')
+})
+
+test('native consent blocks location and keeps the business request gate closed until a fresh fix', async () => {
+  const approved = vue.ref(false)
+  const exports: Record<string, any> = {}
+  let checks = 0, captures = 0
+  const modules: Record<string, unknown> = {
+    vue,
+    './entry-privacy': { entryPrivacyReady: approved },
+    '@/domain/rules': { validCoordinates: () => true },
+    '@/platforms/entry-location': {
+      readEntryPermission: async () => { checks++; return 'granted' },
+      releaseEntryPermissionListener() {},
+      captureEntryLocation: async () => { captures++; return { longitude: 120, latitude: 31, crs: 'GCJ-02', coarse: true } }
+    }
+  }
+  const source = readFileSync(new URL('../src/services/entry-location.ts', import.meta.url), 'utf8')
+  runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText,
+    { exports, require: (id: string) => modules[id] })
+  exports.startEntryLocation()
+  let released = false
+  const waiting = exports.waitForEntryLocation().then(() => { released = true })
+  await exports.checkEntryLocation(true)
+  assert.equal(checks, 0); assert.equal(captures, 0); assert.equal(released, false)
+  approved.value = true
+  await exports.checkEntryLocation()
+  await waiting
+  assert.equal(captures, 1); assert.equal(released, true)
+  approved.value = false
+  exports.suspendEntryLocation()
+  await exports.checkEntryLocation(true)
+  assert.equal(exports.entryLocationReady.value, false); assert.equal(captures, 1)
 })
 
 test('a simulator permission failure is reported separately without bypassing real-device location', async () => {

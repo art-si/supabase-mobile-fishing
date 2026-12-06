@@ -1,5 +1,10 @@
 @use '@mobile-core/styles/typography.scss';
 
+// Emit concrete values for aliases as well as their semantic source. Native
+// Vapor does not resolve a custom property's value containing another var().
+$gap-small: 8px;
+$target: 48px;
+
 @mixin tokens() {
   @include typography.web-text-inheritance();
   :root,
@@ -46,14 +51,23 @@
     --fishing-heading-size: var(--mobile-type-heading);
     --fishing-text-size: var(--mobile-type-body);
     --fishing-input-size: var(--mobile-type-input);
-    --fishing-action-size: var(--mobile-type-action);
+    --fishing-action-size: 14px;
+    --mobile-empty-description-width: 210px;
+    /* #ifdef H5 */
+    --fishing-action-size: max(14px, .875rem);
+    --mobile-empty-description-width: 30ch;
+    /* #endif */
+    /* #ifdef MP-WEIXIN */
+    --fishing-action-size: calc(14px * var(--mobile-text-scale, 1));
+    --mobile-empty-description-width: calc(210px * var(--mobile-text-scale, 1));
+    /* #endif */
     --fishing-label-size: var(--mobile-type-label);
     --fishing-caption-size: var(--mobile-type-caption);
     --fishing-small-size: var(--mobile-type-caption);
     --fishing-name-size: var(--mobile-type-name);
     --fishing-nav-size: var(--mobile-type-nav);
     --fishing-value-size: var(--mobile-type-value);
-    --fishing-gap-small: 8px;
+    --fishing-gap-small: #{$gap-small};
     --fishing-gap: 12px;
     --fishing-inset: 16px;
     --fishing-page-inset: clamp(16px, 4vw, 24px);
@@ -64,11 +78,13 @@
     --fishing-card-padding: 20px;
     --fishing-card-radius: 20px;
     --fishing-control-radius: 14px;
-    --fishing-target: 48px;
+    --fishing-target: #{$target};
     --tms-control-height: max(var(--fishing-target), calc(1.45rem + 16px));
     --fishing-auth-control-radius: 12px;
     --tms-control-font-size: var(--fishing-action-size);
     --tms-control-radius: var(--fishing-control-radius);
+    --mobile-select-options-top: 8px;
+    --mobile-select-option-border-width: 0px;
     --mobile-workspace-inset: var(--fishing-page-inset);
     --mobile-workspace-max-width: 600px;
     --mobile-workspace-card-radius: var(--fishing-card-radius);
@@ -87,8 +103,16 @@
     --mobile-header-title-size: var(--fishing-title-size);
     --mobile-header-padding: calc(var(--fishing-page-top) + var(--mobile-safe-top, 0px))
       var(--fishing-page-end) var(--fishing-gap-small) var(--fishing-page-start);
-    --mobile-header-accessory-size: var(--fishing-target);
-    --mobile-header-accessory-gap: var(--fishing-gap-small);
+    --mobile-header-padding-top: calc(var(--fishing-page-top) + var(--mobile-safe-top, 0px));
+    --mobile-header-padding-right: var(--fishing-page-end);
+    --mobile-header-padding-bottom: #{$gap-small};
+    --mobile-header-padding-left: var(--fishing-page-start);
+    /* #ifdef APP && VUE3-VAPOR */
+    --mobile-header-padding-right: var(--mobile-page-inset-right, 16px);
+    --mobile-header-padding-left: var(--mobile-page-inset-left, 16px);
+    /* #endif */
+    --mobile-header-accessory-size: #{$target};
+    --mobile-header-accessory-gap: #{$gap-small};
   }
   @media (max-width: 360px) {
     :root,

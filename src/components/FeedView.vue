@@ -1,5 +1,6 @@
 <script setup lang="ts">
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
+const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVisible: true })
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { onHide, onShow } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -177,7 +178,7 @@ async function refresh() {
 defineExpose({ refresh, reachBottom })
 </script>
 <template>
-  <view class="stack">
+  <view v-if="props.panelVisible" class="stack">
     <MobileSearch
       :key="auth.context"
       v-model="query"
@@ -188,8 +189,8 @@ defineExpose({ refresh, reachBottom })
       live
       @search="search"
     />
-    <MobileSegmented v-model="filter" label="鱼情筛选" :options="options" />
-    <view v-if="filter === 'city'" class="feed-city">
+    <MobileSegmented class="mobile-stack-item" v-model="filter" label="鱼情筛选" :options="options" />
+    <view v-if="filter === 'city'" class="feed-city mobile-stack-item">
       <view class="feed-city__row">
         <view class="feed-city__control"><MobileIcon class="feed-city__pin" name="location" size="20px" /><FishingCityPicker :model-value="city" field="feed-city" label="切换同城城市" placeholder="选择城市" compact guest-location @update:model-value="chooseCity" /></view>
         <text v-if="city" class="feed-city__hint caption">查看常驻该城市的钓友分享</text>
@@ -198,25 +199,26 @@ defineExpose({ refresh, reachBottom })
         <text v-else class="feed-city__hint caption">查看所选城市的鱼情和心得</text>
       </view>
     </view>
-    <MobileLoadError v-if="error" title="鱼情暂未加载" :message="error" @retry="load" />
-    <text v-if="mutation.error.value && !error" class="error" role="alert">{{ mutation.error.value }}</text>
-    <MobileSkeleton v-if="loading && !data.items.length && !followingRequiresLogin" label="正在寻找新鱼情…" />
+    <MobileLoadError v-if="error" class="mobile-stack-item" title="鱼情暂未加载" :message="error" @retry="load" />
+    <text v-if="mutation.error.value && !error" class="error mobile-stack-item" role="alert">{{ mutation.error.value }}</text>
+    <MobileSkeleton v-if="loading && !data.items.length && !followingRequiresLogin" class="mobile-stack-item" label="正在寻找新鱼情…" />
     <PostCard
       v-for="post in data.items"
       :key="post.id"
+      class="mobile-stack-item"
       :post="post"
       :busy="mutation.busy.value"
       @react="react(post, $event)"
       @open="uni.navigateTo({ url: `/pages/post/detail?id=${post.id}` })"
     />
-    <MobileEmptyState
+    <MobileEmptyState show-actions class="mobile-stack-item"
       v-if="followingRequiresLogin"
       icon="user"
       title="登录后查看关注动态"
       description="关注钓友后，可以在这里查看他们分享的鱼情。"
       ><MobileAction class="secondary" @click="auth.requireLogin()">登录/注册</MobileAction>
     </MobileEmptyState>
-    <MobileEmptyState
+    <MobileEmptyState show-actions class="mobile-stack-item"
       v-else-if="!loading && !error && !data.items.length && (filter !== 'city' || city)"
       icon="document"
       :title="filter === 'following' ? '还没有关注的鱼情' : '还没有这片水域的故事'"
@@ -227,6 +229,7 @@ defineExpose({ refresh, reachBottom })
     >
     <MobileListFooter
       v-if="!searchPending && !followingRequiresLogin"
+      class="mobile-stack-item"
       :loading="more.busy.value"
       :error="more.error.value"
       :can-load-more="!!data.next && !loading && !error"
@@ -240,7 +243,12 @@ defineExpose({ refresh, reachBottom })
 <style scoped>
 .feed-city { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .feed-city__row { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; row-gap: 0; min-width: 0; }
-.feed-city__control { position: relative; flex: 0 1 auto; min-width: 0; max-width: 100%; color: var(--lake); }
+.feed-city__control { position: relative; flex: 0 1 auto; min-width: 0; /* #ifndef APP && VUE3-VAPOR */
+max-width: 100%;
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+flex-shrink: 1;
+/* #endif */ color: var(--lake); }
 .feed-city__pin { position: absolute; left: 0; top: 50%; transform: translateY(-50%); pointer-events: none; }
 .feed-city__control :deep(.mobile-picker-trigger) { min-height: 48px; padding: 8px 4px 8px 28px; border-color: transparent; background: transparent; color: var(--lake); font-size: var(--fishing-text-size); font-weight: 600; line-height: 1.4; }
 .feed-city__control :deep(.mobile-picker-trigger:focus-visible) { outline: 2px solid var(--lake); outline-offset: 2px; }

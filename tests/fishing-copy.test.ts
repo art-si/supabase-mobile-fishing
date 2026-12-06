@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { parse } from '@vue/compiler-sfc'
 import { REPORT_CHANNELS } from '../src/domain/report-channels'
-import { PRIVACY_SECTIONS, TERMS_SECTIONS } from '../src/domain/legal'
+import { privacyNoticeForPage, PRIVACY_SECTIONS, TERMS_SECTIONS } from '../src/domain/legal'
 
 function template(path: string) {
   const source = readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8')
@@ -53,7 +53,7 @@ test('copy cleanup preserves reporting and notification limitations', () => {
   assert.match(channels, /@click="choose\(channel\)"/)
 })
 
-test('settings and legal pages do not expose integration diagnostics or supplier link blocks', () => {
+test('settings hide integration diagnostics and legal notices disclose SDK providers without client configuration', () => {
   const settings = readFileSync(new URL('../src/pages/settings/index.vue', import.meta.url), 'utf8')
   assert.doesNotMatch(
     settings,
@@ -64,6 +64,27 @@ test('settings and legal pages do not expose integration diagnostics or supplier
   assert.doesNotMatch(legal, /LEGAL_SERVICE|type=services|服务提供方说明|第三方服务与数据处理/)
   for (const section of [...PRIVACY_SECTIONS, ...TERMS_SECTIONS]) {
     assert.doesNotMatch(section.title, /服务提供方|数据保存与境外处理/)
-    assert.doesNotMatch(section.paragraphs.join(''), /Supabase|https?:\/\/|公开\s*Key|AppID|SDK/)
+    assert.doesNotMatch(section.paragraphs.join(''), /Supabase|https?:\/\/|公开\s*Key|AppID/)
   }
+  const policy = PRIVACY_SECTIONS.map(section => section.paragraphs.join('')).join('\n')
+  assert.match(policy, /腾讯.*SDK/)
+  assert.match(policy, /AAID/)
+  const references = PRIVACY_SECTIONS.flatMap(section => section.references ?? []).map(reference => reference.url)
+  assert.deepEqual(references.sort(), [
+    'https://dcloud.io/license/appprivacy.html',
+    'https://privacy.qq.com/document/preview/a10a8634f237464da9a95f4f07e73e40'
+  ].sort())
+})
+
+test('the public HarmonyOS notice discloses the native AMap SDK and preserves the normal H5 notice', () => {
+  const harmony = privacyNoticeForPage('app-harmony')
+  const map = harmony.sections.find(section => section.title === '鸿蒙 App 高德地图服务')
+  assert.ok(map)
+  assert.match(map.paragraphs.join('\n'), /北京高德图强科技有限公司/)
+  assert.match(map.paragraphs.join('\n'), /你同意本说明后/)
+  assert.ok(map.references?.some(reference => reference.url === 'https://lbs.amap.com/pages/privacy/'))
+  assert.match(harmony.updatedLabel, /2026 年 12 月 5 日/)
+  assert.doesNotMatch(JSON.stringify(harmony.sections), /腾讯/)
+  assert.equal(privacyNoticeForPage().sections, PRIVACY_SECTIONS)
+  assert.equal(privacyNoticeForPage('unknown').sections, PRIVACY_SECTIONS)
 })

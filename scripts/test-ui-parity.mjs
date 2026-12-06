@@ -123,8 +123,8 @@ try {
       'settings',
       '/pages/settings/index',
       [
-        ['FishingThemePicker', '.skin-choice'],
-        ['FishingThemePicker', '.skin-choice__state'],
+        ['MobileThemeCards', '.theme-picker__choice'],
+        ['MobileThemeCards', '.theme-picker__state'],
         ['page', '.settings-nav-copy']
       ]
     ],

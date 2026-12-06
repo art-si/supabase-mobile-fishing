@@ -43,7 +43,7 @@ function harness() {
   return { requests, open: exports.openPlaceMap as (provider: mapLinkModule.MapProvider, place: mapLinkModule.MapLinkPlace) => Promise<'copied'> }
 }
 
-test('non-H5 map copy waits for clipboard success and copies real provider web URLs', async () => {
+test('Mini Program map copy waits for clipboard success and copies real provider web URLs', async () => {
   for (const provider of ['amap', 'baidu'] as const) {
     const { requests, open } = harness()
     const place = { label: '湖畔 & 桥头 #1', longitude: 114.18, latitude: 30.48, approximate: false }
@@ -65,7 +65,7 @@ test('non-H5 map copy waits for clipboard success and copies real provider web U
   }
 })
 
-test('non-H5 clipboard denial rejects instead of claiming copied, including approximate places', async () => {
+test('Mini Program clipboard denial rejects instead of claiming copied, including approximate places', async () => {
   const { requests, open } = harness()
   const place = { label: '水域附近', longitude: 114.18, latitude: 30.48, approximate: true }
   const result = open('amap', place)

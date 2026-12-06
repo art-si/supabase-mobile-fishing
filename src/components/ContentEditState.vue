@@ -18,6 +18,7 @@ const props = defineProps<{
   update?: ContentUpdateInfo | null
   audience?: Audience
   directPublication?: boolean
+  loadingFields: readonly number[]
 }>()
 const emit = defineEmits<{ reload: [discard: boolean] }>()
 const confirm = ref(false),
@@ -38,7 +39,7 @@ watch(
 )
 </script>
 <template>
-  <MobileSkeleton v-if="loading" label="正在读取原记录…" />
+  <MobileSkeleton v-if="loading" label="正在读取原记录…" :field-heights="loadingFields" />
   <view
     v-if="!directPublication && ready && publication?.status === 'published' && publication.audience !== 'private'"
     class="notice stack stack--tight"

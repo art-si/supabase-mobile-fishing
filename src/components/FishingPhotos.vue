@@ -10,6 +10,16 @@ const props = defineProps<{ media: Media[]; label: string; full?: boolean; compa
 defineEmits<{ ready: [value: boolean] }>()
 const auth = useAuthStore(), busy = ref(false)
 watch(() => auth.context, (_scope, previous) => clearVideoPosterScope(previous), { flush: 'sync' })
+async function refreshVideoSrc(id: string) {
+  const scope = auth.context
+  const asset = props.media.find(item => item.id === id && item.kind === 'video')
+  if (!asset) return undefined
+  // Refresh the open player without replacing the gallery item and closing the preview.
+  const fresh: Media = { ...asset, url: undefined }
+  await resolvePhotos([{ media: [fresh] }])
+  if (scope !== auth.context || !props.media.some(item => item.id === id && item.path === fresh.path && item.kind === 'video')) return undefined
+  return fresh.url
+}
 async function retry() {
   busy.value = true
   try { await resolvePhotos([{ media: props.media }]) }
@@ -17,5 +27,5 @@ async function retry() {
 }
 </script>
 <template>
-  <MobileMediaGallery :key="auth.context" :scope="auth.context" :media="media" :label="label" :full="full" :compact="compact" :busy="busy" @retry="retry" @ready="$emit('ready',$event)" />
+  <MobileMediaGallery :key="auth.context" :scope="auth.context" :media="media" :label="label" :full="full" :compact="compact" :busy="busy" :refresh-video-src="refreshVideoSrc" @retry="retry" @ready="$emit('ready',$event)" />
 </template>

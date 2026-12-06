@@ -7,10 +7,14 @@ import FishMark from '@/components/FishMark.vue'
 import FishingThemePicker from '@/components/FishingThemePicker.vue'
 import ReportEmailContactSheet from '@/components/ReportEmailContactSheet.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+// #ifdef APP && VUE3-VAPOR
+import { nativeInsetRowStyle } from '@mobile-core/native-style-tokens'
+// #endif
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
+import { useAppearanceStore } from '@/stores/appearance'
 import { useAuthStore } from '@/stores/auth'
 import { useMutation } from '@/composables/useMutation'
 import {
@@ -22,12 +26,19 @@ import {
 } from '@/services/session'
 import { moderation } from '@/services/moderation'
 import { rememberedLogin } from '@/services/login-memory'
+const appearance = useAppearanceStore()
 const auth = useAuthStore(),
   { busy, error, run } = useMutation(),
   deletion = ref(false),
+  deletionKeyboardHeight = ref(0),
   logoutOpen = ref(false),
   confirmText = ref('')
 const canReview = ref(false), emailContactOpen = ref(false), emailContactNotice = ref('')
+function settingsRowStyle(last = false) {
+  // #ifdef APP && VUE3-VAPOR
+  return nativeInsetRowStyle(56, 12, last ? 0 : 1)
+  // #endif
+}
 let accessVersion = 0
 function clearAccess() {
   accessVersion++
@@ -49,6 +60,11 @@ onShow(() => {
 })
 onHide(clearAccess)
 onUnload(clearAccess)
+watch(deletion, (open) => {
+  if (open) return
+  confirmText.value = ''
+  deletionKeyboardHeight.value = 0
+}, { flush: 'sync' })
 watch(
   () => auth.context,
   () => {
@@ -92,61 +108,68 @@ async function deleteAccount() {
   <FishingShell title="设置与隐私" back
     ><view class="fishing-content stack">
       <FishingThemePicker />
-      <view v-if="auth.signedIn" class="panel fishing-menu">
-        <MobileAction class="list-row" @click="emailContactOpen = true">
-          <MobileIcon name="message" :size="22" />
+      <view v-if="auth.signedIn" class="panel fishing-menu mobile-stack-item">
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle()" @click="emailContactOpen = true">
+          <MobileIcon name="message" :size="22" :color="appearance.palette.ink" />
           <view class="settings-nav-copy"><text class="name">我的邮箱资料</text><text class="caption">官方渠道邮件联系</text></view>
-          <MobileIcon class="settings-link-arrow" name="chevron" :size="16" />
+          <MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" />
         </MobileAction>
-        <MobileAction class="list-row" @click="uni.navigateTo({ url: '/pages/notifications/index?settings=1' })">
-          <MobileIcon name="message" :size="22" />
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle()" @click="uni.navigateTo({ url: '/pages/notifications/index?settings=1' })">
+          <MobileIcon name="message" :size="22" :color="appearance.palette.ink" />
           <view class="settings-nav-copy"><text class="name">通知设置</text><text class="caption">点赞 · 评论与回复</text></view>
-          <MobileIcon class="settings-link-arrow" name="chevron" :size="16" />
+          <MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" />
         </MobileAction>
-        <MobileAction class="list-row" @click="uni.navigateTo({ url: '/pages/account/security' })">
-          <MobileIcon name="shield" :size="22" />
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle(!canReview)" @click="uni.navigateTo({ url: '/pages/account/security' })">
+          <MobileIcon name="shield" :size="22" :color="appearance.palette.ink" />
           <view class="settings-nav-copy"><text class="name">账号与安全</text><text class="caption">手机号 · 密码</text></view>
-          <MobileIcon class="settings-link-arrow" name="chevron" :size="16" />
+          <MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" />
         </MobileAction>
-        <MobileAction v-if="canReview" class="list-row" @click="uni.navigateTo({ url: '/pages/moderation/index' })">
-          <MobileIcon name="shield" :size="22" />
+        <MobileAction v-if="canReview" class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/moderation/index' })">
+          <MobileIcon name="shield" :size="22" :color="appearance.palette.ink" />
           <view class="settings-nav-copy"><text class="name">内容审核</text><text class="caption">待审内容</text></view>
-          <MobileIcon class="settings-link-arrow" name="chevron" :size="16" />
+          <MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" />
         </MobileAction>
       </view>
       <text v-if="emailContactNotice" class="notice" role="status">{{ emailContactNotice }}</text>
-      <view class="panel stack settings-privacy"
+      <view class="panel stack settings-privacy mobile-stack-item"
         ><text class="name">位置隐私</text
         ><text class="muted"
           >新建动态和钓位默认公开，保存前可调整谁可以看。钓位展示精确位置，出钓日志仅自己可见。</text
         ></view
       >
-      <view class="panel fishing-menu"
+      <view class="panel fishing-menu mobile-stack-item"
         ><MobileAction
-          class="list-row"
+          class="list-row settings-row"
+          :style="settingsRowStyle()"
           @click="uni.navigateTo({ url: '/pages/settings/legal?type=privacy' })"
-          ><MobileIcon name="shield" :size="22" /><text class="grow name">隐私说明</text
-          ><MobileIcon class="settings-link-arrow" name="chevron" :size="16" /></MobileAction
+          ><MobileIcon name="shield" :size="22" :color="appearance.palette.ink" /><text class="grow name settings-nav-label">隐私说明</text
+          ><MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" /></MobileAction
         ><MobileAction
-          class="list-row"
+          class="list-row settings-row"
+          :style="settingsRowStyle()"
           @click="uni.navigateTo({ url: '/pages/settings/legal?type=terms' })"
-          ><MobileIcon name="document" :size="22" /><text class="grow name">用户协议</text
-          ><MobileIcon class="settings-link-arrow" name="chevron" :size="16" /></MobileAction
+          ><MobileIcon name="document" :size="22" :color="appearance.palette.ink" /><text class="grow name settings-nav-label">用户协议</text
+          ><MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" /></MobileAction
         ><MobileAction
-          class="list-row"
+          class="list-row settings-row"
+          :style="settingsRowStyle(true)"
           @click="uni.navigateTo({ url: '/pages/contact/index' })"
-          ><MobileIcon name="message" :size="22" /><text class="grow name">联系与反馈</text
-          ><MobileIcon class="settings-link-arrow" name="chevron" :size="16" /></MobileAction
+          ><MobileIcon name="message" :size="22" :color="appearance.palette.ink" /><text class="grow name settings-nav-label">联系与反馈</text
+          ><MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" /></MobileAction
       ></view>
       <template v-if="auth.signedIn"
-        ><MobileAction class="secondary" :disabled="busy" @click="logoutOpen = true">退出登录</MobileAction
+        ><MobileAction class="secondary mobile-stack-item" :disabled="busy" @click="logoutOpen = true">退出登录</MobileAction
         ><MobileAction
-          class="text-action settings-delete"
+          id="delete-account-trigger"
+          class="text-action settings-delete mobile-stack-item"
           :disabled="busy"
           @click="deletion = true"
-          >注销账号</MobileAction></template
+          ><text class="settings-delete-label" :style="{ color: busy ? appearance.palette.reed : appearance.palette.danger }"
+            >注销账号</text
+          ></MobileAction
+        ></template
       ><text v-if="error" class="error" role="alert">{{ error }}</text
-      ><view class="settings-brand">
+      ><view class="settings-brand mobile-stack-item">
         <FishMark :size="32" tone="muted" />
         <text class="caption">钓友集 0.1.0</text>
       </view> </view
@@ -154,19 +177,24 @@ async function deleteAccount() {
       v-model="deletion"
       title="注销钓友集账号"
       close-label="取消注销"
+      trigger-id="delete-account-trigger"
+      :keyboard-height="deletionKeyboardHeight"
+      :body-scroll-target="deletionKeyboardHeight > 0 ? 'delete-confirmation' : undefined"
       :busy="busy"
       ><view class="stack fishing-sheet-content"
         ><text class="body"
           >注销将删除你的资料、发布、日志、钓位、上传图片、私密上报材料，也会清除旧版好友和聊天记录。此操作不可撤销。对方已保存的截图无法追回。</text
-        ><text class="muted"
+        ><text class="muted mobile-stack-item"
           >为保护账号，需要最近 5 分钟内用手机号重新验证。注销未完成时，账号会保留。</text
-        ><MobileField
+        ><MobileField no-bottom-space class="mobile-stack-item"
           v-model="confirmText"
           field="delete-confirmation"
           label="输入“注销”确认"
-        /><text v-if="error" class="error">{{ error }}</text
+          :adjust-position="false"
+          @keyboard="deletionKeyboardHeight = deletion ? $event : 0"
+        /><text v-if="error" class="error mobile-stack-item">{{ error }}</text
         ><MobileAction
-          class="danger"
+          class="danger mobile-stack-item"
           :disabled="busy || confirmText !== '注销'"
           @click="deleteAccount"
           >永久注销账号</MobileAction
@@ -183,7 +211,6 @@ async function deleteAccount() {
 
 <style scoped>
 .settings-link-arrow {
-  color: var(--reed);
   flex: none;
 }
 .settings-nav-copy {
@@ -198,6 +225,9 @@ async function deleteAccount() {
   padding: var(--fishing-gap) var(--fishing-inset);
   gap: 4px;
 }
+/* #ifdef APP && VUE3-VAPOR */
+.settings-nav-copy, .settings-nav-label { margin-left: 12px; margin-right: 12px; min-width: 0; }
+/* #endif */
 .fishing-content :deep(.mobile-action.settings-delete) {
   align-self: stretch;
   display: flex;
@@ -206,6 +236,10 @@ async function deleteAccount() {
   text-align: center;
   color: var(--danger);
   min-height: 48px;
+}
+.settings-delete-label {
+  font-size: var(--fishing-label-size, 13px);
+  font-weight: 400;
 }
 .settings-brand {
   display: flex;

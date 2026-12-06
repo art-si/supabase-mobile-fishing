@@ -82,54 +82,54 @@ watch(
 <template>
   <FishingShell title="账号与安全" back narrow>
     <view class="fishing-content account-content">
-      <text v-if="loading" class="caption" role="status">正在读取账号…</text>
+      <text v-if="loading" class="caption account-section account-caption" role="status">正在读取账号…</text>
       <template v-else-if="auth.signedIn">
-        <view class="account-heading"
+        <view class="account-heading account-section"
           ><text class="account-title" role="heading" aria-level="1">登录方式</text
           ><text class="account-description">手机号、钓友号都登录同一个账号。</text></view
         >
-        <view v-if="phone" class="account-list">
-          <view v-if="handle" class="list-row account-handle-row">
+        <view v-if="phone" class="account-list account-section">
+          <view v-if="handle" class="list-row account-handle-row account-row">
             <view class="account-row-copy"
               ><text class="name">钓友号</text
-              ><text class="caption" selectable>{{ handle }}</text></view
+              ><text class="caption account-caption account-row-value" selectable>{{ handle }}</text></view
             >
             <MobileAction class="text-action" aria-label="复制钓友号" @click="copyHandle"
               >复制</MobileAction
             >
           </view>
-          <MobileAction class="list-row" @click="uni.navigateTo({ url: '/pages/account/phone' })"
+          <MobileAction class="list-row account-row" @click="uni.navigateTo({ url: '/pages/account/phone' })"
             ><view class="account-row-copy"
               ><text class="name">绑定手机号</text
-              ><text class="caption">{{ maskPhone(phone) }}</text></view
-            ><text class="caption">更换</text><MobileIcon name="chevron" :size="18"
+              ><text class="caption account-caption account-row-value">{{ maskPhone(phone) }}</text></view
+            ><text class="caption account-caption account-row-tail">更换</text><MobileIcon name="chevron" :size="18"
           /></MobileAction>
           <MobileAction
-            class="list-row"
+            class="list-row account-row account-row--last"
             @click="uni.navigateTo({ url: '/pages/account/password?mode=set' })"
             ><view class="account-row-copy"
               ><text class="name">登录密码</text
-              ><text class="caption">通过短信验证设置或重置</text></view
+              ><text class="caption account-caption account-row-value">通过短信验证设置或重置</text></view
             ><MobileIcon name="chevron" :size="18"
           /></MobileAction>
         </view>
-        <text v-if="copyFeedback" class="caption" role="status">{{ copyFeedback }}</text>
-        <text class="caption"
+        <text v-if="copyFeedback" class="caption account-section account-caption" role="status">{{ copyFeedback }}</text>
+        <text class="caption account-section account-caption"
           >设置密码后，可用钓友号或手机号登录。钓友号固定，昵称可在个人资料中修改。更换手机号后，记录、收藏和关注关系都会保留。</text
         >
-        <text class="caption"
+        <text class="caption account-section account-caption"
           >登录状态会自动保存。主动退出、登录失效或更换设备后，需要重新登录。</text
         >
-        <view class="account-list">
-          <MobileAction class="list-row" @click="uni.navigateTo({ url: '/pages/account/connections' })">
+        <view class="account-list account-section">
+          <MobileAction class="list-row account-row account-row--last" @click="uni.navigateTo({ url: '/pages/account/connections' })">
             <text class="name">第三方账号</text>
             <MobileIcon name="chevron" :size="18" aria-hidden="true" />
           </MobileAction>
         </view>
-        <text v-if="error" class="error" role="alert">{{ error }}</text>
-        <MobileAction v-if="error" class="secondary" @click="load">重新读取</MobileAction>
+        <text v-if="error" class="error account-section" role="alert">{{ error }}</text>
+        <MobileAction v-if="error" class="secondary account-section" @click="load">重新读取</MobileAction>
       </template>
-      <MobileAction v-else class="primary" @click="auth.requireLogin()"
+      <MobileAction v-else class="primary account-section" @click="auth.requireLogin()"
         >登录后管理账号</MobileAction
       >
     </view>
@@ -139,8 +139,8 @@ watch(
 .account-handle-row {
   display: flex;
   align-items: center;
-  gap: 12px;
 }
+/* #ifndef APP */
 .account-handle-row .account-row-copy {
   flex: 1;
   min-inline-size: 0;
@@ -148,4 +148,5 @@ watch(
 .account-handle-row .caption {
   overflow-wrap: anywhere;
 }
+/* #endif */
 </style>

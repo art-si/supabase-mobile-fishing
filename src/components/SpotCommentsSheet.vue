@@ -3,6 +3,7 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { onHide, onUnload } from '@dcloudio/uni-app'
+import { useSystemInsets } from '@mobile-core/system-insets'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileCommentComposer from '@mobile-core/components/MobileCommentComposer.vue'
@@ -27,6 +28,17 @@ import { analyseSpotComments, deleteSpotComment, saveSpotComment, spotComments,
   type SpotCommunitySummary, type SpotDiscussion } from '@/services/spot-community'
 
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
+const systemInsets = useSystemInsets()
+const nativeComposerStyle = computed(() => {
+  // #ifdef APP && VUE3-VAPOR
+  const height = Number.parseFloat(systemInsets.value['--mobile-window-height'])
+  if (height > 0) return {
+    maxHeight: Math.round(height * 0.46) + 'px',
+    '--mobile-comment-input-height': Math.min(84, Math.max(46, height * 0.11)) + 'px'
+  }
+  // #endif
+  return undefined
+})
 const open = defineModel<boolean>({ required: true })
 const props = defineProps<{ target: string; title: string }>()
 const emit = defineEmits<{ summary: [value: SpotCommunitySummary] }>()
@@ -67,13 +79,16 @@ onHide(() => {
   if (!uploader.value?.choosing && document.visibilityState !== 'hidden') open.value = false
 })
 // #endif
-// #ifdef MP-WEIXIN
+// #ifdef MP-WEIXIN || APP && VUE3-VAPOR
 watch(open, (visible, _, onCleanup) => {
   keyboardHeight.value = 0
   if (!visible) return
+  // Native fields report their keyboard height through MobileField's keyboard event.
+  // #ifdef MP-WEIXIN
   const update = (event: { height: number }) => { keyboardHeight.value = event.height }
   uni.onKeyboardHeightChange(update)
   onCleanup(() => uni.offKeyboardHeightChange(update))
+  // #endif
 }, { immediate: true })
 // #endif
 onUnload(() => { open.value = false })
@@ -297,10 +312,10 @@ async function remove() {
       <MobileLoadError v-if="error" inline :message="error" title="评论暂时无法更新" @retry="load()" />
       <MobileSkeleton v-if="loading && !items.length" label="正在读取评论…" bare />
       <text v-else-if="!items.length && !error" class="muted">还没有评论，聊聊你的经验。</text>
-      <DiscussionComment v-for="item in items" :key="item.id" :item="item" can-reply :disabled="busy"
+      <DiscussionComment v-for="item in items" :key="item.id" :item="item" can-reply :disabled="busy" :management="item.own"
         :reply-label="`回复${item.author?.nickname || '钓友'}的评论`" media-label="评论图片" @reply="selectReply(item)">
-        <template v-if="item.own" #management>
-          <MobileAction class="text-action" :disabled="busy || loading"
+        <template #management>
+          <MobileAction v-if="item.own" class="text-action" :disabled="busy || loading"
             aria-label="删除自己的评论" @click="askRemove(item.id)">删除</MobileAction>
         </template>
       </DiscussionComment>
@@ -316,14 +331,15 @@ async function remove() {
         error-title="更多评论暂未加载" @more="load(true)" />
     </view>
     <template #footer>
-      <view class="spot-discussion__composer">
+      <view class="spot-discussion__composer" :style="nativeComposerStyle">
         <MobileCommentComposer :busy="busy && !confirmOpen" :disabled="busy" :send-disabled="!canSend"
           :show-reply="!!reply" :show-meta="!!(draft.length || media.length)"
+          :metadata="[...(media.length ? [`图片 ${media.length}/6`] : []), ...(draft.length ? [`${draft.length}/500`] : [])]"
           :media-disabled="uploader?.choosing || media.length >= 6" :show-camera="showCamera" attachment-label="添加图片"
           :send-label="reply ? '发表回复' : '发表评论'" :emoji-open="emojiOpen" :emoji-trigger-id="emojiTrigger"
           @camera="chooseMedia('camera')" @media="chooseMedia('album')" @emoji="showEmoji" @send="submit">
-          <template v-if="reply" #reply>
-            <view class="spot-discussion__reply">
+          <template #reply>
+            <view v-if="reply" class="spot-discussion__reply">
               <text class="spot-discussion__excerpt" :max-lines="2">{{ reply.body || '[图片]' }}</text>
               <MobileAction class="text-action" :disabled="busy" @click="cancelReply">取消回复</MobileAction>
             </view>
@@ -331,13 +347,12 @@ async function remove() {
           <MobileField v-model="draft" :field="field" :label="reply ? '回复 ' + (reply.author?.nickname || '钓友') : '写一条评论'" multiline :focus="focus"
             plain :adjust-position="false" @keyboard="keyboardHeight = $event"
             :maxlength="500" :disabled="busy" :placeholder="reply ? '写回复…' : '分享有用的经验，友善交流'" />
-          <template v-if="auth.signedIn" #attachments>
-            <MobileMediaUploader ref="uploader" v-model="media" :scope="`${auth.context}:${target}`" :active="open"
+          <template #attachments>
+            <MobileMediaUploader v-if="auth.signedIn" ref="uploader" v-model="media" :scope="`${auth.context}:${target}`" :active="open"
               :accept="['image']" :limit="6" :upload-image="uploadPhoto" :camera-picker="chooseCommentCamera"
               :error-text="errorText" :recovery="uploadRecovery" :disabled="busy" compact hide-add-button
               @change="actionError = ''" />
           </template>
-          <template v-if="draft.length || media.length" #meta><text v-if="media.length">图片 {{ media.length }}/6</text><text v-if="draft.length">{{ draft.length }}/500</text></template>
         </MobileCommentComposer>
         <text v-if="notice" class="caption" :class="{ 'spot-comments__announcement': notice !== '评论已删除' }" role="status">{{ notice }}</text>
         <text v-if="actionError && !confirmOpen" class="error" role="alert">{{ actionError }}</text>
@@ -364,14 +379,19 @@ async function remove() {
   white-space: nowrap;
 }
 .spot-discussion, .spot-discussion__composer {
-  display: grid;
+  display: flex; flex-direction: column;
   min-width: 0;
   gap: 8px;
   overflow-wrap: anywhere;
 }
 .spot-discussion { padding: 12px 16px 16px; gap: 4px; }
-.spot-discussion__context { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.spot-discussion__context .caption { max-width: 100%; }
+.spot-discussion__context { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 12px; }
+.spot-discussion__context .caption { /* #ifndef APP && VUE3-VAPOR */
+max-width: 100%;
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+flex-shrink: 1;
+/* #endif */ }
 .spot-discussion__title {
   /* #ifndef APP && VUE3-VAPOR */
   display: -webkit-box;
@@ -403,8 +423,10 @@ async function remove() {
   --mobile-comment-input-height: clamp(46px, calc(var(--mobile-sheet-viewport-height, 100vh) * .11), 84px);
   box-sizing: border-box;
   padding: 2px;
+  /* #ifndef APP && VUE3-VAPOR */
   max-height: 46vh;
   max-height: min(46vh, calc(var(--mobile-sheet-viewport-height, 100dvh) * .50));
+  /* #endif */
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;

@@ -36,7 +36,7 @@ function adapter(options: { defer?: boolean; invalid?: boolean; clearOnInteract?
     if (!options.defer) void Promise.resolve().then(() => callbacks.success(native[method]))
   }
   const source = component.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]!
-    + '\nexports.api={onRegionChange,onUpdated,onTap,onZoneTap,onError,retry,readViewport,startPinDrag,movePin,endPinDrag,state:()=>({pinPosition:pinPosition.value,pinDragging:pinDragging.value,camera:observedCamera,commandCamera:camera.value,ready:ready.value,error:error.value,busy:busy.value,mapId,mapKey:mapKey.value,markers:markers.value,overlays:overlays.value,generation,readRevision,userGesture,publishingRead,pendingReads:pendingReads.size})};'
+    + '\nexports.api={onRegionChange,onUpdated,onTap,onZoneTap,onError,readViewport,startPinDrag,movePin,endPinDrag,state:()=>({pinPosition:pinPosition.value,pinDragging:pinDragging.value,camera:observedCamera,commandCamera:camera.value,ready:ready.value,error:error.value,busy:busy.value,mapId,mapKey:mapKey.value,markers:markers.value,overlays:overlays.value,generation,readRevision,userGesture,publishingRead,pendingReads:pendingReads.size})};'
   const modules: Record<string, any> = {
     vue: { ...vue, getCurrentInstance: () => ({ uid: 37, proxy: { nativeScope: true } }),
       onMounted: (callback: () => void) => { mounted = callback }, onUnmounted: (callback: () => void) => { unmounted = callback },
@@ -50,6 +50,7 @@ function adapter(options: { defer?: boolean; invalid?: boolean; clearOnInteract?
   }
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     exports, require: (id: string) => { assert.ok(id in modules, id); return modules[id] }, defineOptions() {}, defineProps: () => props,
+    defineExpose: (exposed: { retry: () => void }) => { exports.exposed = exposed },
     defineEmits: () => (name: string, value: any) => {
       events.push({ name, value })
       if (name === 'interact' && options.clearOnInteract) props.selected = null
@@ -58,7 +59,7 @@ function adapter(options: { defer?: boolean; invalid?: boolean; clearOnInteract?
     setTimeout: (callback: () => void) => { timers.set(++timer, callback); return timer }, clearTimeout: (id: number) => timers.delete(id)
   })
   const drain = async () => { for (let index = 0; index < 14; index++) await Promise.resolve(); await vue.nextTick() }
-  const api = exports.api
+  const api = { ...exports.api, ...exports.exposed }
   return { api, props, auth, appearance, events, calls, contexts, native, drain,
     mount: async () => { mounted?.(); await drain() },
     respond: async (start = 0, value = detail()) => {
@@ -294,6 +295,42 @@ test('invalid initial coordinates are recoverable and never create an arbitrary 
     assert.equal(state.api.state().busy, false); assert.match(state.api.state().error, /无效/)
     state.props.center = { longitude: 114, latitude: 30 }; await state.drain()
     assert.equal(state.api.state().camera.longitude, 114); assert.equal(state.api.state().ready, true)
+  } finally { await state.dispose() }
+})
+
+test('a failed map keeps its recovery state across hide/show until retry or a render update', async () => {
+  const state = adapter({ defer: true })
+  try {
+    await state.mount()
+    state.api.onError()
+    const error = state.api.state().error
+    await state.drain()
+    assert.ok(eventsOf(state, 'failure').some(event => event.value === error))
+    state.props.active = false; await state.drain()
+    state.props.active = true; await state.drain()
+    assert.equal(state.api.state().error, error)
+    assert.equal(state.api.state().busy, false)
+    state.api.retry(); await state.drain()
+    assert.equal(state.api.state().error, '')
+    assert.equal(state.api.state().mapKey, 1)
+  } finally { await state.dispose() }
+})
+
+test('a background initialization failure survives readable camera coordinates on return', async () => {
+  const state = await initialized()
+  try {
+    state.props.active = false; await state.drain()
+    state.api.onError(); await state.drain()
+    const error = state.api.state().error
+    assert.match(error, /重试/)
+    state.props.active = true; await state.drain()
+    assert.equal(state.api.state().error, error)
+    assert.equal(state.api.state().ready, false)
+    assert.equal(state.api.state().busy, false)
+    assert.equal(eventsOf(state, 'available').at(-1)?.value, false)
+    state.api.onUpdated(); await state.drain()
+    assert.equal(state.api.state().error, '')
+    assert.equal(state.api.state().ready, true)
   } finally { await state.dispose() }
 })
 

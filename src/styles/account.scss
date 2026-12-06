@@ -1,3 +1,6 @@
+@use '@mobile-core/styles/native-layout.scss' as native-layout;
+
+/* #ifndef APP */
 .mobile-checkbox .caption {
   display: inline-flex;
   align-items: center;
@@ -14,7 +17,9 @@
   padding-block: 12px 24px;
   display: flex;
   flex-direction: column;
+  /* #ifndef APP */
   gap: 16px;
+  /* #endif */
   .mobile-field {
     gap: 6px;
   }
@@ -33,6 +38,7 @@
     line-height: 1.6;
   }
 }
+/* #endif */
 .account-heading,
 .account-form,
 .account-number {
@@ -41,13 +47,19 @@
   min-width: 0;
 }
 .account-heading {
+  /* #ifndef APP */
   gap: 6px;
+  /* #endif */
 }
 .account-form {
+  /* #ifndef APP */
   gap: 16px;
+  /* #endif */
 }
 .account-number {
+  /* #ifndef APP */
   gap: 10px;
+  /* #endif */
 }
 .account-title {
   font-size: var(--mobile-header-title-size);
@@ -78,29 +90,19 @@
 .account-code-block {
   display: flex;
   flex-direction: column;
+  /* #ifndef APP */
   gap: 6px;
+  /* #endif */
 }
-.account-code-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 12px;
-  min-width: 0;
-}
-.account-code-row .mobile-field {
-  flex: 3 1 max(128px, 8rem);
-}
-.account-content .account-code-row .mobile-field__label {
-  display: none;
-}
-.fishing-page .account-content .account-send {
-  flex: 1 1 max(120px, 7.5rem);
+.mobile-action.account-send {
   background: var(--lake-soft);
   padding-inline: 12px;
 }
+/* #ifndef APP */
 .account-code-row .mobile-field__control {
   font-variant-numeric: tabular-nums;
 }
+/* #endif */
 .account-step {
   color: var(--lake);
   font-size: var(--fishing-label-size);
@@ -111,29 +113,82 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  /* #ifndef APP */
   gap: 8px 20px;
+  /* #endif */
 }
 .account-list {
   padding: 0 16px;
   background: var(--paper);
   border-radius: 20px;
 }
+/* #ifndef APP */
 .account-list .list-row {
   width: 100%;
   min-height: 72px;
+  /* #ifndef APP */
   gap: 12px;
+  /* #endif */
   padding-inline: 0;
   border-bottom: 1px solid var(--line);
 }
 .account-list .list-row:last-child {
   border-bottom: 0;
 }
+/* #endif */
 .account-row-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  /* #ifndef APP */
   gap: 4px;
+  /* #endif */
   flex: 1;
   min-width: 0;
   text-align: start;
 }
+
+/* #ifndef APP */
+.account-row { justify-content: space-between; }
+/* #endif */
+
+/* #ifdef APP && VUE3-VAPOR */
+// Every visible top-level section contributes 16px; the final margin plus 8px
+// padding matches H5's 24px bottom inset without a native :last-child selector.
+.account-content {
+  width: 100%;
+  padding-top: 12px;
+  padding-bottom: 8px;
+  --tms-control-radius: 12px;
+  --fishing-control-radius: 12px;
+  display: flex;
+  flex-direction: column;
+}
+.account-section, .account-form-item { margin-bottom: 16px; }
+.account-step { font-size: var(--mobile-type-label, 13px); margin-bottom: 6px; }
+.account-title { font-size: var(--mobile-type-title, 20px); }
+.account-description { font-size: var(--mobile-type-body, 16px); margin-top: 6px; }
+.account-label { font-size: var(--mobile-type-label, 13px); }
+.account-code-label { margin-bottom: 6px; }
+.account-phone-value { font-size: var(--mobile-type-body, 16px); margin-top: 10px; }
+.account-caption { font-size: var(--mobile-type-label, 13px); line-height: 1.6; }
+.mobile-action.account-send { min-height: var(--tms-control-height, 48px); padding-left: 12px; padding-right: 12px; }
+.account-content .mobile-action.primary,
+.account-content .mobile-action.secondary { border-radius: 12px; }
+.account-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: native-layout.inset-minimum(72px, 28px, 1px);
+  padding: 14px 0;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: var(--line);
+}
+.account-row--last { min-height: native-layout.inset-minimum(72px, 28px); border-bottom-width: 0; }
+.account-row-copy { margin-right: 12px; }
+.account-row-value { margin-top: 4px; }
+.account-row-tail { margin-right: 12px; }
+/* #endif */

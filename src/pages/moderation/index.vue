@@ -32,9 +32,16 @@ function clear() {
   error.value = ''
   moreError.value = ''
 }
-onReachBottom(() => {
-  if (!error.value && !moreError.value) void load(true)
-})
+function requestMore(automatic?: boolean) {
+  // The page owns the latest read-error state; child props can lag a render.
+  if (automatic === true && (error.value || moreError.value)) return
+  void load(true)
+}
+// Web Vapor uses the visible footer observer. Its native reach-bottom bridge
+// can still target an older cached page after navigating back to this route.
+// #ifndef H5
+onReachBottom(() => requestMore(true))
+// #endif
 useListRefresh(async () => {
   version++; loading.value = loadingMore.value = false
   await load()
@@ -148,9 +155,10 @@ onUnload(clear)
           description="社区举报与纠错可从上方入口处理。"
         />
         <MobileListFooter :loading="loadingMore" :error="moreError"
+          auto-load :auto-load-key="next ? JSON.stringify(next) : ''"
           :can-load-more="!!next && !loading && !error" :finished="!next && !loading && !error"
           :count="items.length" loading-label="正在加载更多待审内容…"
-          error-title="更多待审内容暂未加载" @more="load(true)" />
+          error-title="更多待审内容暂未加载" @more="requestMore" />
         <text class="caption">仅审核共享内容，不读取私人日志或隐藏坐标。</text>
       </template>
     </view>

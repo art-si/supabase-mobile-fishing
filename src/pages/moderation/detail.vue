@@ -246,7 +246,7 @@ watch(
 <template>
   <FishingShell :title="isUpdate ? '审核修改' : '审核内容'" back>
     <view class="fishing-content stack">
-      <FishingEmptyState
+      <FishingEmptyState show-actions
         v-if="missing"
         icon="shield"
         title="缺少审核记录"
@@ -352,7 +352,7 @@ watch(
                 : '确认内容与照片符合社区规范后，按作者选择的范围展示。'
               : '说明具体原因，帮助作者理解处理结果。内容不会被永久删除。'
         }}</text>
-        <MobileField
+        <MobileField no-bottom-space class="mobile-stack-item"
           v-model="reason"
           field="review-reason"
           label="处理说明"
@@ -363,9 +363,9 @@ watch(
           required
           show-count
         />
-        <text v-if="saveError" class="error" role="alert">{{ saveError }}</text>
-        <MobileAction v-if="stale" class="primary" @click="reread">重新读取内容</MobileAction>
-        <MobileAction v-else class="primary" :disabled="busy" @click="submit">{{
+        <text v-if="saveError" class="error mobile-stack-item" role="alert">{{ saveError }}</text>
+        <MobileAction v-if="stale" class="primary mobile-stack-item" @click="reread">重新读取内容</MobileAction>
+        <MobileAction v-else class="primary mobile-stack-item" :disabled="busy" @click="submit">{{
           busy ? '正在提交…' : `确认${actionLabel(decision)}`
         }}</MobileAction>
       </view>

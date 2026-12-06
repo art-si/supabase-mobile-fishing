@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineOptions({ options: { styleIsolation: 'apply-shared' } })
 import MobileAvatarEditor from '@mobile-core/components/MobileAvatarEditor.vue'
 import FishMark from './FishMark.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -40,5 +41,8 @@ function recovery(error: unknown): 'login' | 'retry' | 'remove' {
 </template>
 
 <style scoped>
-.profile-avatar-field { display: grid; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.profile-avatar-field { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+/* #ifdef APP && VUE3-VAPOR */
+.profile-avatar-field > .caption { margin-top: 8px; }
+/* #endif */
 </style>

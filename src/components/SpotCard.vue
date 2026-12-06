@@ -104,24 +104,24 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
           >{{ spot.distance_approximate ? '距你约 ' : '距你 ' }}{{ distance }}</text
         ></view
       >
-      <text v-if="spot.status === 'hidden'" class="badge badge--warm spot-card__muted-content">暂不可见</text>
-      <MobileAction v-if="lead && sources.length" class="post-title spot-card__muted-content"
+      <text v-if="spot.status === 'hidden'" class="badge badge--warm spot-card__muted-content spot-card__spaced">暂不可见</text>
+      <MobileAction v-if="lead && sources.length" class="post-title spot-card__muted-content spot-card__spaced"
         :aria-label="`查看钓位：${spot.name}`" @click="sourcesOpen = true">
-        <text class="heading">{{ spot.name }}</text>
+        <text class="heading spot-card__title">{{ spot.name }}</text>
       </MobileAction>
-      <text v-else-if="lead" class="heading spot-card__muted-content">{{ spot.name }}</text>
+      <text v-else-if="lead" class="heading spot-card__muted-content spot-card__spaced">{{ spot.name }}</text>
       <MobileAction v-else
-        class="post-title spot-card__muted-content"
+        class="post-title spot-card__muted-content spot-card__spaced"
         :aria-label="`查看钓位：${spot.name}`"
         @click="open"
-        ><text class="heading">{{ spot.name }}</text></MobileAction>
+        ><text class="heading spot-card__title">{{ spot.name }}</text></MobileAction>
       <FishingPlaceLink v-if="place || sourceAddress"
-        class="spot-card__muted-content"
+        class="spot-card__muted-content spot-card__spaced"
         :label="sourceAddress || place?.address || place?.name || ''"
         :longitude="place?.longitude" :latitude="place?.latitude"
         :approximate="!place" :hint="placeHint || '按公开资料中的地址搜索。'"
       />
-      <MobileMediaGallery v-if="frame" :media="frame.media" :label="frame.label" compact />
+      <MobileMediaGallery v-if="frame" class="spot-card__media" :media="frame.media" :label="frame.label" compact />
       <view
         v-if="
           spot.fishing_status === 'prohibited' ||
@@ -146,7 +146,7 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
     </view>
     <SpotReactionBar v-if="interactive" class="spot-card__actions" :community="community"
       :title="spot.name" :busy="busy" @react="react" @comments="comments" />
-    <ContentDeleteAction v-if="!lead" ref="deletion" :id="spot.id" type="spot" :owner="spot.author?.id || ''" :title="spot.name" compact :show-button="false" :disabled="busy" />
+    <view v-if="!lead" class="spot-card__owner-action"><ContentDeleteAction ref="deletion" :id="spot.id" type="spot" :owner="spot.author?.id || ''" :title="spot.name" compact :show-button="false" :disabled="busy" /></view>
   </view>
   <MobileBottomSheet v-if="lead && sources.length" v-model="sourcesOpen" :title="spot.name"
     close-label="关闭钓位详情" root-portal>
@@ -171,6 +171,9 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
   position: relative;
   gap: 8px;
 }
+/* #ifdef H5 */
+.spot-card__title { display: inline; }
+/* #endif */
 .spot-card__body {
   position: relative;
   gap: 10px;
@@ -273,6 +276,9 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 /* #endif */
 /* #ifdef APP && VUE3-VAPOR */
 .spot-card--prohibited { background: var(--inset); }
+.spot-card__spaced,
+.spot-card__media, .spot-card__footer { margin-top: 10px; }
+.spot-card__actions, .spot-card__owner-action { margin-top: 8px; }
 /* #endif */
 .spot-card--prohibited .spot-card__body {
   --reed: var(--ink);

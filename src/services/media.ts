@@ -9,7 +9,7 @@ import { watch } from 'vue'
 import { ApiError } from './http'
 import { serviceErrorMessage } from '@/domain/user-errors'
 import { chooseVideoFile } from '@mobile-core/video-choose'
-import { createUploadCancellation, trackUpload, type UploadOptions } from '@mobile-core/upload-progress'
+import { createUploadCancellation, trackUpload, uploadMultipart, type UploadOptions } from '@mobile-core/upload-progress'
 export const videoMaxBytes = 20 * 1024 * 1024
 export async function chooseVideo() {
   try {
@@ -41,7 +41,7 @@ export async function uploadVideo(filePath: string, options: UploadOptions = {})
     assertSession(scope)
     if (cancellation.signal.aborted) throw new ApiError('已取消上传', 0, 'UPLOAD_CANCELLED')
     return await new Promise<Media>((resolve, reject) => {
-      const task = uni.uploadFile({
+      const task = uploadMultipart({
         url: `${config.supabaseUrl}/functions/v1/media-upload`,
         filePath: prepared!.path,
         name: 'file',
@@ -183,7 +183,7 @@ export async function uploadPhoto(filePath: string, options: UploadOptions = {})
     assertSession(scope)
     if (cancellation.signal.aborted) throw new ApiError('已取消上传', 0, 'UPLOAD_CANCELLED')
     return await new Promise<Media>((resolve, reject) => {
-      const task = uni.uploadFile({
+      const task = uploadMultipart({
         url: `${config.supabaseUrl}/functions/v1/media-upload`,
         filePath: prepared!.path,
         name: 'file',

@@ -8,6 +8,7 @@ import FishingPhotos from '@/components/FishingPhotos.vue'
 import ReportChannels from './ReportChannels.vue'
 import ReportRegionFields from '@/components/ReportRegionFields.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileActionPair from '@mobile-core/components/MobileActionPair.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileSelect from '@mobile-core/components/MobileSelect.vue'
@@ -147,7 +148,7 @@ watch(()=>[draft.value.province,draft.value.city,draft.value.district],(_next,pr
 watch(()=>[draft.value.province,draft.value.city,draft.value.district,draft.value.location_label,draft.value.longitude,draft.value.latitude],()=>{if(!applying)formVersion++},{flush:'sync'})
 watch(publicRegion,()=>{if(!applying)formVersion++}, {deep:true,flush:'sync'})
 onHide(() => {
-  // #ifdef MP-WEIXIN
+  // #ifdef MP-WEIXIN || APP && VUE3-VAPOR
   if (preserveMediaPickerPage()) return
   // #endif
   active.value = false
@@ -319,7 +320,7 @@ watch(
 )
 onShow(() => {
   active.value = true
-  // #ifdef MP-WEIXIN
+  // #ifdef MP-WEIXIN || APP && VUE3-VAPOR
   if (resumeMediaPickerPage()) return
   // #endif
   if (!available.value) {resumeCurrentLocation();return}
@@ -469,48 +470,55 @@ function copyMaterial() {
   <FishingShell :title="tabbed ? '举报' : '线索上报'" :tabbed="tabbed" :back="!tabbed">
     <view class="fishing-content stack">
       <MobileSegmented :model-value="tab" :options="tabs" label="线索上报页面" :disabled="busy || recordsBusy || uploader?.uploading || uploader?.choosing" @update:model-value="selectTab" />
-      <view v-if="tab === 'publish'" class="notice report-notice report-notice--safety" role="note" aria-labelledby="report-safety-title">
-        <MobileIcon name="shield" size="1.125rem" color="var(--float)" />
+      <view v-if="tab === 'publish'" class="notice report-notice report-notice--safety mobile-stack-item" role="note" aria-labelledby="report-safety-title">
+        <MobileIcon class="report-notice__icon" name="shield" size="1.125rem" color="var(--float)" />
         <view class="report-notice__copy">
           <text id="report-safety-title" class="report-notice__title">现场安全提醒</text>
-          <text>请保持安全距离，避免上前阻拦或与人争执。遇到人身危险请先报警。只记录亲眼所见，由主管部门核实。</text>
+          <text class="report-notice__body">请保持安全距离，避免上前阻拦或与人争执。遇到人身危险请先报警。只记录亲眼所见，由主管部门核实。</text>
         </view>
       </view>
-      <text v-if="storageNotice" class="notice" role="status">{{ storageNotice }}</text>
+      <text v-if="storageNotice" class="notice mobile-stack-item" role="status">{{ storageNotice }}</text>
       <template v-if="tab==='records' && !report">
-        <ReportRecords ref="records" :key="`${auth.context}-${recordsVersion}`" @open="viewReport" @edit="editReport" @create="selectTab('publish')" @busy="recordsBusy=$event" />
+        <view class="mobile-stack-item">
+          <ReportRecords ref="records" :key="`${auth.context}-${recordsVersion}`" @open="viewReport" @edit="editReport" @create="selectTab('publish')" @busy="recordsBusy=$event" />
+        </view>
       </template>
       <template v-else-if="tab==='records' && available && report">
-        <view class="mobile-action-group">
-          <MobileAction class="secondary" @click="backToRecords">返回上报记录</MobileAction>
-          <MobileAction class="secondary" @click="editReport(report)">编辑材料</MobileAction>
-        </view>
-        <view class="panel stack">
+        <MobileActionPair class="mobile-stack-item">
+          <template #leading>
+            <MobileAction class="secondary" block @click="backToRecords">返回上报记录</MobileAction>
+          </template>
+          <template #trailing>
+            <MobileAction class="secondary" block @click="editReport(report)">编辑材料</MobileAction>
+          </template>
+        </MobileActionPair>
+        <view class="panel stack mobile-stack-item">
           <text class="heading">到官方渠道完成上报</text>
-          <text class="body">材料已存入「我的上报记录」。选择机构后，请在电话中说明情况，或按官方入口要求提交材料。</text>
-          <MobileAction id="report-choose-agency" class="primary" aria-haspopup="dialog" @click="agencyPickerOpen = true">选择举报机构</MobileAction>
-          <MobileAction class="secondary" @click="copyOpen = true">复制文字材料</MobileAction>
-          <text v-if="copied" class="notice" role="status">{{ copied }}</text>
-          <text v-if="contactDirectory?.recordFeedback" class="notice" role="status">{{ contactDirectory.recordFeedback }}</text>
+          <text class="body mobile-stack-item">材料已存入「我的上报记录」。选择机构后，请在电话中说明情况，或按官方入口要求提交材料。</text>
+          <MobileAction id="report-choose-agency" class="primary mobile-stack-item" aria-haspopup="dialog" @click="agencyPickerOpen = true">选择举报机构</MobileAction>
+          <MobileAction class="secondary mobile-stack-item" @click="copyOpen = true">复制文字材料</MobileAction>
+          <text v-if="copied" class="notice mobile-stack-item" role="status">{{ copied }}</text>
+          <text v-if="contactDirectory?.recordFeedback" class="notice mobile-stack-item" role="status">{{ contactDirectory.recordFeedback }}</text>
         </view>
-        <view class="panel stack">
+        <view class="panel stack mobile-stack-item">
           <text class="heading">上报材料</text>
-          <text class="name">{{
+          <text class="name mobile-stack-item">{{
             reportCategories.find((c) => c.id === report!.category)?.name
           }}</text>
-          <text class="caption"
+          <text class="caption mobile-stack-item"
             >{{ localReportTime(new Date(report.observed_at)) }} · {{ regionLabel(submissionReport || report) }}</text
           >
-          <text class="body">{{ report.location_label }}</text>
-          <text class="body" selectable>{{ report.description }}</text>
+          <text class="body mobile-stack-item">{{ report.location_label }}</text>
+          <text class="body mobile-stack-item" selectable>{{ report.description }}</text>
           <FishingPhotos
             v-if="report.media.length"
+            class="mobile-stack-item"
             :media="report.media"
             label="私密线索附件"
             compact
           />
         </view>
-        <ReportChannels ref="contactDirectory" :key="report.id" v-model:picker-open="agencyPickerOpen" compact
+        <ReportChannels ref="contactDirectory" :key="report.id" v-model:picker-open="agencyPickerOpen" class="mobile-stack-item" compact
           :province="report.province"
           :city="report.city"
           :district="report.district"
@@ -523,7 +531,7 @@ function copyMaterial() {
         />
       </template>
       <template v-else-if="tab==='publish' && available && !id">
-        <view v-if="editing" class="panel stack stack--tight">
+        <view v-if="editing" class="panel stack stack--tight mobile-stack-item">
           <text class="name">编辑上报材料</text>
           <template v-if="editConflict">
             <text class="error" role="alert">这份材料已在其他地方更新。当前显示的是保留的编辑草稿，请重新读取最新材料后再保存。</text>
@@ -531,7 +539,7 @@ function copyMaterial() {
           </template>
           <MobileAction class="text-action" :disabled="busy || uploader?.uploading || uploader?.choosing" @click="cancelEdit">返回记录，保留编辑草稿</MobileAction>
         </view>
-        <view class="panel stack">
+        <view class="panel stack mobile-stack-item">
           <MobileField field="report-kind" label="疑似问题"
             ><MobileSelect
               v-model="draft.category"
@@ -562,12 +570,13 @@ function copyMaterial() {
             required
           />
           <text v-if="(!coordinatesText && locating) || locationMessage" class="caption" role="status">{{ locating && !coordinatesText ? '正在获取当前位置…' : locationMessage }}</text>
-          <MobileAction class="secondary" :disabled="busy" @click="selectLocation"
+          <MobileAction class="secondary" block :disabled="busy" @click="selectLocation"
             >水域地图选点</MobileAction
           >
-          <text v-if="coordinatesText" class="caption" role="status">已选位置：{{ coordinatesText }}</text>
-          <text v-else-if="errors.location" class="error" role="alert">{{ errors.location }}</text>
+          <text v-if="coordinatesText" class="caption mobile-stack-item--tight" role="status">已选位置：{{ coordinatesText }}</text>
+          <text v-else-if="errors.location" class="error mobile-stack-item--tight" role="alert">{{ errors.location }}</text>
           <MobileDateTimeField v-model:date="observedDate" v-model:time="observedTime"
+            class="mobile-stack-item"
             field="report-time" label="事发时间" :error="errors.observed_local"
             :disabled="busy" disable-future required />
           <MobileField
@@ -583,26 +592,30 @@ function copyMaterial() {
             required
           />
         </view>
-        <view class="panel stack">
+        <view class="panel stack mobile-stack-item">
           <view class="section-head"><text class="name">现场图片 / 视频</text><text class="caption media-count">{{ photos.length }} / 6</text></view>
-          <MobileMediaUploader ref="uploader" v-model="photos" :scope="auth.context" :active="active" :accept="['image','video']" :limit="6" :max-image-bytes="8*1024*1024" :max-video-bytes="20*1024*1024" :upload-image="uploadPhoto" :upload-video="uploadVideo" :error-text="errorText" :recovery="uploadRecovery" :disabled="busy" upload-label="添加图片 / 视频" @change="syncMedia" />
-          <text v-if="errors.media" class="error" role="alert">{{ errors.media }}</text>
-          <text class="caption">最多 6 项，图片每张 8 MB，视频每段 20 MB。</text>
+          <view class="mobile-stack-item">
+            <MobileMediaUploader ref="uploader" v-model="photos" :scope="auth.context" :active="active" :accept="['image','video']" :limit="6" :max-image-bytes="8*1024*1024" :max-video-bytes="20*1024*1024" :upload-image="uploadPhoto" :upload-video="uploadVideo" :error-text="errorText" :recovery="uploadRecovery" :disabled="busy" upload-label="添加图片 / 视频" @change="syncMedia" />
+          </view>
+          <text v-if="errors.media" class="error mobile-stack-item" role="alert">{{ errors.media }}</text>
+          <text class="caption mobile-stack-item">最多 6 项，图片每张 8 MB，视频每段 20 MB。</text>
         </view>
-        <view class="stack stack--tight">
-          <MobileAction class="primary" aria-haspopup="dialog" aria-describedby="report-submit-help" :disabled="busy || uploader?.uploading || uploader?.choosing || editConflict" @click="save">{{
+        <view class="stack stack--tight mobile-stack-item">
+          <MobileAction class="primary" block aria-haspopup="dialog" aria-describedby="report-submit-help" :disabled="busy || uploader?.uploading || uploader?.choosing || editConflict" @click="save">{{
             busy ? '正在保存材料…' : '上报'
           }}</MobileAction>
-          <view class="notice report-notice" role="note" aria-labelledby="report-submit-title">
-            <MobileIcon name="info" size="1.125rem" color="var(--lake)" />
+          <view class="notice report-notice mobile-stack-item--tight" role="note" aria-labelledby="report-submit-title">
+            <MobileIcon class="report-notice__icon" name="info" size="1.125rem" color="var(--lake)" />
             <view class="report-notice__copy">
               <text id="report-submit-title" class="report-notice__title">上报去向</text>
-              <text id="report-submit-help">材料存入「我的上报记录」后，会弹出可选举报机构。{{ submissionNextStep }}办理情况以接收部门回复为准。</text>
+              <text id="report-submit-help" class="report-notice__body">材料存入「我的上报记录」后，会弹出可选举报机构。{{ submissionNextStep }}办理情况以接收部门回复为准。</text>
             </view>
           </view>
         </view>
-        <ReportChannels ref="contactDirectory" compact :province="draft.province" :city="draft.city" :district="draft.district"
-          :incident-point="draft.province ? incidentPoint : null" :resolved-region="resolvedRegion" :category="draft.category" />
+        <view class="mobile-stack-item">
+          <ReportChannels ref="contactDirectory" compact :province="draft.province" :city="draft.city" :district="draft.district"
+            :incident-point="draft.province ? incidentPoint : null" :resolved-region="resolvedRegion" :category="draft.category" />
+        </view>
       </template>
       <view v-else-if="tab==='publish' && !available" class="stack">
         <view class="panel stack">
@@ -648,6 +661,7 @@ function copyMaterial() {
 
 <style scoped>
 .report-notice {
+  flex-direction: row;
   background: var(--lake-soft);
   font-size: var(--fishing-action-size);
   line-height: 1.55;
@@ -658,6 +672,7 @@ function copyMaterial() {
 .report-notice__copy {
   display: flex;
   flex-direction: column;
+  flex: 1;
   gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -666,4 +681,21 @@ function copyMaterial() {
   color: var(--ink);
   font-weight: 650;
 }
+.report-notice__title,
+.report-notice__body {
+  font-size: var(--fishing-action-size, 14px);
+  line-height: 1.55;
+}
+.report-notice__body {
+  white-space: pre-line;
+  /* #ifndef APP && VUE3-VAPOR */
+  overflow-wrap: anywhere;
+  /* #endif */
+}
+/* #ifdef APP && VUE3-VAPOR */
+.report-notice { gap: 0; }
+.report-notice__icon { flex-shrink: 0; margin-right: 8px; margin-top: 2px; }
+.report-notice__copy { gap: 0; color: var(--reed); }
+.report-notice__body { color: var(--reed); margin-top: 2px; }
+/* #endif */
 </style>

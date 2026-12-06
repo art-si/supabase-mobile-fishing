@@ -5,9 +5,11 @@ import { runInNewContext } from 'node:vm'
 import { compileScript, parse } from '@vue/compiler-sfc'
 import * as Vue from 'vue'
 import ts from 'typescript'
+import { platformSfc } from './platform-sfc'
 import { placeSelection, waterSelection } from '../src/domain/map'
 import { returnMapSelection } from '../src/platforms/map-navigation'
 import { containsWaterPoint } from '../src/domain/water-geometry'
+import * as mapFooterLayout from '../src/_mobile-core/map-footer-layout'
 
 function deferred() {
   let resolve!: (value: any) => void, reject!: (error: Error) => void
@@ -17,17 +19,7 @@ const entry = { longitude: 114.2, latitude: 30.4, coarse: true, crs: 'GCJ-02' }
 const nearby = { name: '契约附近水域', point: [114.199, 30.399], distance: 100, source: 'live' }
 // Run the actual Mini controller with real Vue mounting/watch scheduling. Only
 // native lifecycle/provider contracts are isolated; no physical-GPS claim.
-function mpOnly(source: string) {
-  const enabled = [true], lines: string[] = []
-  for (const line of source.split('\n')) {
-    const open = line.match(/^\s*(?:\/\/|<!--)\s*#(ifdef|ifndef)\s+([\w-]+)(?:\s*-->)?\s*$/)
-    if (open) { const matches = open[2] === 'MP-WEIXIN'; enabled.push(enabled.at(-1)! && (open[1] === 'ifdef' ? matches : !matches)); continue }
-    if (/^\s*(?:\/\/|<!--)\s*#endif(?:\s*-->)?\s*$/.test(line)) { enabled.pop(); continue }
-    if (enabled.at(-1)) lines.push(line)
-  }
-  assert.equal(enabled.length, 1, 'real page conditional-compilation directives remain balanced')
-  return lines.join('\n')
-}
+const mpOnly = (source: string) => platformSfc(source, { MP_WEIXIN: true, VUE3: true })
 function runtime(options: { mode?: 'water' | 'browse' | 'place'; entry?: typeof entry | null; fresh?: typeof entry; deferLocation?: boolean; signedIn?: boolean; parent?: boolean; regionFailure?: boolean } = {}) {
   const mode = options.mode || 'water', point = Vue.ref(options.entry === undefined ? entry : options.entry)
   const auth = Vue.reactive({ context: 1, signedIn: options.signedIn !== false, requireLogin: () => auth.signedIn })
@@ -55,6 +47,7 @@ function runtime(options: { mode?: 'water' | 'browse' | 'place'; entry?: typeof 
     '@/domain/map': { placeSelection, waterSelection, validSelection: () => true, formatMapCoordinates: () => '' },
     '@/domain/water-geometry': { waterTapRadiusM: () => 100, containsWaterPoint }, '@/domain/zones': { circleBounds: (value: any) => value },
     '@mobile-core/action-keyboard': {},
+    '@mobile-core/map-footer-layout': mapFooterLayout,
     '@/domain/zone-geometry': { boundaryPaths: () => [], boundaryAnchor: () => [0, 0], boundaryBounds: () => ({}) },
     '@/stores/appearance': { useAppearanceStore: () => ({ palette: { danger: '#B42331' } }) },
     '@/domain/user-errors': { unknownErrorMessage: 'unknown' }, '@/domain/map-spots': { sameMapBounds: () => false },
@@ -63,7 +56,7 @@ function runtime(options: { mode?: 'water' | 'browse' | 'place'; entry?: typeof 
   const query = { in: () => query, select: () => query, boundingClientRect: () => query, exec() {} }
   const uni = { getWindowInfo: () => ({ windowWidth: 375, windowHeight: 812 }), createSelectorQuery: () => query,
     onWindowResize() {}, offWindowResize() {}, setStorageSync: (...values: any[]) => stored.push(values), navigateBack() {} }
-  const { descriptor } = parse(readFileSync(new URL('../src/pages/map/components/MiniWaterMap.vue', import.meta.url), 'utf8'))
+  const { descriptor } = parse(mpOnly(readFileSync(new URL('../src/pages/map/components/MiniWaterMap.vue', import.meta.url), 'utf8')))
   const script = compileScript(descriptor, { id: 'mini-entry-contract' }), exports: any = {}
   runInNewContext(ts.transpileModule(script.content, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     exports, uni, require: (id: string) => id.endsWith('.vue') ? {} : (assert.ok(id in modules, id), modules[id]),

@@ -10,20 +10,36 @@ import { resumeSession, watchExternalSessions } from '@/services/session'
 import { useAppearanceStore, watchSystemAppearance } from '@/stores/appearance'
 import { initializeLiveUpdates, setLiveForeground } from '@/services/live-updates'
 import { appForeground, setAppForeground } from '@/services/app-activity'
-import { checkEntryLocation, disposeEntryLocation, entryLocationReady, startEntryLocation } from '@/services/entry-location'
+import { checkEntryLocation, disposeEntryLocation, entryLocationReady, startEntryLocation, suspendEntryLocation } from '@/services/entry-location'
+import { disposeEntryPrivacy, entryPrivacyReady, startEntryPrivacy } from '@/services/entry-privacy'
 import { createAppForeground, type NativeAppStateSource } from '@mobile-core/app-foreground'
+import { refreshSystemInsets } from '@mobile-core/system-insets'
 // #ifdef H5
 import { App as NativeApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { registerAndroidBackHandler } from '@mobile-core/android-back'
 // #endif
 let activity: ReturnType<typeof createAppForeground> | undefined
-onLaunch(() => {
-  startEntryLocation()
-  watchSystemAppearance()
+let launched = false, privateServicesStarted = false
+function startApprovedServices() {
+  if (!launched || !entryPrivacyReady.value || privateServicesStarted) return
+  privateServicesStarted = true
   void useAuthStore().hydrate()
   watchExternalSessions()
   initializeLiveUpdates()
+}
+watch(entryPrivacyReady, approved => {
+  if (!launched) return
+  if (!approved) { suspendEntryLocation(); return }
+  startApprovedServices()
+  if (appForeground.value) { void resumeSession(); void checkEntryLocation() }
+}, { flush: 'sync' })
+onLaunch(() => {
+  launched = true
+  startEntryLocation()
+  watchSystemAppearance()
+  startEntryPrivacy()
+  startApprovedServices()
   let native: NativeAppStateSource | undefined
   // #ifdef H5
   if (Capacitor.isNativePlatform()) native = NativeApp
@@ -32,7 +48,8 @@ onLaunch(() => {
   activity = createAppForeground(
     (foreground) => {
       setAppForeground(foreground)
-      if (foreground) {
+      if (foreground && entryPrivacyReady.value) {
+        refreshSystemInsets()
         useAppearanceStore().refreshSystem()
         void resumeSession()
         void checkEntryLocation()
@@ -41,13 +58,14 @@ onLaunch(() => {
     { native }
   )
 })
-watch([appForeground, entryLocationReady], ([foreground, located]) => {
-  setLiveForeground(foreground && located)
+watch([appForeground, entryLocationReady, entryPrivacyReady], ([foreground, located, approved]) => {
+  setLiveForeground(foreground && located && approved)
 }, { flush: 'sync' })
 onShow(() => activity?.setVisible(true))
 onHide(() => activity?.setVisible(false))
 onUnmounted(() => {
   activity?.dispose()
+  disposeEntryPrivacy()
   disposeEntryLocation()
 })
 </script>

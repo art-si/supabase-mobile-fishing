@@ -11,9 +11,18 @@ function isMiniProgram(): boolean {
   // #endif
 }
 
+function isVaporApp(): boolean {
+  // #ifdef APP && VUE3-VAPOR
+  return true
+  // #endif
+  // #ifndef APP && VUE3-VAPOR
+  return false
+  // #endif
+}
+
 /** The plain website must never fall back to a file input advertised as a camera. */
 export function canUseCamera(): boolean {
-  return isMiniProgram() || Capacitor.isNativePlatform()
+  return isMiniProgram() || (isVaporApp() && typeof uni.chooseMedia === 'function') || Capacitor.isNativePlatform()
 }
 
 function cameraError(code: string): Error & { code: string } {
@@ -41,9 +50,22 @@ export function chooseCommentMedia(count: number, accept: readonly ('image' | 'v
 
 /** Ownership of the returned object URL passes to MobileMediaUploader's release lifecycle. */
 export async function chooseCommentCamera(): Promise<ChosenMedia[]> {
-  if (isMiniProgram()) {
+  if (isMiniProgram() || isVaporApp()) {
+    if (isVaporApp() && typeof uni.chooseMedia !== 'function') throw cameraError('CAMERA_UNAVAILABLE')
     if (!currentCameraPage()) throw cameraError('CAMERA_UNAVAILABLE')
-    return chooseMediaFiles(1, ['image'], 'camera')
+    try {
+      return await chooseMediaFiles(1, ['image'], 'camera')
+    } catch (error) {
+      // Native camera failures must not tell the user to change WeChat/album settings.
+      // Preserve Mini Program privacy errors and their platform-specific recovery.
+      if (!isVaporApp()) throw error
+      const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
+      const cameraCode = code === 'MEDIA_PERMISSION_DENIED' ? 'CAMERA_PERMISSION_DENIED'
+        : code === 'MEDIA_SELECTION_UNAVAILABLE' ? 'CAMERA_UNAVAILABLE'
+        : code === 'MEDIA_SELECTION_FAILED' ? 'CAMERA_CAPTURE_FAILED' : undefined
+      if (!cameraCode) throw error
+      throw Object.assign(cameraError(cameraCode), { cause: error })
+    }
   }
   // #ifndef MP-WEIXIN
   if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('Camera'))

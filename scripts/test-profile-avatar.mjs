@@ -15,9 +15,9 @@ const owner = '11111111-1111-4111-8111-111111111111', avatarId = '66666666-4444-
 const image = await readFile(resolve('assets/brand/fish-symbol.png'))
 const profile = { id: owner, nickname: '头像验收', city: '苏州', method: '台钓', bio: '', handle: 'DYTEST', avatar: null }
 const avatar = { id: avatarId, path: `${owner}/${avatarId}.jpg`, width: 512, height: 512, kind: 'image', size: 1000 }
-const checks = [], errors = [], escaped = [], updates = [], uploads = []
+const checks = [], errors = [], escaped = [], updates = [], uploads = [], cropLayouts = []
 let failSave = true
-let delayedProfileRead
+let delayedProfileRead, refreshReadStarted
 const pass = (name) => { checks.push(name); console.log('PASS', name) }
 await context.addInitScript(({ owner }) => {
   localStorage.setItem('dyj.auth.v1', JSON.stringify({ type: 'object', data: { access_token: 'avatar-isolated-fixture', refresh_token: 'fixture', expires_at: Date.now()/1000+3600, user: { id: owner } } }))
@@ -32,7 +32,7 @@ await context.route('**/*', async route => {
   if (url.pathname === '/auth/v1/user') return reply({ id: owner })
   if (url.pathname.endsWith('fishing_read')) {
     const { action } = req.postDataJSON()
-    if (action === 'profile' && delayedProfileRead) await delayedProfileRead
+    if (action === 'profile' && delayedProfileRead) { refreshReadStarted?.(); await delayedProfileRead }
     return reply(action === 'profile' ? { profile, posts: [], followers: 0, following: 0 } : { items: [], next: null, unread: 0 })
   }
   if (url.pathname.endsWith('fishing_moderation')) return reply({ allowed: false })
@@ -60,15 +60,23 @@ try {
   await page.goto(`${base}/#/pages/home/index?tab=mine`, { waitUntil: 'domcontentloaded', timeout: 60000 })
   await page.getByRole('button', { name: '编辑钓友资料' }).click()
   await page.getByRole('button', { name: '更换头像', exact: true }).waitFor()
+  await page.waitForFunction(nickname => document.querySelector('#nickname-input')?.value === nickname, profile.nickname)
   const bio = page.locator('#bio-input'), refresh = page.getByRole('status', { name: '正在读取资料…', exact: true })
   const draftBio = '回到资料页时，我开始写这段简介。'
   let releaseRead
+  const readStarted = new Promise((resolveStarted, rejectStarted) => {
+    const timeout = setTimeout(() => rejectStarted(new Error('Foreground profile read did not start')), 20000)
+    refreshReadStarted = () => { clearTimeout(timeout); resolveStarted() }
+  })
+  const readResponse = page.waitForResponse(response => response.url().endsWith('fishing_read') && response.request().postDataJSON()?.action === 'profile')
   delayedProfileRead = new Promise(resolveRead => { releaseRead = resolveRead })
   try {
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-    await refresh.waitFor()
+    await readStarted
     await bio.fill(draftBio)
   } finally { delayedProfileRead = undefined; releaseRead() }
+  await (await readResponse).finished()
+  await page.evaluate(() => new Promise(resolveFrame => requestAnimationFrame(() => requestAnimationFrame(resolveFrame))))
   await refresh.waitFor({ state: 'hidden' })
   assert.equal(await bio.inputValue(), draftBio)
   await bio.fill(profile.bio)
@@ -117,20 +125,46 @@ try {
   assert.notEqual(await crop.evaluate(node => node.toDataURL()), beforeTouch)
   await cdp.detach()
   pass('H5鼠标、触摸拖动与键盘方向键真实改变裁剪像素')
-  for (const [name, width, height] of [['320',320,720],['440',440,900],['landscape',812,375],['wide',1280,800]]) {
+  for (const [name, width, height, scale = 16] of [['320',320,720],['440',440,900],['landscape',812,375],['wide',1280,800],['short-narrow',320,390],['large',320,812,32],['landscape-large',812,375,32]]) {
     await page.setViewportSize({ width, height })
+    await setH5TextScale(page, scale)
     await page.waitForTimeout(80)
     const bounds = await crop.boundingBox()
     assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= width + 1 && bounds.y + bounds.height <= height + 1)
+    const workspace = await page.locator('.mobile-avatar-cropper__workspace').boundingBox()
+    const tools = await page.locator('.mobile-avatar-cropper__tools').boundingBox()
+    const title = page.getByRole('heading', { name: '调整头像', exact: true })
+    let titleAlignment
+    if (await title.isVisible()) {
+      titleAlignment = await title.evaluate(node => {
+        const range = document.createRange(); range.selectNodeContents(node)
+        const text = range.getBoundingClientRect(), heading = node.parentElement.getBoundingClientRect()
+        return { textCenter: text.x + text.width / 2, headingCenter: heading.x + heading.width / 2 }
+      })
+      assert.ok(Math.abs(titleAlignment.textCenter - titleAlignment.headingCenter) < 1, `${name}: title text stays centered`)
+    }
+    assert.ok(Math.abs(bounds.x + bounds.width / 2 - workspace.x - workspace.width / 2) < 1, `${name}: crop stays centered`)
+    const actions = []
+    for (const label of ['缩小照片', '放大照片', '旋转头像', '取消', '使用头像']) {
+      const action = await page.getByRole('button', { name: label, exact: true }).boundingBox()
+      assert.ok(action && action.width >= 44 && action.height >= 44 && action.x >= -1 && action.y >= -1
+        && action.x + action.width <= width + 1 && action.y + action.height <= height + 1, `${name}: ${label} fits with a complete touch target`)
+      actions.push({ label, ...action })
+    }
+    const footer = actions.slice(-2), left = Math.min(...footer.map(action => action.x)), right = Math.max(...footer.map(action => action.x + action.width))
+    assert.ok(Math.abs((left + right) / 2 - tools.x - tools.width / 2) < 1, `${name}: footer stays centered`)
+    cropLayouts.push({ name, width, height, scale, crop: bounds, workspace, tools, actions, titleAlignment })
     await page.screenshot({ path: resolve(out, `crop-${name}.png`) })
   }
   await page.setViewportSize({ width: 375, height: 812 })
+  await setH5TextScale(page, 16)
   await page.screenshot({ path: resolve(out, 'crop-375.png') })
   pass('头像选择进入适配窄屏/横屏/宽屏的真实裁剪界面，裁剪期间不能保存资料')
   await page.getByRole('button', { name: '旋转头像', exact: true }).click()
   await page.getByText('使用头像', { exact: true }).click()
   await page.getByRole('dialog', { name: '调整头像', exact: true }).waitFor({ state: 'hidden' })
-  await page.waitForFunction(() => document.querySelector('.mobile-avatar-editor__row image, .mobile-avatar-editor__row uni-image img'))
+  await page.waitForFunction(() => [...document.querySelectorAll('.mobile-avatar-editor__row image, .mobile-avatar-editor__row img')]
+    .some(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))
   await page.getByRole('button', { name: '保存资料', exact: true }).waitFor({ state: 'visible' })
   await page.waitForFunction(() => !document.querySelector('button.primary')?.disabled)
   assert.equal(uploads.length, 1)
@@ -179,6 +213,6 @@ try {
   assert.equal(updates.length,2)
   pass('空白昵称在字段旁提示并聚焦，不向服务器提交')
   assert.deepEqual(escaped, []); assert.deepEqual(errors, [])
-  await writeFile(resolve(out, 'result.json'), JSON.stringify({ evidence: 'isolated transport; real H5 cropping, no hosted write', checks }, null, 2))
+  await writeFile(resolve(out, 'result.json'), JSON.stringify({ evidence: 'isolated transport; real H5 cropping, no hosted write', checks, cropLayouts }, null, 2))
 } catch (error) { await page.screenshot({ path: resolve(out, 'failure.png'), fullPage: true }); throw error }
 finally { await browser.close() }

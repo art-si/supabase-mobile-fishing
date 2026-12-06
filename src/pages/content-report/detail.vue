@@ -173,7 +173,7 @@ onUnload(() => {
 <template>
   <FishingShell title="处理举报" back>
     <view class="fishing-content stack">
-      <FishingEmptyState
+      <FishingEmptyState show-actions
         v-if="!id"
         icon="flag"
         title="缺少举报编号"
@@ -276,7 +276,7 @@ onUnload(() => {
               ? '内容保持现状。请说明未采取措施的原因，举报人可查看结果。'
               : '仅结束这条举报，不恢复或删除原内容。'
         }}</text>
-        <MobileField
+        <MobileField no-bottom-space class="mobile-stack-item"
           v-model="reason"
           field="report-resolution"
           label="处理说明"
@@ -287,9 +287,9 @@ onUnload(() => {
           required
           show-count
         />
-        <text v-if="saveError" class="error" role="alert">{{ saveError }}</text>
-        <MobileAction v-if="stale" class="primary" @click="reread">重新读取内容</MobileAction>
-        <MobileAction v-else class="primary" :disabled="busy" @click="submit">{{
+        <text v-if="saveError" class="error mobile-stack-item" role="alert">{{ saveError }}</text>
+        <MobileAction v-if="stale" class="primary mobile-stack-item" @click="reread">重新读取内容</MobileAction>
+        <MobileAction v-else class="primary mobile-stack-item" :disabled="busy" @click="submit">{{
           busy ? '正在保存…' : `确认${reportDecisionLabels[decision]}`
         }}</MobileAction>
       </view>

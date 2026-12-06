@@ -15,7 +15,11 @@ const browser = await chromium.launch({channel:'chrome',headless:true})
 const context = await browser.newContext({viewport:{width:375,height:812},locale:'zh-CN',reducedMotion:'reduce',
   permissions:['geolocation'],geolocation:{longitude:114.1885,latitude:30.5128}})
 const errors=[],escaped=[],checks=[]
+const layoutMetrics=[]
 let failPlayback = false
+let finishPoster
+const pendingPoster = new Promise(resolve => { finishPoster = resolve })
+let holdPoster = true
 await context.addInitScript(({owner})=>localStorage.setItem('dyj.auth.v1',JSON.stringify({type:'object',data:{access_token:'isolated-post-media',refresh_token:'isolated',expires_at:Date.now()/1000+3600,user:{id:owner}}})),{owner})
 await context.routeWebSocket(/supabase\.co/,socket=>socket.close())
 await context.route('**/*',async route=>{
@@ -38,23 +42,62 @@ await context.route('**/*',async route=>{
   if(url.pathname.startsWith('/storage/v1/object/sign/fishing-media/')){
     if(req.method()==='POST')return reply({signedURL:`/object/sign/fishing-media/${url.pathname.split('/').at(-1)}?token=fixture`})
     const isVideo=url.pathname.endsWith('.mp4')
-    if(isVideo && failPlayback) return route.fulfill({status:503,headers})
+    if (isVideo && holdPoster) {
+      await pendingPoster
+      return route.fulfill({status:503,headers})
+    }
+    if (isVideo && failPlayback) return route.fulfill({status:503,headers})
     return route.fulfill({status:200,contentType:isVideo?'video/mp4':'image/png',body:isVideo?video:image,headers:{...headers,'accept-ranges':'bytes','cache-control':'no-store'}})
   }
   escaped.push(`${req.method()} ${url.pathname}`);return route.abort()
 })
 const page=await context.newPage()
 page.on('pageerror',error=>errors.push(error.message))
+async function checkVideoMarks(scene) {
+  const samples=await page.locator('.mobile-media-gallery__item').evaluateAll(items=>items.flatMap(item=>{
+    const play=item.querySelector('.mobile-media-gallery__play'),duration=item.querySelector('.mobile-media-gallery__duration')
+    if(!play||!duration)return []
+    const rect=node=>{const r=node.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}}
+    const frame=rect(item),mark=rect(play),label=rect(duration)
+    const overlap=Math.max(0,Math.min(mark.right,label.right)-Math.max(mark.x,label.x))*Math.max(0,Math.min(mark.bottom,label.bottom)-Math.max(mark.y,label.y))
+    return [{frame,mark,label,overlap,font:getComputedStyle(duration).fontSize}]
+  }))
+  layoutMetrics.push({scene,samples})
+  await writeFile(`${output}/layout-metrics.json`,JSON.stringify(layoutMetrics,null,2))
+  assert.equal(samples.length,1,`${scene}: one timed video in the fixture`)
+  for(const {frame,mark,label,overlap} of samples){
+    assert.equal(overlap,0,`${scene}: duration must not cover the play mark`)
+    for(const box of [mark,label])assert.ok(box.x>=frame.x-1&&box.right<=frame.right+1&&box.y>=frame.y-1&&box.bottom<=frame.bottom+1,`${scene}: complete play mark and duration stay inside their thumbnail`)
+  }
+}
 try {
   await page.goto(`${base}/#/pages/mine/library?type=posts`)
   await page.locator('.mobile-media-gallery__image').first().waitFor()
-  await page.waitForFunction(()=>document.querySelectorAll('.mobile-media-gallery__image').length===2)
-  for(const [name,width,height,dark,scale] of [['375',375,812,false,16],['320',320,740,false,16],['440',440,956,false,16],['landscape',844,390,false,16],['wide',1280,900,false,16],['dark-large',320,812,true,24]]){
+  const videoTile = page.locator('.mobile-media-gallery__item').filter({
+    has: page.getByRole('button', {name:/播放视频，第2项/})
+  })
+  const indicator = videoTile.locator('.mobile-loading-status__indicator')
+  await indicator.waitFor()
+  const tileBefore = await videoTile.boundingBox()
+  const ring = await indicator.boundingBox()
+  assert.ok(tileBefore && ring)
+  assert.ok(Math.abs(ring.x + ring.width / 2 - tileBefore.x - tileBefore.width / 2) <= 1)
+  assert.ok(Math.abs(ring.y + ring.height / 2 - tileBefore.y - tileBefore.height / 2) <= 1)
+  assert.equal(await page.getByText(/封面暂未加载|重新加载封面/).count(), 0)
+  holdPoster = false
+  finishPoster()
+  await videoTile.locator('.mobile-media-gallery__play').waitFor()
+  assert.deepEqual(await videoTile.boundingBox(), tileBefore)
+  assert.equal(await indicator.count(), 0)
+  assert.equal(await page.getByText(/封面暂未加载|重新加载封面/).count(), 0)
+  checks.push('the cover loads inside its tile and returns to play in place on failure')
+  for(const [name,width,height,dark,scale] of [['375',375,812,false,16],['320',320,740,false,16],['440',440,956,false,16],['landscape',844,390,false,16],['wide',1280,900,false,16],['dark-large',320,812,true,24],['dark-largest',320,812,true,32]]){
     await page.setViewportSize({width,height});await page.emulateMedia({colorScheme:dark?'dark':'light'});await setH5TextScale(page,scale)
     const boxes=await page.locator('.mobile-media-gallery__item').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return{w:r.width,h:r.height}}))
     assert.equal(boxes.length,2)
     assert.ok(boxes.every(box=>Math.abs(box.w-box.h)<2),`${name}: square mixed media`)
     assert.ok(Math.abs(boxes[0].h-boxes[1].h)<2,`${name}: matched image/video height`)
+    await checkVideoMarks(`library-${name}`)
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await page.screenshot({path:`${output}/library-${name}.png`,fullPage:true})
     checks.push(`library-${name}: equal square image/video thumbnails, no horizontal overflow`)
@@ -73,13 +116,14 @@ try {
   assert.ok(await page.getByRole('button',{name:/播放视频，第2项/}).evaluate(node=>node===document.activeElement))
   checks.push('list video opens the shared full-screen player, plays real MP4, closes with X and returns focus')
   await page.getByRole('button',{name:/阅读全文/}).click()
-  await page.locator('.mobile-media-gallery__grid.is-compact').waitFor()
+  await page.locator('.mobile-media-gallery__grid:not(.mobile-media-gallery__grid--expanded)').waitFor()
   await page.waitForFunction(()=>document.querySelectorAll('.mobile-media-gallery__image').length===2)
-  for(const [name,width,height,dark,scale] of [['375',375,812,false,16],['320',320,740,false,16],['440',440,956,false,16],['landscape',844,390,false,16],['wide',1280,900,false,16],['dark-large',320,812,true,24]]){
+  for(const [name,width,height,dark,scale] of [['375',375,812,false,16],['320',320,740,false,16],['440',440,956,false,16],['landscape',844,390,false,16],['wide',1280,900,false,16],['dark-large',320,812,true,24],['dark-largest',320,812,true,32]]){
     await page.setViewportSize({width,height});await page.emulateMedia({colorScheme:dark?'dark':'light'});await setH5TextScale(page,scale)
     const boxes=await page.locator('.mobile-media-gallery__item').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return{w:r.width,h:r.height}}))
     assert.ok(boxes.every(box=>Math.abs(box.w-box.h)<2),`${name}: matching compact image/video grid`)
     assert.ok(Math.abs(boxes[0].h-boxes[1].h)<2,`${name}: matched image/video height`)
+    await checkVideoMarks(`detail-${name}`)
     assert.equal(await page.locator('.post-card > video').count(),0)
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await page.screenshot({path:`${output}/detail-${name}.png`,fullPage:true})
@@ -117,4 +161,4 @@ try {
   await writeFile(`${output}/result.json`,JSON.stringify({checks,errors,escaped},null,2))
   console.log(JSON.stringify({checks,errors,escaped},null,2))
 } catch(error){await page.screenshot({path:`${output}/failure.png`,fullPage:true});throw error}
-finally{await context.close();await browser.close()}
+finally{finishPoster();await context.close();await browser.close()}

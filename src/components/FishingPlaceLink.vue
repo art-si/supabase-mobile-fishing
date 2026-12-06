@@ -101,13 +101,14 @@ function copy() {
 <template>
   <MobileAction
     class="fishing-place-link"
+    variant="row"
     :aria-label="`${navigation ? '导航到' : '在地图中查看'}：${label}`"
     @click="choose"
   >
-    <MobileIcon name="location" :size="18" /><text class="fishing-place-link__label">{{
+    <MobileIcon name="location" :size="18" color="var(--lake)" /><text class="fishing-place-link__label">{{
       label
     }}</text
-    ><MobileIcon name="chevron" :size="16" />
+    ><MobileIcon name="chevron" :size="16" color="var(--lake)" />
   </MobileAction>
   <MobileMapChooser
     v-model="visible"
@@ -127,7 +128,13 @@ function copy() {
   gap: 6px;
   width: 100%;
   min-height: 48px;
+  /* #ifndef APP && VUE3-VAPOR */
   padding: 4px 0;
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  box-sizing: border-box;
+  padding: 0;
+  /* #endif */
   border-radius: 8px;
   text-align: left;
   color: var(--lake);
@@ -137,6 +144,16 @@ function copy() {
 .fishing-place-link__label {
   flex: 1;
   min-width: 0;
+  color: var(--lake);
+  font-size: var(--mobile-type-label, 13px);
+  line-height: 1.5;
+  text-align: left;
+  /* #ifdef APP && VUE3-VAPOR */
+  margin-left: 6px;
+  margin-right: 6px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  /* #endif */
   overflow-wrap: anywhere;
 }
 </style>

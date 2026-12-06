@@ -82,7 +82,7 @@ function openSpot() {
 .zone-info,
 .zone-info__place,
 .zone-info__boundary {
-  display: grid;
+  display: flex; flex-direction: column;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -104,7 +104,7 @@ function openSpot() {
 }
 .zone-info__meta {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   flex-wrap: wrap;
   gap: 4px 8px;
   min-width: 0;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { authSessionFromResponse, authSessionFromStorage } from '../src/domain/auth-errors'
 import { privateStorageKey } from '../src/domain/private-storage'
 import { clearDraftUploadLogin } from '../src/services/draft-upload-login'
@@ -116,7 +116,7 @@ function harness(
     discarded: () => discarded
   }
 }
-function appHarness(api: Record<string, any>) {
+function appHarness(api: Record<string, any>, privacyReady = ref(true)) {
   const source = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8').match(
     /<script setup lang="ts">([\s\S]*?)<\/script>/
   )?.[1]
@@ -126,8 +126,10 @@ function appHarness(api: Record<string, any>) {
     hide!: () => void,
     appearanceRefreshes = 0
   const resumes: Promise<void>[] = []
+  const foreground = ref(false)
+  let locationChecks = 0, locationSuspensions = 0
   const dependencies: Record<string, unknown> = {
-    vue: { onUnmounted() {}, watch() {} },
+    vue: { onUnmounted() {}, watch },
     '@dcloudio/uni-app': {
       onLaunch: (callback: () => void) => {
         launch = callback
@@ -150,10 +152,13 @@ function appHarness(api: Record<string, any>) {
     },
     // Session lifecycle tests never open the independent Realtime transport.
     '@/services/live-updates': { initializeLiveUpdates() {}, setLiveForeground() {} },
-    '@/services/app-activity': { setAppForeground() {} },
+    '@/services/app-activity': { appForeground: foreground, setAppForeground(value: boolean) { foreground.value = value } },
+    '@/services/entry-privacy': { entryPrivacyReady: privacyReady, startEntryPrivacy() {}, disposeEntryPrivacy() {} },
+    '@mobile-core/system-insets': { refreshSystemInsets() {} },
     '@/services/entry-location': {
-      checkEntryLocation() {},
+      checkEntryLocation() { locationChecks++ },
       disposeEntryLocation() {},
+      suspendEntryLocation() { locationSuspensions++ },
       startEntryLocation() {},
       entryLocationReady: ref(true)
     },
@@ -188,9 +193,33 @@ function appHarness(api: Record<string, any>) {
     show: () => show(),
     hide: () => hide(),
     resumes,
+    locationChecks: () => locationChecks,
+    locationSuspensions: () => locationSuspensions,
     appearanceRefreshes: () => appearanceRefreshes
   }
 }
+test('native startup waits for consent before session restoration, refresh or location', async () => {
+  const approved = ref(false), calls: string[] = []
+  const app = appHarness({ hydrateSession: async () => { calls.push('hydrate') }, resumeSession: async () => { calls.push('resume') } }, approved)
+  app.launch(); app.show()
+  assert.deepEqual(calls, []); assert.equal(app.locationChecks(), 0)
+  approved.value = true
+  await Promise.all(app.resumes)
+  assert.deepEqual(calls, ['hydrate', 'resume']); assert.equal(app.locationChecks(), 1)
+  approved.value = false
+  app.hide(); app.show()
+  assert.equal(app.locationSuspensions(), 1); assert.equal(app.locationChecks(), 1)
+  assert.deepEqual(calls, ['hydrate', 'resume'])
+})
+
+test('consent granted in the background defers session refresh and location until foreground', async () => {
+  const approved = ref(false), calls: string[] = []
+  const app = appHarness({ hydrateSession: async () => { calls.push('hydrate') }, resumeSession: async () => { calls.push('resume') } }, approved)
+  app.launch(); app.show(); app.hide(); approved.value = true
+  assert.deepEqual(calls, ['hydrate']); assert.equal(app.locationChecks(), 0)
+  app.show(); await Promise.all(app.resumes)
+  assert.deepEqual(calls, ['hydrate', 'resume']); assert.equal(app.locationChecks(), 1)
+})
 test('session hydration validates all persisted credentials and expiry fields', () => {
   for (const bad of [
     {},

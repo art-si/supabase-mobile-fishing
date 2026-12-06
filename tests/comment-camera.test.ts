@@ -6,9 +6,10 @@ import ts from 'typescript'
 import { nativePicker } from './fixtures/native-media-picker'
 import { userErrorText } from '../src/domain/user-errors'
 
-function adapter(options: { native?: boolean; plugin?: boolean; mini?: boolean; failure?: unknown; blob?: Blob; responseOk?: boolean; capture?: () => Promise<unknown> } = {}) {
+function adapter(options: { native?: boolean; plugin?: boolean; mini?: boolean; vapor?: boolean; failure?: unknown; blob?: Blob; responseOk?: boolean; capture?: () => Promise<unknown> } = {}) {
   let source = readFileSync(new URL('../src/platforms/comment-camera.ts', import.meta.url), 'utf8')
   source = source.replace(options.mini ? /\/\/ #ifndef MP-WEIXIN[\s\S]*?\/\/ #endif/g : /\/\/ #ifdef MP-WEIXIN[\s\S]*?\/\/ #endif/g, '')
+  source = source.replace(options.vapor ? /\/\/ #ifndef APP && VUE3-VAPOR[\s\S]*?\/\/ #endif/g : /\/\/ #ifdef APP && VUE3-VAPOR[\s\S]*?\/\/ #endif/g, '')
   const exports: any = {}, requests: any[] = [], imports: string[] = [], released: string[] = [], blobs: Blob[] = []
   const picker = nativePicker()
   let page = { route: 'pages/post/detail' }
@@ -23,7 +24,7 @@ function adapter(options: { native?: boolean; plugin?: boolean; mini?: boolean; 
     }
   }
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
-    exports, require: (id: string) => { imports.push(id); assert.ok(id in modules, id); return modules[id] }, Blob, Uint8Array, getCurrentPages: () => [page],
+    exports, require: (id: string) => { imports.push(id); assert.ok(id in modules, id); return modules[id] }, Blob, Uint8Array, uni: { chooseMedia() {} }, getCurrentPages: () => [page],
     fetch: async () => ({ ok: options.responseOk ?? true, blob: async () => options.blob ?? new Blob([new Uint8Array([255, 216, 255, 224, 0, 16])], { type: 'application/octet-stream' }) }),
     URL: { createObjectURL: (blob: Blob) => { blobs.push(blob); return 'blob:captured' }, revokeObjectURL: (url: string) => released.push(url) }
   })
@@ -93,6 +94,33 @@ test('mini program camera delegates one image to the existing real chooseMedia a
   assert.equal((await pending)[0].path, 'wxfile://captured.jpg')
   assert.equal(state.imports.includes('@capacitor/camera'), false)
   assert.equal(state.picker.session.preserveMediaPickerPage(), false)
+})
+
+test('Vapor app camera uses the shared native picker without requiring Capacitor', async () => {
+  const state = adapter({ vapor: true, native: false, plugin: false })
+  assert.equal(state.api.canUseCamera(), true)
+  const pending = state.api.chooseCommentCamera()
+  const [call] = state.picker.calls
+  assert.equal(call.count, 1)
+  assert.deepEqual(Array.from(call.mediaType), ['image'])
+  assert.deepEqual(Array.from(call.sourceType), ['camera'])
+  call.fail({ errMsg: 'chooseMedia:fail cancel' })
+  assert.equal((await pending).length, 0)
+  assert.equal(state.imports.includes('@capacitor/camera'), false)
+  assert.equal(state.picker.session.preserveMediaPickerPage(), false)
+})
+
+test('Vapor camera failure recovery describes the camera and system, preserving Mini Program copy', async () => {
+  for (const [errMsg, code] of [
+    ['chooseMedia:fail permission denied', 'CAMERA_PERMISSION_DENIED'],
+    ['chooseMedia:fail camera unavailable', 'CAMERA_CAPTURE_FAILED']
+  ]) {
+    const state = adapter({ vapor: true })
+    const pending = state.api.chooseCommentCamera()
+    state.picker.calls[0].fail({ errMsg })
+    await assert.rejects(pending, (error: any) => error.code === code && !/微信|相册权限/.test(userErrorText(error)))
+    assert.equal(state.picker.session.preserveMediaPickerPage(), false)
+  }
 })
 
 test('native handoff exists only while capture is pending on its original page and clears after return', async () => {

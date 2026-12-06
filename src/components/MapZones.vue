@@ -24,7 +24,7 @@ const auth = useAuthStore()
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = defineProps<{
   bounds: ZoneBounds | null
-  focusRequest?: { id: string } | null
+  focusRequest?: { id: string; request?: number } | null
   active: boolean
 }>()
 const theme = useAppearanceStore()
@@ -128,8 +128,9 @@ async function addWaterNotices(bounds: ZoneBounds, current: number) {
   items.value = [...items.value, ...added]
   emit('overlays', items.value)
 }
-watch(() => props.focusRequest, request => {
-  const zone = items.value.find(item => item.id === request?.id)
+// The props bridge may reuse an object; each activation still opens the requested zone.
+watch(() => props.focusRequest?.request ?? props.focusRequest?.id, () => {
+  const zone = items.value.find(item => item.id === props.focusRequest?.id)
   if (zone) choose(zone)
 })
 async function load(retried = false) {
@@ -235,24 +236,24 @@ onBeforeUnmount(() => {
           <text v-else-if="!error && !items.length && !releasedItems.length" class="muted">{{
             zoomIn ? '请放大地图查看。' : '暂未收录此范围的禁钓区域，请核对现场标识和最新公告。'
           }}</text>
-          <MobileAction v-for="zone in items" :key="zoneKey(zone)" class="zone-sheet__row"
-            :class="{ 'zone-sheet__last-row': listOrigin === zoneKey(zone) }" @click="choose(zone, true)">
+          <MobileAction v-for="(zone, index) in items" :key="zoneKey(zone)" class="zone-sheet__row"
+            :class="{ 'zone-sheet__last-row': listOrigin === zoneKey(zone), 'zone-sheet__row--separated': index > 0 }" @click="choose(zone, true)">
             <view class="zone-sheet__row-copy">
-              <text class="name">{{ zone.title }}</text>
-              <text class="caption">{{ zoneSourceLabel(zone) }}</text>
+              <text class="name zone-sheet__row-title">{{ zone.title }}</text>
+              <text class="caption zone-sheet__row-meta">{{ zoneSourceLabel(zone) }}</text>
             </view>
-            <MobileIcon class="zone-sheet__chevron" name="chevron" :size="16" aria-hidden="true" />
+            <view class="zone-sheet__indicator" aria-hidden="true"><MobileIcon name="chevron" :size="16" color="var(--reed)" /></view>
           </MobileAction>
           <text v-if="releasedItems.length" class="name zone-sheet__group-heading">钓友反馈已解除</text>
-          <MobileAction v-for="zone in releasedItems" :key="zoneKey(zone)" class="zone-sheet__row"
-            :class="{ 'zone-sheet__last-row': listOrigin === zoneKey(zone) }" @click="choose(zone, true)">
+          <MobileAction v-for="(zone, index) in releasedItems" :key="zoneKey(zone)" class="zone-sheet__row"
+            :class="{ 'zone-sheet__last-row': listOrigin === zoneKey(zone), 'zone-sheet__row--separated': index > 0 }" @click="choose(zone, true)">
             <view class="zone-sheet__row-copy">
-              <text class="name">{{ zone.title }}</text>
-              <text class="caption">
+              <text class="name zone-sheet__row-title">{{ zone.title }}</text>
+              <text class="caption zone-sheet__row-meta">
                 {{ zone.feedback?.can_fish }} / {{ zone.feedback?.total }} · {{ zone.feedback?.percent }}%
               </text>
             </view>
-            <MobileIcon class="zone-sheet__chevron" name="chevron" :size="16" aria-hidden="true" />
+            <view class="zone-sheet__indicator" aria-hidden="true"><MobileIcon name="chevron" :size="16" color="var(--reed)" /></view>
           </MobileAction>
         </view>
         <ZoneInfo v-else-if="selected" :zone="selected" @feedback="feedbackChanged" @refresh="load()" />
@@ -264,28 +265,24 @@ onBeforeUnmount(() => {
 <style scoped>
 .map-zones {
   position: absolute;
+  /* #ifndef APP && VUE3-VAPOR */
   inset: 0;
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  /* #endif */
   z-index: 120;
   pointer-events: none;
 }
+/* #ifndef APP && VUE3-VAPOR */
 .map-zones :deep(.mobile-sheet),
 .map-zones :deep(.wd-overlay) {
   pointer-events: auto;
 }
-.zone-error {
-  position: absolute;
-  left: 12px;
-  bottom: max(32px, env(safe-area-inset-bottom));
-  max-width: calc(100% - 24px);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-inline: 12px;
-  background: var(--paper);
-  border-radius: 12px;
-  pointer-events: auto;
-  font-size: var(--fishing-label-size);
-}
+/* #endif */
 .zone-sheet {
   padding: 12px max(16px, var(--mobile-safe-right, 0px)) 16px max(16px, var(--mobile-safe-left, 0px));
   pointer-events: auto;
@@ -296,39 +293,66 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .zone-sheet__row.mobile-action {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-direction: row;
   align-items: center;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 12px;
+  /* #endif */
   min-height: var(--fishing-target);
   padding: 12px 4px;
   border-radius: 10px;
-  text-align: start;
+  text-align: left;
+  /* #ifndef APP && VUE3-VAPOR */
   white-space: normal;
+  /* #endif */
 }
+/* #ifndef APP && VUE3-VAPOR */
 .zone-sheet__row + .zone-sheet__row {
   border-top: 1px solid var(--line);
 }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.zone-sheet__row--separated { border-top: 1px solid var(--line); }
+/* #endif */
 .zone-sheet__row-copy {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 4px;
+  /* #endif */
   min-width: 0;
+  /* #ifndef APP && VUE3-VAPOR */
   overflow-wrap: anywhere;
+  /* #endif */
 }
-.zone-sheet__row-copy .name {
+.zone-sheet__row-title {
   font-size: var(--fishing-text-size);
+  color: var(--ink);
   font-weight: 600;
   line-height: 1.42;
 }
-.zone-sheet__chevron {
-  color: var(--reed);
+.zone-sheet__indicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  /* #ifdef APP && VUE3-VAPOR */
+  margin-left: 12px;
+  /* #endif */
 }
+/* #ifdef APP && VUE3-VAPOR */
+.zone-sheet__row-meta { margin-top: 4px; font-size: var(--fishing-caption-size, 12px); color: var(--reed); line-height: 1.45; }
+/* #endif */
 .zone-sheet__group-heading {
   margin-top: 12px;
 }
 .zone-sheet__back.mobile-action {
-  width: fit-content;
-  max-width: 100%;
+  align-self: flex-start;
+  flex-shrink: 1;
   min-height: 44px;
 }
 </style>

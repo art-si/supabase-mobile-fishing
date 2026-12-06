@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
 import * as authContract from '../src/domain/auth-errors'
 import * as userErrors from '../src/domain/user-errors'
 
@@ -14,10 +16,19 @@ function loadService(file: string, dependencies: Record<string, unknown>, global
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText
   const exports: Record<string, any> = {}
+  let jsonTransport: Record<string, any> | undefined
+  if (file === 'services/http.ts') {
+    const shared = readFileSync(resolve(resolveMobileProRoot(), 'packages/mobile-core/src/json-request.ts'), 'utf8')
+    jsonTransport = {}
+    runInNewContext(ts.transpileModule(shared, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+    }).outputText, { exports: jsonTransport, ...globals })
+  }
   runInNewContext(compiled, {
     exports,
     Error,
     require(name: string) {
+      if (name === '@mobile-core/json-request' && jsonTransport) return jsonTransport
       if (!(name in dependencies)) throw new Error(`Unexpected test dependency: ${name}`)
       return dependencies[name]
     },

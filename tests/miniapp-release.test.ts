@@ -43,6 +43,15 @@ test('the actual compiled normalized URL must still target only the confirmed pr
   assert.ok(!isLiveConfig(bundle(confirmedProjectUrl) + ';const isDemo=true'))
 })
 
+test('Vapor mini-program Vite environment object must bind the exact production URL', () => {
+  const bundle = (url: string) =>
+    `const $env={BASE_URL:"/",VITE_SUPABASE_URL:"${url}",PROD:!0};const C={supabaseUrl:$env.VITE_SUPABASE_URL.replace(/\\/$/,""),phoneAuth:!0}`
+  assert.ok(isLiveConfig(bundle(confirmedProjectUrl + '/')))
+  assert.ok(!isLiveConfig(bundle('http://127.0.0.1:54679')))
+  assert.ok(!isLiveConfig(bundle(confirmedProjectUrl).replace('supabaseUrl:$env.', 'supabaseUrl:other.')))
+  assert.ok(!isLiveConfig(bundle(confirmedProjectUrl) + ';const isDemo=true'))
+})
+
 test('mini-program preflight rejects stale or demo bundles even if source env is correct', () => {
   const value = input()
   value.compiledConfig = value.compiledConfig.replace('supabaseUrl:', 'isDemo:true,supabaseUrl:')

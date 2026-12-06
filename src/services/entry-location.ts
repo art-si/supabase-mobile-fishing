@@ -1,5 +1,6 @@
 import { computed, readonly, ref, shallowRef } from 'vue'
 import { validCoordinates } from '@/domain/rules'
+import { entryPrivacyReady } from './entry-privacy'
 import {
   captureEntryLocation,
   readEntryPermission,
@@ -31,6 +32,14 @@ export function disposeEntryLocation() {
   releaseEntryPermissionListener()
 }
 
+export function suspendEntryLocation() {
+  revision++
+  position.value = null
+  status.value = 'prompt'
+  pending = undefined
+  releaseEntryPermissionListener()
+}
+
 export function waitForEntryLocation() {
   if (!started || entryLocationReady.value) return
   return (gate ??= new Promise<void>((resolve) => {
@@ -55,7 +64,7 @@ function permissionChanged(next: PermissionState) {
 }
 
 export function checkEntryLocation(interactive = false) {
-  if (!started) return Promise.resolve()
+  if (!started || !entryPrivacyReady.value) return Promise.resolve()
   if (pending) return pending
   const attempt = ++revision
   const requestLocationService = interactive && status.value === 'service-off'

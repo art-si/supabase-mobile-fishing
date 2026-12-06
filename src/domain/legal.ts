@@ -1,3 +1,22 @@
+import type { MobileDocumentSection } from '@mobile-core/document-content'
+// #ifdef APP-HARMONY
+import { configuredNativeMapProvider } from '@mobile-core/native-map'
+// #endif
+
+function usesHarmonyAmap(): boolean {
+  // #ifdef APP-HARMONY
+  return configuredNativeMapProvider === 'amap'
+  // #endif
+  // #ifndef APP-HARMONY
+  return false
+  // #endif
+}
+
+const harmonyAmap = usesHarmonyAmap()
+const harmonyAmapUpdatedLabel = '更新日期：2026 年 12 月 5 日'
+export const PRIVACY_VERSION = harmonyAmap ? '2026-12-05-harmony-amap' : '2026-12-01-sdk-notice'
+const privacyUpdatedLabel = harmonyAmap ? harmonyAmapUpdatedLabel : '更新日期：2026 年 12 月 1 日'
+
 /** Operator and support details for 钓友集. */
 export const LEGAL_CONTACT = Object.freeze({
   operator: '汪洋',
@@ -5,12 +24,16 @@ export const LEGAL_CONTACT = Object.freeze({
   qq: '869123771'
 })
 
-export interface LegalSection {
-  title: string
-  paragraphs: readonly string[]
+export type LegalSection = MobileDocumentSection
+
+function policyReference(label: string, url: string) {
+  // #ifdef MP-WEIXIN
+  label = `复制${label}链接`
+  // #endif
+  return { label, url }
 }
 
-export const PRIVACY_SECTIONS: readonly LegalSection[] = [
+const buildPrivacySections = (harmonyAmap: boolean): readonly LegalSection[] => [
   {
     title: '水域线索与官方渠道',
     paragraphs: [
@@ -33,11 +56,34 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
       '进入钓友集时会按所在平台申请前台位置权限，用于识别所在城市、展示附近钓位、水域和距离。微信小程序读取经平台开通的大致位置。位置用于当次查询及排序，经纬度不会写入个人资料或公开内容。你可以在系统、浏览器或微信的设置中撤回位置权限。拒绝或撤回后，应用会显示位置授权提示，仍可查看隐私说明。',
       '新建一条尚未选择位置的动态时，可将城市、区县及降低精度的坐标填入本机草稿。你可以更换地点，保存发布后才按所选范围展示。应用只在前台检查位置，不在后台持续定位。只有主动拍照或选择照片时才申请对应权限。',
       '新建钓位会尝试定位并填入该地点所属城市，你也可以在水域地图选择地点。保存后记录确认的精确坐标、地点名称和到达说明，默认公开，你可以在保存前改为仅自己可见。历史钓位保留原分享范围；历史大致或隐藏位置不会自动转成精确位置，编辑时须重新选点。',
-      '微信小程序使用微信原生地图展示腾讯底图，网页和App使用高德互动地图。显示地图时，地图服务会处理当前查看区域的中心位置和缩放级别；地点搜索、附近水域名称和地区解析使用高德服务，处理搜索关键词及查询位置。拖动或查看地图本身不会发布你的地点。',
+      harmonyAmap
+        ? '当前鸿蒙 App 使用高德原生地图显示水域、图上标记和禁钓范围。地图服务会处理查看区域的中心位置和缩放级别；地点搜索、附近水域名称和地区解析使用高德服务，处理搜索关键词及查询位置。拖动或查看地图本身不会发布你的地点。'
+        : '网页使用高德互动地图，微信小程序使用微信原生地图展示腾讯底图，Android、iOS 和鸿蒙 App 使用腾讯原生地图。显示地图时，对应地图服务会处理当前查看区域的中心位置和缩放级别；地点搜索、附近水域名称和地区解析使用高德服务，处理搜索关键词及查询位置。拖动或查看地图本身不会发布你的地点。',
       '上传照片会经过重新编码，移除原始文件中的定位等元数据；照片画面、文字或地标仍可能暴露位置。发布前请检查是否包含他人的人脸、联系方式或私人钓点。',
       '你可以在设备或微信的权限设置中撤回相机、照片或定位授权。撤回后不再通过相应权限取得新信息，已经主动提交的内容可另行申请删除。',
       '禁钓提醒的中心、参考半径、现场说明、日期和补充来源，只有在你确认后才提交。待审核时仅本人和获授权审核员可见，审核通过后公开为钓友提醒，不代表官方划界。提醒到期或撤回后不再提供新的公开读取；你仍可查看自己的提交记录。'
     ]
+  },
+  {
+    title: 'App 运行引擎',
+    paragraphs: [
+      'App 版基于数字天堂（北京）网络技术有限公司的 DCloud App 引擎（uni-app x）运行。为诊断引擎故障和性能，提供方可能处理设备、系统、网络及应用信息、随机匿名标识，以及异常堆栈、启动耗时和内存数据。视频方向适配可能在本机读取加速度、重力传感器；提供方说明不保存或上传该传感器数据。实际范围受平台能力限制。'
+    ],
+    references: [policyReference('DCloud App 引擎隐私政策', 'https://dcloud.io/license/appprivacy.html')]
+  },
+  harmonyAmap ? {
+    title: '鸿蒙 App 高德地图服务',
+    paragraphs: [
+      '鸿蒙版集成北京高德图强科技有限公司提供的高德开放平台地图 SDK 合包，用于展示水域地图、显示图上标记和禁钓范围。你同意本说明后，才会在打开地图时启用该 SDK。',
+      '高德说明，鸿蒙地图 SDK 合包可能在设备上采集位置经纬度、卫星定位信息、搜索词、应用名称和版本、设备品牌与型号、屏幕分辨率及方向传感器信息，具体取决于系统、授权和实际功能配置。钓友集在地图内关闭 SDK 的当前位置蓝点，应用的前台定位依照本说明前述用途进行。'
+    ],
+    references: [policyReference('高德地图开放平台隐私权政策', 'https://lbs.amap.com/pages/privacy/')]
+  } : {
+    title: 'App 腾讯地图服务',
+    paragraphs: [
+      'App 的腾讯地图地图 SDK 由深圳市腾讯计算机系统有限公司提供，用于展示地图。鸿蒙版可能处理网络类型、设备型号、屏幕参数、系统版本、AAID 及文件存储信息；Android 版还可能涉及 IP、OAID、进程、方向传感器及应用包信息，iOS 版还可能涉及位置、IP 和 IDFV。具体范围以平台、授权及功能配置为准。'
+    ],
+    references: [policyReference('腾讯地图个人信息保护规则', 'https://privacy.qq.com/document/preview/a10a8634f237464da9a95f4f07e73e40')]
   },
   {
     title: '谁能看到你的内容',
@@ -78,6 +124,17 @@ export const PRIVACY_SECTIONS: readonly LegalSection[] = [
     ]
   }
 ]
+
+export const PRIVACY_SECTIONS = buildPrivacySections(harmonyAmap)
+
+export function privacyNoticeForPage(platform?: string) {
+  // #ifdef H5
+  if (platform === 'app-harmony') {
+    return { sections: buildPrivacySections(true), updatedLabel: harmonyAmapUpdatedLabel }
+  }
+  // #endif
+  return { sections: PRIVACY_SECTIONS, updatedLabel: privacyUpdatedLabel }
+}
 
 export const TERMS_SECTIONS: readonly LegalSection[] = [
   {

@@ -36,13 +36,13 @@ const visible = computed(() => (expanded.value ? rows.value : rows.value.slice(0
 </template>
 <style lang="scss">
 .trip-catch-list {
-  display: grid;
+  display: flex; flex-direction: column;
   gap: 12px;
 }
 .trip-catch-list__row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 4px 16px;
 }

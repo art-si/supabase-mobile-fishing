@@ -41,7 +41,7 @@ onHide(() => {
   // #ifdef H5
   if (document.visibilityState === 'hidden' && preserveMediaPickerPage()) return
   // #endif
-  // #ifdef MP-WEIXIN
+  // #ifdef MP-WEIXIN || APP && VUE3-VAPOR
   if (preserveMediaPickerPage()) return
   // #endif
   invalidate()
@@ -117,7 +117,8 @@ function showComments() {
 <template>
   <FishingShell title="鱼情详情" back>
     <view class="fishing-content stack">
-      <MobileSkeleton v-if="loading" label="正在读取这份鱼情…" /><MobileLoadError
+      <MobileSkeleton v-if="loading && !data" label="正在读取这份鱼情…" />
+      <MobileLoadError
         v-if="error"
         :message="error"
         @retry="load"

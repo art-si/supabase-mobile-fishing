@@ -6,6 +6,9 @@ import { resolve } from 'node:path'
 const base = process.env.FISHING_H5_URL || 'http://127.0.0.1:5179'
 const output = resolve('artifacts/map-interactions')
 await mkdir(output, { recursive: true })
+// Known GCJ-02 result for the browser fixture WGS-84 (120.12,31.12).
+const entryPoint = [120.12485376290988,31.118079811864522]
+const providerFixtureRequests = []
 const checks = [],
   escaped = [],
   errors = []
@@ -31,6 +34,11 @@ async function setup({ insecure = false, denied = false, pick = true, signedIn =
     const url = new URL(route.request().url())
     if (url.origin === base) return route.continue()
     if (url.origin === 'https://jupuypvmgjpnpntfetqv.supabase.co') {
+      const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'};
+      if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+      if(url.pathname==='/auth/v1/user')return route.fulfill({headers,json:{id:'11111111-1111-4111-8111-111111111111'}});
+      if(url.pathname==='/functions/v1/amap')return route.fulfill({headers,json:{items:[],water:null,province:'测试省',city:'测试市',district:'测试区',adcode:'320000',citycode:'0'}});
+
       if (url.pathname.endsWith('fishing_map_spots') && route.request().method() === 'POST')
         mapReads.push(route.request().postDataJSON())
       if (url.pathname.endsWith('fishing_zones_write')) writes.push(route.request().postDataJSON())
@@ -44,6 +52,10 @@ async function setup({ insecure = false, denied = false, pick = true, signedIn =
           'access-control-allow-methods': '*'
         }
       })
+    }
+    if (url.hostname === 'tiles.openfreemap.org') {
+      providerFixtureRequests.push({ url: url.href, method: route.request().method() })
+      return route.fulfill({ status: 503, body: 'Isolated unavailable-provider fixture', headers: { 'access-control-allow-origin': '*' } })
     }
     escaped.push(url.origin)
     return route.abort()
@@ -259,22 +271,23 @@ async function visibility(tab, visible) {
 }
 try {
   page = await setup()
+  await page.waitForFunction(() => mapFixture.centers.length === 1)
+  const overview = await page.evaluate(() => ({center:mapFixture.options.center,zoom:mapFixture.options.zoom}))
+  assert.deepEqual(overview,{center:[104,34],zoom:4})
+  assert.deepEqual(await page.evaluate(() => mapFixture.centers),[entryPoint])
+  assert.equal(await page.evaluate(() => mapFixture.geo.length),0)
+  assert.equal(await page.getByRole('button',{name:'确认这个位置',exact:true}).count(),0)
+  pass('the national overview uses the cached browser GCJ-02 position without an SDK/IP lookup or implicit selection')
+  await page.getByRole('button',{name:'回到当前位置',exact:true}).click()
   await page.waitForFunction(() => mapFixture.geo.length === 1)
-  const overview = await page.evaluate(() => ({
-    center: mapFixture.options.center,
-    zoom: mapFixture.options.zoom
-  }))
-  assert.deepEqual(overview, { center: [104, 34], zoom: 4 })
   await page.evaluate(() => mapFixture.resolveGeo())
   await page.getByText('已定位到附近。请选点确认，不会自动保存或公开位置。').waitFor()
-  assert.deepEqual(await page.evaluate(() => mapFixture.centers), [[119.5, 30.5]])
-  assert.equal(await page.getByRole('button', { name: '确认这个位置', exact: true }).isVisible(), false)
-  const geoOptions = await page.evaluate(() => mapFixture.geoOptions)
-  assert.equal(geoOptions.noIpLocate, 3)
-  assert.equal(geoOptions.panToLocation, false)
-  pass(
-    'map starts at the national overview and locates nearby without IP fallback or selecting the point'
-  )
+  assert.deepEqual(await page.evaluate(() => mapFixture.centers),[entryPoint,[119.5,30.5]])
+  assert.equal(await page.getByRole('button',{name:'确认这个位置',exact:true}).isVisible(),false)
+  const geoOptions=await page.evaluate(() => mapFixture.geoOptions)
+  assert.equal(geoOptions.noIpLocate,3)
+  assert.equal(geoOptions.panToLocation,false)
+  pass('explicit relocation has no IP fallback, uses provider GCJ-02 without a second conversion, and never selects the point')
   const input = page.locator('input[aria-label="搜索高德地点"]')
   assert.equal(await page.getByRole('button', { name: '搜索', exact: true }).count(), 0)
   await input.fill('慢湖')
@@ -291,7 +304,7 @@ try {
   await input.press('ArrowDown')
   assert.ok(await input.getAttribute('aria-activedescendant'))
   assert.equal(await confirmPoint.count(), 0)
-  assert.deepEqual(await page.evaluate(() => mapFixture.centers), [[119.5, 30.5]])
+  assert.deepEqual(await page.evaluate(() => mapFixture.centers), [entryPoint,[119.5,30.5]])
   await input.press('Enter')
   await confirmPoint.waitFor()
   assert.equal(await confirmPoint.isEnabled(), true)
@@ -338,34 +351,42 @@ try {
     'coordinate-less autocomplete terms resolve into selectable places, not invalid map coordinates'
   )
   const race = await setup()
+  await race.waitForFunction(() => mapFixture.centers.length === 1)
+  await race.getByRole('button',{name:'回到当前位置',exact:true}).click()
   await race.waitForFunction(() => mapFixture.geo.length === 1)
   await race.locator('.mobile-map__canvas').click()
   await race.evaluate(() => mapFixture.resolveGeo())
-  assert.deepEqual(await race.evaluate(() => mapFixture.centers), [])
-  await race.getByText('交互测试选点', { exact: true }).waitFor()
+  assert.deepEqual(await race.evaluate(() => mapFixture.centers), [entryPoint])
+  await race.locator('.map-selection').getByText('交互测试选点', { exact: true }).waitFor()
   await race.context().close()
-  pass('late automatic location cannot overwrite a user-selected point or move the map')
+  pass('late explicit relocation cannot overwrite a user-selected point or move the map')
   const wheelRace = await setup()
+  await wheelRace.waitForFunction(() => mapFixture.centers.length === 1)
+  await wheelRace.getByRole('button',{name:'回到当前位置',exact:true}).click()
   await wheelRace.waitForFunction(() => mapFixture.geo.length === 1)
   await wheelRace.locator('.mobile-map__canvas').dispatchEvent('wheel', { deltaY: 100 })
   await wheelRace.evaluate(() => mapFixture.resolveGeo())
-  assert.deepEqual(await wheelRace.evaluate(() => mapFixture.centers), [])
+  assert.deepEqual(await wheelRace.evaluate(() => mapFixture.centers), [entryPoint])
   const backgroundRace = await setup({ signedIn: true, pick: false })
+  await backgroundRace.waitForFunction(() => mapFixture.centers.length === 1)
+  await backgroundRace.getByRole('button',{name:'定位附近水域',exact:true}).click()
   await backgroundRace.waitForFunction(() => mapFixture.geo.length === 1)
   await backgroundRace.getByRole('button', { name: '返回上一页', exact: true }).click()
   await backgroundRace.waitForURL((url) => url.hash === '#/' || url.hash.startsWith('#/pages/home/'))
   await backgroundRace.evaluate(() => mapFixture.resolveGeo())
-  assert.deepEqual(await backgroundRace.evaluate(() => mapFixture.centers), [])
+  assert.deepEqual(await backgroundRace.evaluate(() => mapFixture.centers), [entryPoint])
   await wheelRace.context().close()
   await backgroundRace.context().close()
   pass(
-    'wheel interaction and navigating away prevent late GPS from moving or changing the hidden map'
+    'wheel interaction and navigating away prevent late relocation from moving or changing the hidden map'
   )
   const http = await setup({ insecure: true })
+  await http.getByRole('button',{name:'回到当前位置',exact:true}).click()
   await http.getByText('局域网 HTTP 无法获取当前位置。请使用 HTTPS，或搜索地点。').waitFor()
   assert.equal(await http.evaluate(() => mapFixture.geo.length), 0)
   assert.equal(await http.locator('.mobile-map__canvas').isVisible(), true)
   const denied = await setup({ denied: true })
+  await denied.getByRole('button',{name:'回到当前位置',exact:true}).click()
   await denied.getByText('定位权限已关闭。可在浏览器或系统设置中开启，也可以搜索地点。').waitFor()
   assert.equal(await denied.evaluate(() => mapFixture.geo.length), 0)
   await http.context().close()
@@ -617,15 +638,28 @@ try {
       '24px'
     )
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
-    assert.ok((await page.getByRole('option').boundingBox()).height >= 44)
+    const suggestion = page.getByRole('option')
+    const visibleSuggestion = await suggestion.evaluate((row) => {
+      const box = row.getBoundingClientRect()
+      const title = row.querySelector('.mobile-search__suggestion-label').getBoundingClientRect()
+      const hit = document.elementFromPoint(box.x + 24, box.y + 24)
+      return { height: box.height, titleContained: title.x >= box.x && title.right <= box.right + 1,
+        receivesPointer: row.contains(hit) }
+    })
+    assert.ok(visibleSuggestion.height >= 44)
+    assert.equal(visibleSuggestion.titleContained, true, 'Long suggestions must wrap within their row')
+    assert.equal(visibleSuggestion.receivesPointer, true, 'Suggestion must not be clipped by search ancestors')
     await page.screenshot({ path: resolve(output, `fixture-map-${width}.png`), fullPage: true })
+    await suggestion.click({ position: { x: 24, y: 24 } })
+    await confirmPoint.waitFor()
+    assert.equal(await confirmPoint.isEnabled(), true)
   }
   pass(
-    'suggestions fit 320/375/440/landscape/wide, dark mode and 150% text; targets remain at least 44px'
+    'suggestions fit 320/375/440/landscape/wide, dark mode and 150% text, wrap long titles and select through real pointer hits; targets remain at least 44px'
   )
   assert.equal(escaped.length, 0)
   assert.deepEqual(errors, [])
-  pass('zero external provider requests; fixture evidence is separate from real-map acceptance')
+  pass('provider requests stay intercepted; fixture evidence is separate from real-map acceptance')
   console.log(JSON.stringify({ passed: true, checks }, null, 2))
 } catch (error) {
   const failedPage = activePage && !activePage.isClosed() ? activePage : page
@@ -660,7 +694,7 @@ try {
 } finally {
   await writeFile(
     resolve(output, 'result.json'),
-    JSON.stringify({ checks, passed: !process.exitCode, escaped }, null, 2)
+    JSON.stringify({ checks, passed: !process.exitCode, escaped, errors, providerFixtureRequests, realGps: false, realMapTiles: false }, null, 2)
   )
   await browser.close()
 }

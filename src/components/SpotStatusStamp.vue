@@ -15,8 +15,14 @@ const theme = useAppearanceStore()
 .spot-status-stamp {
   display: block;
   flex: 0 0 auto;
+  /* #ifndef APP && VUE3-VAPOR */
   width: clamp(52px, 3.8rem, 76px);
   height: clamp(52px, 3.8rem, 76px);
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  width: 61px;
+  height: 61px;
+  /* #endif */
   transform: rotate(-14deg);
 }
 .spot-status-stamp__icon {

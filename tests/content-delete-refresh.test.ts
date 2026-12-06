@@ -12,7 +12,9 @@ function controller() {
   let deleted: (value: { type: string; id: string }) => void = () => {}
   const execute = (source: string, exports: unknown, modules: Record<string, unknown>) => runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     exports, require: (id: string) => { if (id.endsWith('.vue')) return {}; assert.ok(id in modules, id); return modules[id] },
-    defineOptions() {}, defineExpose() {}, uni: { getStorageSync: () => '' }
+    defineOptions() {}, defineExpose() {}, defineProps: () => ({}),
+    withDefaults: (props: object, defaults: object) => ({ ...defaults, ...props }),
+    uni: { getStorageSync: () => '' }
   })
   execute(readFileSync(new URL('../src/composables/useResource.ts', import.meta.url), 'utf8'), resource, {
     vue, '@mobile-core/latest-request': { createLatestRequest },

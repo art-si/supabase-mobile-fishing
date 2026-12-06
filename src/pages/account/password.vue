@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { nextTick, ref, shallowRef, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import AccountPhoneVerification from '@/components/AccountPhoneVerification.vue'
@@ -32,9 +32,8 @@ const passwordError = ref(''),
 const loading = ref(true),
   busy = ref(false),
   active = ref(false)
-let owner = '',
-  flow: ReturnType<typeof createAccountSecurityFlow> | undefined,
-  version = 0
+let owner = '', version = 0
+const flow = shallowRef<ReturnType<typeof createAccountSecurityFlow>>()
 let verifiedOwner = '',
   savingPassword = false
 let alive = true
@@ -43,8 +42,8 @@ watch(
   () => {
     if (!alive || loading.value || (savingPassword && auth.userId === verifiedOwner)) return
     version++
-    flow?.cancel()
-    flow = undefined
+    flow.value?.cancel()
+    flow.value = undefined
     password.value = ''
     confirmation.value = ''
     phone.value = ''
@@ -78,8 +77,8 @@ async function open() {
       phone.value = (await accountIdentity()).phone
     }
     if (current !== version) return
-    flow = createAccountSecurityFlow(owner, () => alive && current === version)
-    if (mode.value === 'set' && flow.useRecentVerification()) {
+    flow.value = createAccountSecurityFlow(owner, () => alive && current === version)
+    if (mode.value === 'set' && flow.value.useRecentVerification()) {
       verifiedOwner = owner
       step.value = 2
     }
@@ -91,7 +90,7 @@ async function open() {
 }
 onShow(() => {
   active.value = true
-  if (!flow && step.value !== 3) void open()
+  if (!flow.value && step.value !== 3) void open()
 })
 onHide(() => {
   active.value = false
@@ -101,19 +100,19 @@ onHide(() => {
 onUnload(() => {
   alive = false
   version++
-  flow?.cancel()
-  flow = undefined
+  flow.value?.cancel()
+  flow.value = undefined
   password.value = ''
   confirmation.value = ''
   phone.value = ''
   step.value = 1
 })
 async function send(number: string) {
-  if (flow) await flow.send(number)
+  if (flow.value) await flow.value.send(number)
 }
 async function verify(number: string, token: string) {
-  if (!flow) throw new ApiError('请重新打开页面后重试', 0, 'ACCOUNT_FLOW_EXPIRED')
-  verifiedOwner = await flow.verify(number, token)
+  if (!flow.value) throw new ApiError('请重新打开页面后重试', 0, 'ACCOUNT_FLOW_EXPIRED')
+  verifiedOwner = await flow.value.verify(number, token)
 }
 async function verified() {
   busy.value = false
@@ -124,7 +123,7 @@ async function verified() {
   await revealControl('new-password')
 }
 async function save() {
-  if (busy.value || !flow) return
+  if (busy.value || !flow.value) return
   let secret = password.value,
     repeated = confirmation.value
   // #ifdef H5
@@ -150,7 +149,7 @@ async function save() {
     identifier = phone.value
   const isCurrent = () => alive && current === version && auth.userId === verifiedOwner
   try {
-    await flow.setPassword(secret)
+    await flow.value.setPassword(secret)
     if (isCurrent()) {
       await saveLoginMemory(
         { identifier, password: secret, owner: verifiedOwner },
@@ -167,8 +166,8 @@ async function save() {
     if (alive) {
       error.value = errorText(e)
       if (e instanceof ApiError && e.code === 'PHONE_PROOF_EXPIRED') {
-        flow.cancel()
-        flow = undefined
+        flow.value?.cancel()
+        flow.value = undefined
         step.value = 1
       }
     }
@@ -190,19 +189,19 @@ function done() {
     :confirm-back="async () => !busy"
   >
     <view class="fishing-content account-content">
-      <text v-if="loading" class="caption" role="status">正在准备验证…</text>
+      <text v-if="loading" class="caption account-section account-caption" role="status">正在准备验证…</text>
       <template v-else-if="step === 3">
-        <view class="account-heading" role="status"
+        <view class="account-heading account-section" role="status"
           ><text class="account-title" role="heading" aria-level="1">密码已设置</text
           ><text class="account-description"
             >已登录当前账号。下次可使用手机号和新密码，也可继续用短信登录。</text
           ></view
         >
-        <text class="caption">为保护账号，其他设备需要重新登录。</text>
-        <MobileAction class="primary" @click="done">完成</MobileAction>
+        <text class="caption account-section account-caption">为保护账号，其他设备需要重新登录。</text>
+        <MobileAction class="primary account-section" @click="done">完成</MobileAction>
       </template>
       <template v-else>
-        <view class="account-heading"
+        <view class="account-heading account-section"
           ><text v-if="!fromLogin" class="account-step">{{
             step === 1 ? '1 / 2 · 确认本人' : '2 / 2 · 设置密码'
           }}</text
@@ -217,7 +216,7 @@ function done() {
                 : '设置后可用手机号和密码登录，无需每次获取短信。'
           }}</text></view
         >
-        <AccountPhoneVerification
+        <AccountPhoneVerification class="account-section"
           v-if="step === 1 && flow"
           v-model="phone"
           :readonly-phone="mode === 'set'"
@@ -226,47 +225,59 @@ function done() {
           @verified="verified"
           @busy="busy = $event"
         />
-        <view v-if="step === 2" class="account-form">
-          <MobileField
-            ref="passwordControl"
-            v-model="password"
-            field="new-password"
-            label="新密码"
-            placeholder="请输入新密码"
-            hint="8–64 位，包含字母和数字"
-            :maxlength="128"
-            autocomplete="new-password"
-            password
-            allow-password-reveal
-            :error="passwordError"
-            :focus="focused === 'new-password'"
-            :disabled="busy"
-            @confirm="focused = 'confirm-password'"
-            required
-          />
-          <MobileField
-            ref="confirmationControl"
-            v-model="confirmation"
-            field="confirm-password"
-            label="确认新密码"
-            placeholder="再次输入新密码"
-            :maxlength="128"
-            autocomplete="new-password"
-            password
-            allow-password-reveal
-            :error="confirmationError"
-            :focus="focused === 'confirm-password'"
-            :disabled="busy"
-            @confirm="save"
-            required
-          />
-          <MobileCheckbox
-            v-model="remember"
-            :aria-label="rememberLabel"
-            :disabled="busy"
-            checked-color="var(--lake)"
-            unchecked-color="var(--reed)"
-          ><text class="caption">{{ rememberLabel }}</text></MobileCheckbox>
+        <view v-if="step === 2" class="account-form account-section">
+          <view class="account-form-item">
+            <MobileField
+              ref="passwordControl"
+              v-model="password"
+              field="new-password"
+              label="新密码"
+              placeholder="请输入新密码"
+              hint="8–64 位，包含字母和数字"
+              :maxlength="128"
+              autocomplete="new-password"
+              password
+              allow-password-reveal
+              :error="passwordError"
+              :focus="focused === 'new-password'"
+              :disabled="busy"
+              @confirm="focused = 'confirm-password'"
+              :show-required-mark="false"
+              surface
+              no-bottom-space
+              required
+            />
+          </view>
+          <view class="account-form-item">
+            <MobileField
+              ref="confirmationControl"
+              v-model="confirmation"
+              field="confirm-password"
+              label="确认新密码"
+              placeholder="再次输入新密码"
+              :maxlength="128"
+              autocomplete="new-password"
+              password
+              allow-password-reveal
+              :error="confirmationError"
+              :focus="focused === 'confirm-password'"
+              :disabled="busy"
+              @confirm="save"
+              :show-required-mark="false"
+              surface
+              no-bottom-space
+              required
+            />
+          </view>
+          <view class="account-form-item">
+            <MobileCheckbox
+              v-model="remember"
+              :aria-label="rememberLabel"
+              :disabled="busy"
+              checked-color="var(--lake)"
+              unchecked-color="var(--reed)"
+            ><text class="caption account-caption">{{ rememberLabel }}</text></MobileCheckbox>
+          </view>
           <MobileAction class="primary" :disabled="busy" @click="save">{{
             busy
               ? '正在保存…'
@@ -277,9 +288,9 @@ function done() {
                   : '保存密码并登录'
           }}</MobileAction>
         </view>
-        <text v-if="error" class="error" role="alert">{{ error }}</text>
-        <MobileAction v-if="!flow" class="secondary" @click="open">重新验证</MobileAction>
-        <text v-if="step === 1" class="caption">{{
+        <text v-if="error" class="error account-section" role="alert">{{ error }}</text>
+        <MobileAction v-if="!flow" class="secondary account-section" @click="open">重新验证</MobileAction>
+        <text v-if="step === 1" class="caption account-section account-caption">{{
           mode === 'set'
             ? '验证码仅用于确认本人身份。'
             : '仅用于验证已有账号。首次使用，请返回短信登录。'

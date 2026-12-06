@@ -21,7 +21,16 @@ export function isLiveConfig(code) {
   const literal = code.match(/\bsupabaseUrl\s*:\s*(["'])([^"']+)\1\s*(?=[,}])/)
   if (literal) return literal[2] === confirmedProjectUrl
   const normalized = code.match(/\bsupabaseUrl\s*:\s*\(\s*(["'])([^"']*)\1\s*\|\|\s*(["'])([^"']+)\3\s*\)\.replace\(\/\\\/\$\/\s*,\s*(["'])\5\)\s*(?=[,}])/)
-  return !!normalized && normalized[4] === confirmedProjectUrl && (normalized[2] || normalized[4]).replace(/\/$/, '') === confirmedProjectUrl
+  if (normalized)
+    return normalized[4] === confirmedProjectUrl && (normalized[2] || normalized[4]).replace(/\/$/, '') === confirmedProjectUrl
+
+  const fromEnv = code.match(/\bsupabaseUrl\s*:\s*([\w$]+)\.VITE_SUPABASE_URL\.replace\(\/\\\/\$\/\s*,\s*(["'])\2\)\s*(?=[,}])/)
+  if (!fromEnv) return false
+  const binding = fromEnv[1].replace(/\$/g, '\\$')
+  const declarations = [...code.matchAll(new RegExp(`(?:\\b(?:const|let|var)\\s+|,)\\s*${binding}\\s*=\\s*\\{([^{}]+)\\}`, 'g'))]
+  if (declarations.length !== 1) return false
+  const url = declarations[0][1].match(/\bVITE_SUPABASE_URL\s*:\s*(["'])([^"']+)\1\s*(?=,|$)/)?.[2]
+  return url?.replace(/\/$/, '') === confirmedProjectUrl
 }
 
 export function miniappConfigIssues({ env, manifest, project, app, compiledConfig }) {

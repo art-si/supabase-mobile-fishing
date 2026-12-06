@@ -11,7 +11,7 @@ import { catchField, freshCatch, MAX_TRIP_CATCHES, validateCatches } from '@/dom
 import type { CatchDraft } from '@/domain/models'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const rows = defineModel<CatchDraft[]>({ default: () => [] })
-const props = defineProps<{ errors: Record<string, string>; disabled?: boolean }>()
+const props = defineProps<{ errors: Record<string, string>; disabled?: boolean; scrollBodyId?: string }>()
 const localErrors = ref<Record<string, string>>({})
 const touched = ref<Record<string, boolean>>({})
 const removed = ref<{ row: CatchDraft; index: number }>()
@@ -44,7 +44,7 @@ function remove(index: number) {
   localErrors.value = validateCatches(rows.value)
   const neighbour = rows.value[Math.min(index, rows.value.length - 1)]
   void revealControl(neighbour ? `catch-remove-${neighbour.id}` : 'trip-catches-undo', {
-    nativeScope
+    nativeScope, scrollBodyId: props.scrollBodyId
   })
 }
 function undo() {
@@ -144,12 +144,26 @@ function undo() {
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
+/* #ifndef APP && VUE3-VAPOR */
 .trip-catches__numbers {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
   gap: 16px;
 }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.trip-catches__numbers {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.trip-catches__numbers .mobile-field { flex: 1 1 128px; min-width: 0; }
+/* #endif */
 .trip-catches__weight {
+  /* #ifdef APP && VUE3-VAPOR */
+  flex-basis: 100%;
+  /* #endif */
   grid-column: 1 / -1;
 }
 .trip-catches .text-action {

@@ -225,7 +225,7 @@ const code = (page) => page.locator('input[aria-label="短信验证码"]')
 const consent = (page) => page.getByRole('checkbox', { name: '同意用户协议与隐私说明' })
 const send = (page) => page.locator('.login-send')
 const login = (page) =>
-  page.getByRole('button', { name: /^(登录 \/ 注册|正在登录…|\d+ 秒后重试)$/ })
+  page.locator('.login-actions .primary')
 const requests = (state, path) =>
   state.requests.filter((request) => request.path === '/auth/v1/' + path)
 async function fill(page, token = '123456', agree = true) {
@@ -322,7 +322,9 @@ async function loginTypeFloor(page, name) {
   }
 }
 async function noEmptyHeading(page) {
-  const headings = await page.getByRole('heading').allTextContents()
+  // Vapor's uni-input wrapper exposes tagName INPUT without HTMLInputElement.type.
+  // Query the page's explicit roles instead of inferring roles from SDK wrappers.
+  const headings = await page.locator('[role="heading"]').allTextContents()
   assert.ok(headings.length > 0, 'page needs an accessible heading')
   assert.ok(
     headings.every((text) => text.trim()),
@@ -410,7 +412,8 @@ async function contactAndLegal(page, context, state) {
   ]) {
     await page.getByRole('button', { name: label, exact: true }).click()
     await page.waitForURL('**/pages/settings/legal?type=' + type)
-    await page.locator('.legal-section').first().waitFor()
+    await page.locator('.legal-reading').waitFor()
+    assert.match(await page.locator('.legal-reading').innerText(), /个人信息/)
     assert.doesNotMatch(await page.locator('uni-page').last().innerText(), /运营者：|版本日期|869123771/)
     await page.getByRole('button', { name: '返回上一页', exact: true }).last().click()
     await page.waitForURL('**/#/pages/login/index')
@@ -460,17 +463,21 @@ try {
   await check('short-login-link', async ({ page }) => {
     const login = page.getByRole('button', { name: '先逛逛', exact: true })
     const query = '?from=fish%2Fhome&tag=1&tag=2'
-    const canonical = `${base}/#/pages/login/index${query}`
+    const canonical = (url) => {
+      const route = new URL(url.hash.slice(1), base)
+      return route.pathname === '/pages/login/index' &&
+        JSON.stringify([...route.searchParams]) === JSON.stringify([['from', 'fish/home'], ['tag', '1'], ['tag', '2']])
+    }
     await page.goto('about:blank')
     await page.goto(`${base}/#/login${query}`)
-    await page.waitForURL((url) => url.href === canonical)
+    await page.waitForURL(canonical)
     await login.waitFor()
 
     await page.getByRole('button', { name: '隐私说明', exact: true }).click()
     await page.waitForURL((url) => url.hash.startsWith('#/pages/settings/legal'))
     const previous = page.url()
     await page.goto(`${base}/#/login/${query}`)
-    await page.waitForURL((url) => url.href === canonical)
+    await page.waitForURL(canonical)
     await login.waitFor()
     await page.goBack()
     assert.equal(page.url(), previous)
@@ -748,7 +755,7 @@ try {
         assert.equal(await isDisabled(send(page)), true)
         assert.equal(await isDisabled(login(page)), true)
         for (const label of ['用户协议', '隐私说明']) {
-          const action = page.getByRole('button', { name: label, exact: true })
+          const action = page.locator(label === '用户协议' ? '.login-terms-link' : '.login-privacy-link')
           assert.equal(
             await isDisabled(action),
             true,
@@ -806,7 +813,7 @@ try {
         await poll(() => requests(state, 'verify').length === 1, 'verify request missing')
         assert.equal(await isDisabled(login(page)), true)
         for (const label of ['用户协议', '隐私说明']) {
-          const action = page.getByRole('button', { name: label, exact: true })
+          const action = page.locator(label === '用户协议' ? '.login-terms-link' : '.login-privacy-link')
           assert.equal(await isDisabled(action), true)
           await action.dispatchEvent('click')
         }

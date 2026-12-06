@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch, onBeforeUnmount } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileActionPair from '@mobile-core/components/MobileActionPair.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import { getStaticPreview } from '@/services/amap'
 import { errorText } from '@/domain/rules'
 import { useAuthStore } from '@/stores/auth'
 import type { MapPreviewTarget } from '@/domain/map'
 import noFishingPin from '@/brand/no-fishing-pin.png'
+// #ifdef APP && VUE3-VAPOR
+import { inject } from 'vue'
+import { systemInsetsKey, useSystemInsets } from '@mobile-core/system-insets'
+const insets = inject(systemInsetsKey, useSystemInsets, true)
+const stage = shallowRef<{ getBoundingClientRect?: () => { width: number } }>()
+const nativeHeight = ref(160)
+// #endif
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = withDefaults(
   defineProps<{ target: MapPreviewTarget; area?: boolean; automatic?: boolean; prohibited?: boolean }>(),
@@ -20,8 +28,22 @@ const auth = useAuthStore(),
   loading = ref(false),
   requestedZoom = ref(14)
 const frames = computed(() => [preview.value, candidate.value].filter((frame) => !!frame))
+// #ifdef APP && VUE3-VAPOR
+watch([stage, preview, () => insets.value['--mobile-window-width']], () => {
+  const width = stage.value?.getBoundingClientRect?.().width
+  if (width && width > 0) nativeHeight.value = Math.round(width * 9 / 16)
+}, { flush: 'post' })
+// #endif
 const maxZoom = computed(() => props.area ? 11 : 17)
 const circle = computed(() => 'radiusM' in props.target && !!props.target.radiusM)
+const stageStyle = computed(() => {
+  // #ifdef APP && VUE3-VAPOR
+  return { height: nativeHeight.value + 'px' }
+  // #endif
+  // #ifndef APP && VUE3-VAPOR
+  return undefined
+  // #endif
+})
 let version = 0,
   disposed = false
 async function load(zoom = requestedZoom.value) {
@@ -86,7 +108,7 @@ onBeforeUnmount(() => {
         circle ? '圈选范围' : area ? '大致位置' : '位置预览'
       }}</text>
     </view>
-    <view v-if="preview || loading" class="static-map-stage" :aria-busy="loading || undefined">
+    <view v-if="preview || loading" ref="stage" class="static-map-stage mobile-stack-item--tight" :style="stageStyle" :aria-busy="loading || undefined">
       <image
         v-for="frame in frames"
         :key="frame.request"
@@ -108,47 +130,58 @@ onBeforeUnmount(() => {
       <image v-if="preview?.prohibited" class="static-map-pin" :src="noFishingPin" mode="aspectFit" aria-label="禁钓点位" />
       <text v-if="loading && !preview" class="caption" role="status">正在读取高德静态地图…</text>
     </view>
-    <view v-if="preview" class="mobile-action-group static-map-actions">
-      <MobileAction
-        class="secondary"
-        :disabled="!canZoom(-1)"
-        aria-label="缩小静态地图"
-        @click="changeZoom(-1)"
-        >缩小</MobileAction
-      >
-      <MobileAction
-        class="secondary"
-        :disabled="!canZoom(1)"
-        aria-label="放大静态地图"
-        @click="changeZoom(1)"
-        >放大</MobileAction
-      >
-    </view>
-    <text v-if="preview && loading" class="caption" role="status">正在更新地图…</text>
+    <MobileActionPair v-if="preview" class="static-map-actions mobile-stack-item--tight">
+      <template #leading>
+        <MobileAction
+          class="secondary"
+          block
+          :disabled="!canZoom(-1)"
+          aria-label="缩小静态地图"
+          @click="changeZoom(-1)"
+          >缩小</MobileAction
+        >
+      </template>
+      <template #trailing>
+        <MobileAction
+          class="secondary"
+          block
+          :disabled="!canZoom(1)"
+          aria-label="放大静态地图"
+          @click="changeZoom(1)"
+          >放大</MobileAction
+        >
+      </template>
+    </MobileActionPair>
+    <text v-if="preview && loading" class="caption mobile-stack-item--tight" role="status">正在更新地图…</text>
     <MobileLoadError
       v-if="error"
+      class="mobile-stack-item--tight"
       :title="preview ? '未能更新地图' : '静态地图暂不可用'"
       :message="preview ? '仍可查看上一次的地图。' + error : error"
       @retry="load()"
     />
-    <MobileAction v-else-if="!preview && !loading" class="secondary" @click="load()">{{
+    <MobileAction v-else-if="!preview && !loading" class="secondary mobile-stack-item--tight" @click="load()">{{
       auth.signedIn ? '加载静态地图' : '登录后查看地图'
     }}</MobileAction>
-    <text class="caption"
+    <text class="caption mobile-stack-item--tight"
       >高德提供底图 · 图片不能拖动选点{{
         area ? '，不代表实际下竿位置' : ''
       }}。完整保留地图标识，不作为可钓或通行依据。</text
     >
-    <text v-if="circle" class="caption">圈线仅是钓友圈选的参考范围，不代表法定禁钓边界。</text>
+    <text v-if="circle" class="caption mobile-stack-item--tight">圈线仅是钓友圈选的参考范围，不代表法定禁钓边界。</text>
   </view>
 </template>
 <style scoped>
 .static-map-stage {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   width: 100%;
+  /* #ifndef APP && VUE3-VAPOR */
   aspect-ratio: 16 / 9;
+  /* #endif */
   background: var(--inset);
   border: 1px solid var(--line);
   overflow: hidden;
@@ -156,7 +189,8 @@ onBeforeUnmount(() => {
 }
 .static-map-image {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
   width: 100%;
   height: 100%;
 }

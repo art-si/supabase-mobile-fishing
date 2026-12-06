@@ -1,5 +1,11 @@
 import { mapLinks, type MapProvider, type MapLinkPlace } from '@mobile-core/map-links'
+// #ifdef APP && VUE3-VAPOR
+import { openNativeMapLink } from '@mobile-core/native-map-links'
+// #endif
 export async function openPlaceMap(provider: MapProvider, place: MapLinkPlace, webOnly = false) {
+  // #ifdef APP && VUE3-VAPOR
+  return openNativeMapLink(provider, place, webOnly)
+  // #endif
   // #ifdef H5
   const ios =
     /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -14,7 +20,7 @@ export async function openPlaceMap(provider: MapProvider, place: MapLinkPlace, w
   window.open(urls.web, '_blank', 'noopener,noreferrer')
   return 'web' as const
   // #endif
-  // #ifndef H5
+  // #ifdef MP-WEIXIN
   const nativeUrls = mapLinks(provider, place)
   await new Promise<void>((resolve, reject) =>
     uni.setClipboardData({

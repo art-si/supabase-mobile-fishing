@@ -1,5 +1,6 @@
 <script setup lang="ts">
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
+const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVisible: true })
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { onHide, onShow } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -8,6 +9,7 @@ import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
+import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import { distanceMeters } from '@mobile-core/coordinates'
@@ -303,6 +305,15 @@ const cards = computed(() => {
     distance(left) - distance(right) || right.score - left.score)
   return rows.map((row, index) => ({ ...row, rank: index < 3 && likes(row) ? index + 1 : undefined }))
 })
+const listRevision = ref(0)
+// #ifdef APP-HARMONY && VUE3-VAPOR
+// Remount the Harmony list when existing positions change. An unchanged prefix
+// keeps native cards mounted during pagination and summary-only updates.
+watch(() => cards.value.map(card => card.spot.id), (next, previous) => {
+  if (next.some((id, index) => index < previous.length && id !== previous[index]))
+    listRevision.value++
+})
+// #endif
 watch([() => cards.value.length, () => data.value.next, loading, more.busy], ([count, next]) => {
   if (!count && next && !more.error.value) void loadMore()
 })
@@ -319,14 +330,14 @@ function search(value: string) {
 defineExpose({ refresh, reachBottom })
 </script>
 <template>
-  <view class="stack">
-    <MobileEmptyState v-if="!canSearch" icon="location" :title="locationTitle" :description="locationDescription">
-      <view class="spots-location-actions">
+  <view v-if="props.panelVisible" class="stack">
+    <MobileEmptyState show-actions v-if="!canSearch" icon="location" :title="locationTitle" :description="locationDescription">
+      <MobileControlRow class="spots-location-actions" :field-basis="128" :action-basis="128" :field-grow="1" :action-grow="1" :gap="8" stretch>
         <MobileAction :class="outsideCoverage ? 'primary' : 'secondary'"
           @click="uni.navigateTo({ url: '/pages/map/search' })">按地名搜索</MobileAction>
-        <MobileAction :class="outsideCoverage ? 'secondary' : 'primary'" :disabled="locating"
-          @click="relocate">重新定位</MobileAction>
-      </view>
+        <template #action><MobileAction :class="outsideCoverage ? 'secondary' : 'primary'" :disabled="locating"
+          @click="relocate">重新定位</MobileAction></template>
+      </MobileControlRow>
     </MobileEmptyState>
     <template v-else>
       <MobileSearch
@@ -341,6 +352,7 @@ defineExpose({ refresh, reachBottom })
       />
       <MobileSegmented
         v-model="type"
+        class="mobile-stack-item"
         label="水域类型"
         :options="[
           { value: '', label: '全部' },
@@ -349,16 +361,21 @@ defineExpose({ refresh, reachBottom })
           { value: '钓场', label: '钓场' }
         ]"
       />
-      <MobileLoadError v-if="error" title="钓位暂未加载" :message="error" @retry="refresh" />
-      <MobileSkeleton v-if="readingSpots && !cards.length" label="正在读取钓位…" />
-      <SpotCard v-for="card in cards" :key="card.spot.id" :spot="card.spot"
-        :labels="card.labels" :lead="card.lead" :place="card.place" :source-address="card.sourceAddress"
-        :related-sources="card.relatedSources" :lead-evidence="card.leadEvidence" :lead-verified-at="card.leadVerifiedAt"
-        :catch-frame="card.catchFrame" :location-scope="card.locationScope"
-        :interactive="Boolean(card.lead) || ('audience' in card.spot && card.spot.audience === 'public' && card.spot.status === 'published')"
-        :community="card.community" :rank="card.rank" :busy="communityBusy.has(card.target)"
-        @react="kind => react(card.target, kind)" @comments="openComments(card.target, card.spot.name)" />
+      <MobileLoadError v-if="error" class="mobile-stack-item" title="钓位暂未加载" :message="error" @retry="refresh" />
+      <MobileSkeleton v-if="readingSpots && !cards.length" class="mobile-stack-item" label="正在读取钓位…" />
+      <view v-else-if="cards.length > 0" :key="listRevision" class="stack mobile-stack-item">
+        <view v-for="(card, index) in cards" :key="card.spot.id" :class="{ 'mobile-stack-item': index > 0 }">
+          <SpotCard :spot="card.spot"
+            :labels="card.labels" :lead="card.lead" :place="card.place" :source-address="card.sourceAddress"
+            :related-sources="card.relatedSources" :lead-evidence="card.leadEvidence" :lead-verified-at="card.leadVerifiedAt"
+            :catch-frame="card.catchFrame" :location-scope="card.locationScope"
+            :interactive="Boolean(card.lead) || ('audience' in card.spot && card.spot.audience === 'public' && card.spot.status === 'published')"
+            :community="card.community" :rank="card.rank" :busy="communityBusy.has(card.target)"
+            @react="kind => react(card.target, kind)" @comments="openComments(card.target, card.spot.name)" />
+        </view>
+      </view>
       <MobileListFooter
+        class="mobile-stack-item"
         :loading="more.busy.value || (readingSpots && !!cards.length && !more.error.value)"
         :error="more.error.value"
         :can-load-more="!!data.next && !loading && !error && query.trim() === submitted.trim()"
@@ -371,6 +388,7 @@ defineExpose({ refresh, reachBottom })
       <SpotCommentsSheet v-model="commentsOpen" :target="commentTarget.id" :title="commentTarget.title"
         @summary="updateCommunity" />
       <FishingEmptyState
+        class="mobile-stack-item"
         v-if="!readingSpots && !more.busy.value && !error && !cards.length && !data.next"
         icon="location"
         :title="hasFilters ? '没有匹配的钓位' : '附近暂无钓位'"
@@ -381,9 +399,7 @@ defineExpose({ refresh, reachBottom })
 </template>
 <style scoped>
 .spots-location-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
-  gap: var(--fishing-gap-small);
-  width: min(100%, 20rem);
+  width: 100%;
+  max-width: 320px;
 }
 </style>

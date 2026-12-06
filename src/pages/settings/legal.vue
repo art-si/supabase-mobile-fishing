@@ -3,9 +3,13 @@ import { computed, ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
-import { PRIVACY_SECTIONS, TERMS_SECTIONS } from '@/domain/legal'
+import MobileDocument from '@mobile-core/components/MobileDocument.vue'
+import type { MobileDocumentReference } from '@mobile-core/document-content'
+import { privacyNoticeForPage, TERMS_SECTIONS } from '@/domain/legal'
+import { openExternalPage } from '@/platforms/open-external-page'
 
 const pageType = ref<'privacy' | 'terms' | 'contact'>('privacy')
+const privacyPlatform = ref<string>()
 const title = computed(
   () =>
     ({
@@ -14,7 +18,21 @@ const title = computed(
       contact: '联系与反馈'
     })[pageType.value]
 )
-const sections = computed(() => (pageType.value === 'terms' ? TERMS_SECTIONS : PRIVACY_SECTIONS))
+const privacyNotice = computed(() => privacyNoticeForPage(privacyPlatform.value))
+const sections = computed(() => (pageType.value === 'terms' ? TERMS_SECTIONS : privacyNotice.value.sections))
+const feedback = ref(''), failedReference = ref('')
+
+async function openReference(reference: MobileDocumentReference) {
+  feedback.value = ''
+  failedReference.value = ''
+  try {
+    const result = await openExternalPage(reference.url)
+    if (result === 'copied') feedback.value = '链接已复制，可在浏览器打开。'
+  } catch {
+    feedback.value = '未能打开链接，可长按下方网址复制后在浏览器查看。'
+    failedReference.value = reference.url
+  }
+}
 
 function openContact() {
   uni.redirectTo({ url: '/pages/contact/index' })
@@ -23,47 +41,29 @@ function openContact() {
 onLoad((options) => {
   const type = options?.type
   pageType.value = type === 'terms' || type === 'contact' ? type : 'privacy'
+  privacyPlatform.value = pageType.value === 'privacy' ? options?.platform : undefined
   if (pageType.value === 'contact') openContact()
 })
 </script>
 
 <template>
-  <FishingShell :title="title" back without-location>
+  <FishingShell :title="title" back without-location without-privacy>
     <view class="fishing-content stack legal-page">
       <MobileAction v-if="pageType === 'contact'" class="secondary" @click="openContact">打开联系与反馈</MobileAction>
       <view v-else class="panel legal-reading">
-        <view v-for="section in sections" :key="section.title" class="legal-section">
-          <text class="heading" role="heading" aria-level="2">{{ section.title }}</text>
-          <text v-for="paragraph in section.paragraphs" :key="paragraph" class="body" selectable>{{
-            paragraph
-          }}</text>
-        </view>
+        <MobileDocument :sections="sections" :updated-label="pageType === 'privacy' ? privacyNotice.updatedLabel : undefined" @open-reference="openReference" />
       </view>
+      <text v-if="feedback" class="legal-feedback" role="status" aria-live="polite">{{ feedback }}</text>
+      <text v-if="failedReference" class="legal-feedback" selectable>{{ failedReference }}</text>
     </view>
   </FishingShell>
 </template>
 
 <style scoped>
-.legal-reading {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-
-.legal-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.legal-page .body {
-  font-size: var(--mobile-type-body, 16px);
-  line-height: 1.8;
-  overflow-wrap: anywhere;
-}
-
-.legal-page .heading {
-  font-size: var(--fishing-heading-size);
+.legal-feedback {
+  color: var(--muted);
+  font-size: var(--mobile-type-label, 13px);
+  line-height: 1.5;
 }
 
 .legal-page {

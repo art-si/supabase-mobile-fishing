@@ -148,9 +148,10 @@ onUnload(() => {
         <template v-if="review">
           <view v-if="items.length" class="panel">
             <MobileAction
-              v-for="item in items"
+              v-for="(item, index) in items"
               :key="item.id"
               class="list-row report-queue__row"
+              :class="{ 'report-queue__row--divided': index < items.length - 1 }"
               :aria-label="`处理举报：${item.title || reportTypeLabels[item.type]}`"
               @click="uni.navigateTo({ url: `/pages/content-report/detail?id=${item.id}` })"
             >
@@ -166,32 +167,34 @@ onUnload(() => {
           </view>
         </template>
         <template v-else>
-          <view v-for="item in items" :key="item.id" class="panel content-report-record">
+          <view v-for="item in items" :key="item.id" class="panel content-report-record mobile-stack-item">
             <view class="content-report-record__header">
               <view class="content-report-record__state">
                 <text class="badge" :class="{ 'badge--warm': item.status === 'pending' }">{{ reportStatusLabels[item.status] }}</text>
-                <text class="caption">{{ reportTypeLabels[item.type] }}</text>
+                <text class="caption content-report-record__type">{{ reportTypeLabels[item.type] }}</text>
               </view>
               <text class="caption">{{ relativeTime(item.created_at) }}</text>
             </view>
-            <text v-if="item.title && item.title !== reportTypeLabels[item.type]" class="name report-text">{{ item.title }}</text>
-            <view class="stack stack--tight">
+            <text v-if="item.title && item.title !== reportTypeLabels[item.type]" class="name report-text content-report-record__title">{{ item.title }}</text>
+            <view class="stack stack--tight content-report-record__reason">
               <text class="caption">问题说明</text>
-              <text class="body report-text">{{ item.reason }}</text>
+              <text class="body report-text mobile-stack-item--tight">{{ item.reason }}</text>
             </view>
             <view v-if="item.resolution" class="stack stack--tight content-report-record__resolution">
               <view class="content-report-record__header">
                 <text class="caption">处理说明</text>
                 <text class="caption">{{ relativeTime(item.resolved_at || '') }}</text>
               </view>
-              <text class="body report-text">{{ item.resolution }}</text>
+              <text class="body report-text mobile-stack-item--tight">{{ item.resolution }}</text>
             </view>
           </view>
         </template>
-        <MobileListFooter :loading="loadingMore" :error="moreError"
-          :can-load-more="!!next && !loading && !error" :finished="!next && !loading && !error"
-          :count="items.length" loading-label="正在加载更多举报记录…"
-          error-title="更多举报记录暂未加载" @more="load(true)" />
+        <view v-if="loadingMore || moreError || (!loading && !error && (next || items.length))" class="mobile-stack-item">
+          <MobileListFooter :loading="loadingMore" :error="moreError"
+            :can-load-more="!!next && !loading && !error" :finished="!next && !loading && !error"
+            :count="items.length" loading-label="正在加载更多举报记录…"
+            error-title="更多举报记录暂未加载" @more="load(true)" />
+        </view>
         <MobileSkeleton v-if="loading && !loadingMore" label="正在读取举报记录…" />
         <FishingEmptyState
           v-else-if="!items.length && !error && !next"
@@ -207,8 +210,8 @@ onUnload(() => {
             review ? '这里处理社区内容和钓位纠错。' : '发现问题，可在鱼情或钓位详情提交说明。'
           "
         />
-        <text class="caption">社区举报与水域线索上报相互独立，不代表已向政府部门报案。</text>
-        <text v-if="items.some((item) => item.status !== 'pending')" class="caption"
+        <text class="caption mobile-stack-item">社区举报与水域线索上报相互独立，不代表已向政府部门报案。</text>
+        <text v-if="items.some((item) => item.status !== 'pending')" class="caption mobile-stack-item"
           >处理结果记录当时的决定，不代表内容当前状态。</text
         >
       </template>
@@ -233,7 +236,7 @@ onUnload(() => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--fishing-gap-small);
 }
 .content-report-record__resolution {
   border-top: 1px solid var(--line);
@@ -254,9 +257,15 @@ onUnload(() => {
   color: var(--ink);
   text-align: start;
 }
-.report-queue__row.mobile-action:not(:last-child) { border-bottom: 1px solid var(--line); }
+.report-queue__row--divided.mobile-action { border-bottom: 1px solid var(--line); }
 .report-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* #ifdef APP && VUE3-VAPOR */
+.content-report-record__title,
+.content-report-record__reason,
+.content-report-record__resolution { margin-top: 14px; }
+.content-report-record__type { margin-left: var(--fishing-gap-small); }
+/* #endif */
 </style>

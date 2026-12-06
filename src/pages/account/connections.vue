@@ -144,15 +144,15 @@ async function unlink() {
 <template>
   <FishingShell title="第三方账号" back narrow>
     <view class="fishing-content account-content">
-      <text v-if="loading" class="caption" role="status">正在读取账号绑定…</text>
-      <MobileAction v-else-if="!auth.signedIn" class="primary" @click="auth.requireLogin()">登录后管理绑定</MobileAction>
+      <text v-if="loading" class="caption account-section account-caption" role="status">正在读取账号绑定…</text>
+      <MobileAction v-else-if="!auth.signedIn" class="primary account-section" @click="auth.requireLogin()">登录后管理绑定</MobileAction>
       <template v-else>
-        <text v-if="!canBind && accounts.some(row => row.available)" class="caption">绑定请在钓友集网页版完成。</text>
-        <view v-if="accounts.length" class="account-list">
-          <view v-for="account in accounts" :key="account.platform" class="list-row connection-row">
-            <view class="account-row-copy">
+        <text v-if="!canBind && accounts.some(row => row.available)" class="caption account-section account-caption">绑定请在钓友集网页版完成。</text>
+        <view v-if="accounts.length" class="account-list account-section">
+          <view v-for="(account, index) in accounts" :class="{ 'account-row--last': index === accounts.length - 1 }" :key="account.platform" class="list-row connection-row account-row">
+            <view class="account-row-copy connection-row-copy">
               <text class="name">{{ platforms[account.platform] }}</text>
-              <text class="caption">{{ account.boundAt ? '已绑定' : account.available ? '未绑定' : '暂不可绑定' }}</text>
+              <text class="caption account-caption account-row-value">{{ account.boundAt ? '已绑定' : account.available ? '未绑定' : '暂不可绑定' }}</text>
             </view>
             <MobileAction v-if="account.boundAt" class="text-action" :aria-label="'解绑' + platforms[account.platform]"
               :disabled="busy" @click="askUnlink(account.platform)">解绑</MobileAction>
@@ -160,8 +160,8 @@ async function unlink() {
               :aria-label="'绑定' + platforms[account.platform]" :disabled="busy" @click="bind(account.platform)">绑定</MobileAction>
           </view>
         </view>
-        <text v-if="notice" class="caption" role="status">{{ notice }}</text>
-        <MobileLoadError v-if="error && !busy" title="账号绑定暂未加载" :message="error" @retry="load" />
+        <text v-if="notice" class="caption account-section account-caption" role="status">{{ notice }}</text>
+        <MobileLoadError class="account-section" v-if="error && !busy" title="账号绑定暂未加载" :message="error" @retry="load" />
       </template>
     </view>
     <MobileConfirmDialog v-model="confirm" :title="'解除' + selectedName + '绑定？'"
@@ -171,6 +171,11 @@ async function unlink() {
 </template>
 
 <style scoped>
-.connection-row { min-height: 56px; flex-wrap: wrap; column-gap: 12px; }
+.connection-row { min-height: 56px; flex-wrap: wrap; }
+/* #ifndef APP */
 .connection-row .account-row-copy { margin-inline-end: auto; }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.connection-row-copy { margin-right: auto; }
+/* #endif */
 </style>

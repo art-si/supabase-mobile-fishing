@@ -147,7 +147,7 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
 <template>
   <FishingShell :title="title" back>
     <view v-if="!auth.signedIn" class="fishing-content">
-      <MobileEmptyState
+      <MobileEmptyState show-actions
         icon="document"
         title="登录后查看个人记录"
         description="在这里查看收藏、出钓记录和自己保存的钓位。"
@@ -159,7 +159,8 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
       <MobileLoadError v-if="error" :message="error" @retry="load" />
       <MobileSkeleton v-if="loading && empty" label="正在翻阅你的出钓记录…" />
       <template v-if="type === 'posts' || type === 'saved'"
-        ><view v-for="post in data.posts.items" :key="post.id" class="stack stack--tight"
+        ><view v-for="(post, index) in data.posts.items" :key="post.id" class="stack stack--tight"
+          :class="{ 'mobile-stack-item': index > 0 || !!error }"
           ><PostCard
             :post="post"
             :busy="mutation.busy.value"
@@ -167,33 +168,36 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
             @open="uni.navigateTo({ url: `/pages/post/detail?id=${post.id}` })"
           >
             <template v-if="type === 'posts' && post.author.id === auth.userId" #management>
-              <view class="mobile-action-group publication-management">
-                <MobileAction class="secondary" @click="uni.navigateTo({ url: editRoute('post', post.id) })">编辑发布</MobileAction>
+              <view class="mobile-action-group publication-management" data-longpress-ignore="true" @longpress.stop>
+                <MobileAction class="secondary" block @click="uni.navigateTo({ url: editRoute('post', post.id) })">编辑发布</MobileAction>
               </view>
             </template>
           </PostCard></view
         ></template
       >
       <template v-if="type === 'trips' || (type === 'posts' && data.trips.items.length)"
-        ><view v-if="data.trips.items.length" class="notice">以前的出钓日志仍仅自己可见。新的记录统一在“记录鱼情”里保存。</view
-        ><TripCard v-for="trip in data.trips.items" :key="trip.id" :trip="trip" :owner="auth.userId" :busy="mutation.busy.value" @use="useTrip(trip,$event)" />
+        ><view v-if="data.trips.items.length" class="notice" :class="{ 'mobile-stack-item': !!error || (type === 'posts' && data.posts.items.length > 0) }">以前的出钓日志仍仅自己可见。新的记录统一在“记录鱼情”里保存。</view
+        ><TripCard v-for="trip in data.trips.items" :key="trip.id" class="mobile-stack-item" :trip="trip" :owner="auth.userId" :busy="mutation.busy.value" @use="useTrip(trip,$event)" />
         </template
       >
       <template v-if="type === 'spots' || type === 'saved'"
-        ><view v-for="spot in data.spots.items" :key="spot.id" class="stack stack--tight"
+        ><view v-for="(spot, index) in data.spots.items" :key="spot.id" class="stack stack--tight"
+          :class="{ 'mobile-stack-item': index > 0 || !!error || (type === 'saved' && data.posts.items.length > 0) }"
           ><SpotCard :spot="spot" :busy="mutation.busy.value" /></view
         ></template
       >
       <template v-if="type === 'saved'">
-        <SpotCard v-for="card in visibleLeads" :key="card.target" :spot="card.spot" :lead="card.lead.source"
-          interactive
-          :source-address="card.lead.sourceAddress" :labels="card.lead.labels" :community="card.community"
-          :busy="communityBusy.has(card.target)" @react="kind => reactToSpot(card.target, kind)"
-          @comments="openComments(card.target, card.spot.name)" />
+        <view v-for="(card, index) in visibleLeads" :key="card.target"
+          :class="{ 'mobile-stack-item': index > 0 || !!error || data.posts.items.length > 0 || data.spots.items.length > 0 }">
+          <SpotCard :spot="card.spot" :lead="card.lead.source" interactive
+            :source-address="card.lead.sourceAddress" :labels="card.lead.labels" :community="card.community"
+            :busy="communityBusy.has(card.target)" @react="kind => reactToSpot(card.target, kind)"
+            @comments="openComments(card.target, card.spot.name)" />
+        </view>
         <SpotCommentsSheet v-model="commentsOpen" :target="commentTarget.id" :title="commentTarget.title"
           @summary="updateCommunity" />
       </template>
-      <MobileEmptyState
+      <MobileEmptyState show-actions
         v-if="empty && !loading && !error"
         icon="document"
         :title="emptyState.title"
@@ -204,7 +208,7 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
           >{{ emptyState.action }}</MobileAction
         ></MobileEmptyState
       >
-      <MobileListFooter :loading="more.busy.value" :error="more.error.value"
+      <MobileListFooter class="mobile-stack-item" :loading="more.busy.value" :error="more.error.value"
         :can-load-more="hasMore && !loading && !error" :finished="!hasMore && !loading && !error"
         :count="itemCount" loading-label="正在加载更多记录…" @more="loadMore" />
       <text v-if="mutation.error.value" class="error" role="alert">{{
@@ -217,11 +221,16 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
 .publication-management {
   padding-top: 10px;
   border-top: 1px solid var(--line);
+  /* #ifdef APP && VUE3-VAPOR */
+  margin-top: 14px;
+  /* #endif */
 }
+/* #ifndef APP && VUE3-VAPOR */
 .publication-management :deep(.mobile-action) {
   height: 100%;
   min-height: max(48px, 3rem);
 }
+/* #endif */
 .publication-delete.mobile-action {
   min-width: 64px;
   color: var(--danger);
