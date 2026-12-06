@@ -101,5 +101,7 @@ export async function verifyLeadPlace(lead: SpotLead, apiKey: string, fetcher: t
     return null
   }
   const poi = [...pois.values()][0]!
-  return { ...lead, displayName: lead.name, poiId: poi.id, positionSource: 'amap', sourcePosition: { longitude: poi.longitude, latitude: poi.latitude, crs: 'GCJ-02' } }
+  return { ...lead, displayName: lead.name, poiId: poi.id, positionSource: 'amap',
+    sourceAddress: `导航参考 · ${lead.sourceAddress || lead.poiQuery || lead.name}（非精确钓位）`,
+    sourcePosition: { longitude: poi.longitude, latitude: poi.latitude, crs: 'GCJ-02' } }
 }

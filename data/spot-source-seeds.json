@@ -1,4 +1,9 @@
 [
+  { "city": "长春市", "url": "https://www.douyin.com/video/7682406333592861839" },
+  { "city": "潍坊市", "url": "https://www.douyin.com/video/7682527792131411316" },
+  { "city": "德阳市", "url": "https://www.douyin.com/video/7691458287158736802" },
+  { "city": "武汉市", "url": "https://nyncj.wuhan.gov.cn/xwzx_25/whsn/202609/t20260922_2852520.html", "places": [{ "name": "裕和夫子山居", "query": "裕和夫子山居", "evidence": "湖畔垂钓", "district": "黄陂区", "managedVenue": true }] },
+  { "city": "武汉市", "url": "https://nyncj.wuhan.gov.cn/xwzx_25/whsn/202601/t20260115_2711946.html", "places": [{ "name": "古木山水客栈", "district": "黄陂区", "evidence": "客人在水库边垂钓", "managedVenue": true }] },
   { "city": "武汉市", "url": "https://news.hubeidaily.net/pc/c_5522473.html", "places": [{ "name": "大青八户外运动村", "query": "武汉大青八户外运动村", "evidence": "湖畔垂钓区钓竿轻点", "district": "江夏区", "managedVenue": true }] },
   { "city": "武汉市", "url": "https://nyncj.wuhan.gov.cn/xwzx_25/whsn/202606/t20260617_2778607.html", "places": [{ "name": "丰泽湖生态园", "evidence": "基地配套的露营打卡、自助烧烤、田园垂钓等休闲项目", "district": "黄陂区" }] },
   { "city": "武汉市", "url": "https://nyncj.wuhan.gov.cn/xwzx_25/whsn/202609/t20260904_2843424.html", "places": [{ "name": "古潭田园农庄", "district": "黄陂区", "evidence": "可以独坐垂钓" }] },

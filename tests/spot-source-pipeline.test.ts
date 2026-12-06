@@ -414,13 +414,14 @@ test('a source-checked farm can list an explicitly offered rural fishing activit
 })
 
 test('a source-checked guesthouse can list its recorded waterside fishing', async () => {
-  const phrase = '客人在水库边垂钓'
-  const results = await analyzeSpotSources(city, [{
-    source: lead.source, title: '样例客栈', description: '武汉市样例客栈。' + phrase,
-    poiName: '样例客栈', managedVenue: true, publishedOn: '2026-11-20'
-  }], async (_prompt, _input, validate) => validate({ items: [{ number: 1, name: '样例客栈', evidence: phrase }] }), true)
-  assert.equal(results?.[0]?.evidence, phrase)
-  assert.equal(results?.[0]?.waterType, '钓场')
+  for (const phrase of ['客人在水库边垂钓', '湖畔垂钓', '湖边垂钓']) {
+    const results = await analyzeSpotSources(city, [{
+      source: lead.source, title: '样例客栈', description: '武汉市样例客栈。' + phrase,
+      poiName: '样例客栈', managedVenue: true, publishedOn: '2026-11-20'
+    }], async (_prompt, _input, validate) => validate({ items: [{ number: 1, name: '样例客栈', evidence: phrase }] }), true)
+    assert.equal(results?.[0]?.evidence, phrase)
+    assert.equal(results?.[0]?.waterType, '钓场')
+  }
 })
 
 test('source-checked annotations can publish without a model while still requiring city evidence and real POIs', async () => {
@@ -443,6 +444,7 @@ test('source-checked annotations can publish without a model while still requiri
   assert.equal(completed.state, 'published')
   assert.equal(completed.cards[0].evidence, evidence)
   assert.equal(completed.cards[0].poiId, 'B0TEST123')
+  assert.equal(completed.cards[0].sourceAddress, `导航参考 · ${name}（非精确钓位）`)
 })
 
 test('database queue leases, public visibility, canonical dedup, revocation and expiry enforce the catalog lifecycle', async () => {
