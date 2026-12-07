@@ -10,7 +10,6 @@ import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileEmptyState from '@/components/FishingEmptyState.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
-import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import FishingCityPicker from './FishingCityPicker.vue'
 import { cityOption, cityOptions } from '@/domain/cities'
 import { canLocateCity, locateCity } from '@/platforms/city-location'
@@ -30,6 +29,7 @@ const auth = useAuthStore(),
   city = ref(cityOption(String(uni.getStorageSync('dyj.feed.city') || ''))?.name || ''),
   locatingCity = ref(false),
   cityError = ref('')
+const cityHint = computed(() => city.value ? '查看常驻该城市的钓友分享' : locatingCity.value ? '正在识别当前城市…' : cityError.value || '查看所选城市的鱼情和心得')
 let cityRequest = 0
 let requestedDefaultCity = false
 onScopeDispose(() => cityRequest++)
@@ -190,15 +190,7 @@ defineExpose({ refresh, reachBottom })
       @search="search"
     />
     <MobileSegmented class="mobile-stack-item" v-model="filter" label="鱼情筛选" :options="options" />
-    <view v-if="filter === 'city'" class="feed-city mobile-stack-item">
-      <view class="feed-city__row">
-        <view class="feed-city__control"><MobileIcon class="feed-city__pin" name="location" size="20px" /><FishingCityPicker :model-value="city" field="feed-city" label="切换同城城市" placeholder="选择城市" compact guest-location @update:model-value="chooseCity" /></view>
-        <text v-if="city" class="feed-city__hint caption">查看常驻该城市的钓友分享</text>
-        <text v-else-if="locatingCity" class="feed-city__hint caption" role="status">正在识别当前城市…</text>
-        <text v-else-if="cityError" class="feed-city__hint caption" role="status">{{ cityError }}</text>
-        <text v-else class="feed-city__hint caption">查看所选城市的鱼情和心得</text>
-      </view>
-    </view>
+    <FishingCityPicker v-if="filter === 'city'" class="mobile-stack-item" :model-value="city" field="feed-city" label="切换同城城市" placeholder="选择城市" compact guest-location :hint="cityHint" @update:model-value="chooseCity" />
     <MobileLoadError v-if="error" class="mobile-stack-item" title="鱼情暂未加载" :message="error" @retry="load" />
     <text v-if="mutation.error.value && !error" class="error mobile-stack-item" role="alert">{{ mutation.error.value }}</text>
     <MobileSkeleton v-if="loading && !data.items.length && !followingRequiresLogin" class="mobile-stack-item" label="正在寻找新鱼情…" />
@@ -240,17 +232,3 @@ defineExpose({ refresh, reachBottom })
     />
   </view>
 </template>
-<style scoped>
-.feed-city { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.feed-city__row { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; row-gap: 0; min-width: 0; }
-.feed-city__control { position: relative; flex: 0 1 auto; min-width: 0; /* #ifndef APP && VUE3-VAPOR */
-max-width: 100%;
-/* #endif */
-/* #ifdef APP && VUE3-VAPOR */
-flex-shrink: 1;
-/* #endif */ color: var(--lake); }
-.feed-city__pin { position: absolute; left: 0; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.feed-city__control :deep(.mobile-picker-trigger) { min-height: 48px; padding: 8px 4px 8px 28px; border-color: transparent; background: transparent; color: var(--lake); font-size: var(--fishing-text-size); font-weight: 600; line-height: 1.4; }
-.feed-city__control :deep(.mobile-picker-trigger:focus-visible) { outline: 2px solid var(--lake); outline-offset: 2px; }
-.feed-city__hint { flex: 1 1 9rem; min-width: 0; overflow-wrap: anywhere; text-wrap: balance; font-size: var(--fishing-caption-size); line-height: 1.5; }
-</style>

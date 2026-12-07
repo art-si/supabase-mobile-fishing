@@ -215,10 +215,7 @@ function confirm() {
   <FishingShell :title="waterContext ? '搜索水域' : '选择地点'" back>
     <view class="fishing-content stack">
       <view :key="auth.context" class="stack stack--tight">
-        <view class="map-search__city-row">
-          <text class="caption">城市</text>
-          <FishingCityPicker v-model="city" field="map-city" label="选择搜索城市" placeholder="全国" compact clearable />
-        </view>
+        <FishingCityPicker v-model="city" field="map-city" label="选择搜索城市" placeholder="全国" compact clearable :hint="city ? '仅搜索当前城市' : '全国搜索，可切换城市'" />
         <MobileSearch
           v-model="query"
           name="static-map-search"
@@ -329,6 +326,4 @@ function confirm() {
 
 <style scoped>
 .map-search__filters { margin-top: 8px; }
-.map-search__city-row { display: flex; flex-direction: row; align-items: center; min-height: 48px; }
-.map-search__city-row :deep(.mobile-city-picker) { margin-left: 12px; }
 </style>

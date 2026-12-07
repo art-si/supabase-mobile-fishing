@@ -9,7 +9,7 @@ assert.ok(['localhost', '127.0.0.1'].includes(new URL(base).hostname))
 const output = 'artifacts/feed-city-row'
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-const context = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: 'zh-CN', reducedMotion: 'reduce' })
+const context = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: 'zh-CN', reducedMotion: 'reduce', permissions: ['geolocation'], geolocation: { longitude: 114.3, latitude: 30.6, accuracy: 20 } })
 const errors = [], escaped = [], feeds = [], checks = [], metrics = []
 await context.addInitScript(() => {
   Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'granted' }) } })
@@ -31,6 +31,10 @@ await context.route('**/*', route => {
 const page = await context.newPage()
 page.on('pageerror', error => errors.push(error.message))
 const pass = message => { checks.push(message); console.log('PASS', message) }
+const measureRow = field => page.evaluate(field => {
+  const button = document.getElementById(field), row = button.closest('.fishing-city-picker'), hint = row.querySelector('.fishing-city-picker__hint')
+  return { button: button.getBoundingClientRect().toJSON(), row: row.getBoundingClientRect().toJSON(), hint: hint.getBoundingClientRect().toJSON(), background: getComputedStyle(button).backgroundColor, overflow: document.documentElement.scrollWidth > innerWidth + 1 }
+}, field)
 try {
   await page.goto(`${base}/#/pages/home/index`)
   await page.getByRole('button', { name: '同城', exact: true }).click()
@@ -39,16 +43,13 @@ try {
   const views = [['375',375,812,false,16],['320',320,740,false,16],['440',440,956,false,16],['landscape',844,390,false,16],['wide',1280,900,false,16],['dark-large',320,812,true,32]]
   for (const [name,width,height,dark,scale] of views) {
     await page.setViewportSize({ width, height }); await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await setH5TextScale(page, scale)
-    const measure = await page.evaluate(() => {
-      const button = document.getElementById('feed-city'), row = document.querySelector('.feed-city__row'), hint = document.querySelector('.feed-city__hint')
-      const buttonBox = button.getBoundingClientRect(), rowBox = row.getBoundingClientRect(), hintBox = hint.getBoundingClientRect(), style = getComputedStyle(button)
-      return { button: buttonBox.toJSON(), row: rowBox.toJSON(), hint: hintBox.toJSON(), background: style.backgroundColor, border: style.borderColor, overflow: document.documentElement.scrollWidth > innerWidth + 1 }
-    })
+    const measure = await measureRow('feed-city')
     assert.ok(measure.button.height >= 48, `${name}: touch target is at least 48px`)
-    assert.equal(measure.background, 'rgba(0, 0, 0, 0)', `${name}: trigger has no solid panel`)
-    assert.equal(measure.border, 'rgba(0, 0, 0, 0)', `${name}: trigger has no outline box at rest`)
+    assert.notEqual(measure.background, 'rgba(0, 0, 0, 0)', `${name}: city uses the shared compact picker surface`)
     assert.equal(measure.overflow, false, `${name}: page fits horizontally`)
     assert.ok(measure.hint.right <= width + 1 && measure.row.right <= width + 1)
+    assert.ok(Math.abs(measure.button.x - measure.row.x) < 1, `${name}: selector aligns with the leading edge`)
+    assert.ok(Math.abs(measure.hint.right - measure.row.right) < 1, `${name}: explanation aligns with the trailing edge`)
     if (scale === 16) {
       assert.ok(Math.abs((measure.button.y + measure.button.height / 2) - (measure.hint.y + measure.hint.height / 2)) < 2, `${name}: city and description share the row`)
       assert.ok(measure.hint.x >= measure.button.right, `${name}: description is beside city`)
@@ -57,7 +58,7 @@ try {
     metrics.push({ name, ...measure })
     await page.screenshot({ path: `${output}/${name}.png`, fullPage: true })
   }
-  pass('borderless city action and adjacent explanation fit six layouts, including 200% dark text')
+  pass('city selector and trailing explanation align to both edges in six layouts, including 200% dark text')
   await page.setViewportSize({ width: 375, height: 812 }); await page.emulateMedia({ colorScheme: 'light' }); await setH5TextScale(page, 16)
   await trigger.focus(); await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab')
   assert.equal(await trigger.evaluate(node => node === document.activeElement), true)
@@ -75,7 +76,7 @@ try {
   await dialog.waitFor()
   await page.screenshot({ path: `${output}/picker.png` })
   await page.getByRole('button', { name: '关闭城市选择', exact: true }).click()
-  pass('location icon area activates the same full city action')
+  pass('the full city selector opens the same city sheet')
   await trigger.click(); await dialog.waitFor()
   await dialog.locator('input[aria-label="搜索城市"]').fill('巴音郭楞蒙古自治州')
   await dialog.getByRole('button', { name: '选择巴音郭楞蒙古自治州', exact: true }).click()
@@ -84,6 +85,30 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false)
   await page.screenshot({ path: `${output}/long-city-dark-large.png`, fullPage: true })
   pass('long city names wrap within the same accessible action at 200% text')
+  await page.goto(`${base}/#/pages/map/search`)
+  await page.getByRole('heading', { name: '搜索水域', exact: true }).waitFor()
+  await page.getByText('全国搜索，可切换城市', { exact: true }).waitFor()
+  for (const [name,width,height,dark,scale] of views) {
+    await page.setViewportSize({ width, height }); await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await setH5TextScale(page, scale)
+    const measure = await measureRow('map-city')
+    assert.equal(measure.overflow, false, `${name}: map city row fits horizontally`)
+    assert.ok(Math.abs(measure.button.x - measure.row.x) < 1 && Math.abs(measure.hint.right - measure.row.right) < 1, `${name}: map selector and hint align to both edges`)
+    assert.equal(measure.background, metrics.find(item => item.name === name).background, `${name}: map and feed share the same selector surface`)
+    metrics.push({ name: `map-${name}`, ...measure })
+    await page.screenshot({ path: `${output}/map-${name}.png`, fullPage: true })
+  }
+  await page.setViewportSize({ width: 375, height: 812 }); await page.emulateMedia({ colorScheme: 'light' }); await setH5TextScale(page, 16)
+  await page.getByRole('button', { name: '选择搜索城市', exact: true }).click()
+  const mapDialog = page.getByRole('dialog', { name: '选择搜索城市', exact: true })
+  await mapDialog.locator('input[aria-label="搜索城市"]').fill('武汉市')
+  await mapDialog.getByRole('button', { name: '选择武汉市', exact: true }).click()
+  await page.getByText('仅搜索当前城市', { exact: true }).waitFor()
+  await page.screenshot({ path: `${output}/map-selected-city.png` })
+  pass('map search shares the city selector style and explains nationwide versus selected-city scope')
   assert.deepEqual(errors, []); assert.deepEqual(escaped, [])
   await writeFile(`${output}/result.json`, JSON.stringify({ checks, metrics, errors, escaped, boundary: 'Isolated feed and location callbacks; no device GPS or hosted writes.' }, null, 2))
+} catch (error) {
+  await page.screenshot({ path: `${output}/failure.png`, fullPage: true })
+  console.error((await page.locator('body').innerText()).slice(0, 1200))
+  throw error
 } finally { await browser.close() }
