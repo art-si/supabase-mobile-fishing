@@ -91,10 +91,13 @@ try {
   for (const [name,width,height,dark,scale] of views) {
     await page.setViewportSize({ width, height }); await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await setH5TextScale(page, scale)
     const measure = await measureRow('map-city')
+    const searchTop = await page.locator('[name="static-map-search"]').evaluate(node => node.closest('.mobile-search-group').getBoundingClientRect().top)
+    const searchGap = searchTop - measure.row.bottom
+    assert.ok(Math.abs(searchGap - 16) < 1, `${name}: city selector leaves 16px before search`)
     assert.equal(measure.overflow, false, `${name}: map city row fits horizontally`)
     assert.ok(Math.abs(measure.button.x - measure.row.x) < 1 && Math.abs(measure.hint.right - measure.row.right) < 1, `${name}: map selector and hint align to both edges`)
     assert.equal(measure.background, metrics.find(item => item.name === name).background, `${name}: map and feed share the same selector surface`)
-    metrics.push({ name: `map-${name}`, ...measure })
+    metrics.push({ name: `map-${name}`, ...measure, searchGap })
     await page.screenshot({ path: `${output}/map-${name}.png`, fullPage: true })
   }
   await page.setViewportSize({ width: 375, height: 812 }); await page.emulateMedia({ colorScheme: 'light' }); await setH5TextScale(page, 16)
@@ -104,7 +107,7 @@ try {
   await mapDialog.getByRole('button', { name: '选择武汉市', exact: true }).click()
   await page.getByText('仅搜索当前城市', { exact: true }).waitFor()
   await page.screenshot({ path: `${output}/map-selected-city.png` })
-  pass('map search shares the city selector style and explains nationwide versus selected-city scope')
+  pass('map search shares the city selector style, scope hint and 16px spacing in six layouts')
   assert.deepEqual(errors, []); assert.deepEqual(escaped, [])
   await writeFile(`${output}/result.json`, JSON.stringify({ checks, metrics, errors, escaped, boundary: 'Isolated feed and location callbacks; no device GPS or hosted writes.' }, null, 2))
 } catch (error) {

@@ -214,9 +214,10 @@ function confirm() {
 <template>
   <FishingShell :title="waterContext ? '搜索水域' : '选择地点'" back>
     <view class="fishing-content stack">
-      <view :key="auth.context" class="stack stack--tight">
+      <view :key="auth.context" class="stack">
         <FishingCityPicker v-model="city" field="map-city" label="选择搜索城市" placeholder="全国" compact clearable :hint="city ? '仅搜索当前城市' : '全国搜索，可切换城市'" />
         <MobileSearch
+          class="mobile-stack-item"
           v-model="query"
           name="static-map-search"
           label="搜索高德地点"
@@ -243,9 +244,6 @@ function confirm() {
           >登录后搜索地点</MobileAction
         >
       </view>
-      <text class="caption mobile-stack-item"
-        >地点由高德提供，垂钓条件请现场确认。</text
-      >
       <MobileLoadError
         v-if="error && (!retryMore || selected)"
         class="mobile-stack-item"
@@ -319,7 +317,6 @@ function confirm() {
       <text v-if="searched && !items.length && !hasMore && !loading && !error" class="notice mobile-stack-item"
         >{{ scope === 'water' ? '没有找到相关水域，试试完整名称或切换到全部地点。' : '没有找到相关地点，试试附近的桥、公园或更换城市。' }}</text
       >
-      <text class="caption mobile-stack-item">地图与地点数据由高德提供。</text>
     </view>
   </FishingShell>
 </template>
