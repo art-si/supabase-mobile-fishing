@@ -52,6 +52,18 @@ test('Vapor mini-program Vite environment object must bind the exact production 
   assert.ok(!isLiveConfig(bundle(confirmedProjectUrl) + ';const isDemo=true'))
 })
 
+test('legacy mini-program environment fallback must bind the confirmed project on both paths', () => {
+  const bundle = (url: string, fallback = confirmedProjectUrl) =>
+    `const a={VITE_SUPABASE_URL:"${url}",PROD:!0},u={supabaseUrl:(a.VITE_SUPABASE_URL||"${fallback}").replace(/\\/$/,""),phoneAuth:!0}`
+  assert.ok(isLiveConfig(bundle(confirmedProjectUrl)))
+  assert.ok(isLiveConfig(bundle(confirmedProjectUrl + '/')))
+  assert.ok(!isLiveConfig(bundle('https://another.example')))
+  assert.ok(!isLiveConfig(bundle(confirmedProjectUrl, 'https://another.example')))
+  assert.ok(!isLiveConfig(bundle(confirmedProjectUrl).replace('(a.VITE_', '(other.VITE_')))
+  assert.ok(!isLiveConfig(bundle(confirmedProjectUrl).replace(',phoneAuth', '+other,phoneAuth')))
+  assert.ok(!isLiveConfig(bundle(confirmedProjectUrl) + ';const isDemo=true'))
+})
+
 test('mini-program preflight rejects stale or demo bundles even if source env is correct', () => {
   const value = input()
   value.compiledConfig = value.compiledConfig.replace('supabaseUrl:', 'isDemo:true,supabaseUrl:')

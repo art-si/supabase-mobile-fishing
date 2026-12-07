@@ -24,7 +24,9 @@ export function isLiveConfig(code) {
   if (normalized)
     return normalized[4] === confirmedProjectUrl && (normalized[2] || normalized[4]).replace(/\/$/, '') === confirmedProjectUrl
 
-  const fromEnv = code.match(/\bsupabaseUrl\s*:\s*([\w$]+)\.VITE_SUPABASE_URL\.replace\(\/\\\/\$\/\s*,\s*(["'])\2\)\s*(?=[,}])/)
+  const envFallback = code.match(/\bsupabaseUrl\s*:\s*\(\s*([\w$]+)\.VITE_SUPABASE_URL\s*\|\|\s*(["'])([^"']+)\2\s*\)\.replace\(\/\\\/\$\/\s*,\s*(["'])\4\)\s*(?=[,}])/)
+  if (envFallback && envFallback[3] !== confirmedProjectUrl) return false
+  const fromEnv = envFallback || code.match(/\bsupabaseUrl\s*:\s*([\w$]+)\.VITE_SUPABASE_URL\.replace\(\/\\\/\$\/\s*,\s*(["'])\2\)\s*(?=[,}])/)
   if (!fromEnv) return false
   const binding = fromEnv[1].replace(/\$/g, '\\$')
   const declarations = [...code.matchAll(new RegExp(`(?:\\b(?:const|let|var)\\s+|,)\\s*${binding}\\s*=\\s*\\{([^{}]+)\\}`, 'g'))]
