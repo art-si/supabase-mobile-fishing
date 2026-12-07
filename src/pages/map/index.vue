@@ -69,15 +69,15 @@ const auth = useAuthStore(),
   searchLoading = ref(false),
   searchError = ref(''),
   searchHint = ref(''),
+  searchIsLandmark = ref(false),
   results = ref<PlaceSuggestion[]>([])
 const appearance = useAppearanceStore()
 const placePick = computed(() => pick.value && !waterPick.value)
-const staticSearchUrl = computed(() =>
-  `/pages/map/search?pick=${pick.value ? '1' : '0'}&requestId=${encodeURIComponent(requestId.value)}${waterPick.value ? '&context=water' : ''}`
-)
-function openStaticSearch() {
+function openStaticSearch(currentQuery?: string) {
+  const keyword = (typeof currentQuery === 'string' ? currentQuery : query.value).trim().slice(0, 80)
+  const url = `/pages/map/search?pick=${pick.value ? '1' : '0'}&requestId=${encodeURIComponent(requestId.value)}${waterPick.value ? '&context=water' : ''}${keyword ? `&query=${encodeURIComponent(keyword)}` : ''}`
   uni.redirectTo({
-    url: staticSearchUrl.value,
+    url,
     fail: () => uni.showToast({ title: '无法打开地点搜索，请重试。', icon: 'none' })
   })
 }
@@ -138,7 +138,7 @@ watchPostEffect(cleanup => {
 })
 // #endif
 const suggestions = computed(() =>
-  results.value.map((p) => ({ id: p.id, label: p.name, description: p.address }))
+  results.value.map((p) => ({ id: p.id, label: p.name, description: [searchIsLandmark.value ? '相关地点' : '', p.address].filter(Boolean).join(' · ') }))
 )
 const zoneBounds = ref<ZoneBounds | null>(null),
   zoneFocusRequest = ref<{ id: string; request: number } | null>(null)
@@ -478,6 +478,7 @@ async function search(keyword = query.value, exact = false, activated = false) {
   const version = ++searchVersion
   searchError.value = ''
   searchHint.value = ''
+  searchIsLandmark.value = false
   if (!keyword.trim()) {
     results.value = []
     searchLoading.value = false
@@ -485,20 +486,23 @@ async function search(keyword = query.value, exact = false, activated = false) {
   }
   searchLoading.value = true
   try {
-    const list: PlaceSuggestion[] = exact
-      ? (await searchPlaces(keyword))
-          .filter((p) => p.location)
-          .map((p) => ({
-            id: p.id,
-            name: p.name,
-            address: typeof p.address === 'string' ? p.address : '',
-            longitude: p.location.getLng(),
-            latitude: p.location.getLat()
-          }))
+    const waterMode = !placePick.value && !exact
+    const found = exact || waterMode ? await searchPlaces(keyword, waterMode) : []
+    if (disposed || version !== searchVersion) return
+    const list: PlaceSuggestion[] = found.length || exact
+      ? found.filter((p) => p.location).map((p) => ({
+          id: p.id,
+          name: p.name,
+          address: [p.cityname, p.adname, typeof p.address === 'string' ? p.address : ''].filter(Boolean).join(' · '),
+          longitude: p.location.getLng(),
+          latitude: p.location.getLat()
+        }))
       : await suggestPlaces(keyword)
     if (disposed || version !== searchVersion) return
     results.value = list
+    searchIsLandmark.value = waterMode && !found.length && !!list.length
     if (!list.length) searchHint.value = '没有找到地点，试试附近的桥、公园或补充城市名。'
+    else if (waterMode && !found.length) searchHint.value = '未找到同名水域，以下是相关地点。'
   } catch (e) {
     if (!disposed && version === searchVersion) searchError.value = errorText(e)
   } finally {

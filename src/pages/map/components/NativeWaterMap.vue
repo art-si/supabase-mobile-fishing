@@ -18,6 +18,9 @@ import type { NearbyWater } from '@/services/nearby-water'
 import type { Zone, ZoneBounds } from '@/domain/zones'
 import { traceMap } from '@/platforms/map-trace'
 import {mapScreenPoint,mapCoordinate} from '@/domain/map-screen-point'
+// #ifdef APP-HARMONY
+import { isX64HarmonyEmulator } from '@/uni_modules/mobile-pro-harmony'
+// #endif
 
 defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } })
 const props = defineProps<{ center: { longitude: number; latitude: number }; zoom: number; size: { width: number; height: number }
@@ -50,7 +53,12 @@ let observedCamera = targetCamera(), gestureOrigin = observedCamera
 // Comparing them with the live camera makes a layout/size update rewind a pinch.
 let requestedCamera = targetCamera()
 let requestVersion = props.cameraRequest
-const ready = ref(false), error = ref(''), mapKey = ref(0)
+let incompatibleSimulator = false
+// #ifdef APP-HARMONY
+incompatibleSimulator = isX64HarmonyEmulator()
+// #endif
+const simulatorMessage = '当前模拟器不支持地图，请搜索水域或在鸿蒙手机上查看。'
+const ready = ref(false), error = ref(incompatibleSimulator ? simulatorMessage : ''), mapKey = ref(0)
 watch(error, value => emit('failure', value), { immediate: true })
 const busy = computed(() => props.active && !ready.value && !error.value)
 watch(busy, value => emit('busy', value), { immediate: true })
@@ -242,10 +250,11 @@ function onError() {
   tapRevision++; invalidate(); emit('gesture', false); ready.value = false; error.value = '地图未能加载，请重试。'
 }
 function retry() {
+  if (incompatibleSimulator) return
   tapRevision++; invalidate(); context = undefined; ready.value = false; error.value = ''; mapKey.value++
   void nextTick(() => { if (props.active && !disposed) void readViewport(false) })
 }
-defineExpose({ retry })
+defineExpose({ retry, canRetry: !incompatibleSimulator })
 function syncProps() {
   const next = targetCamera(), changed = requestVersion !== props.cameraRequest || !sameCamera(requestedCamera, next)
   const boundary = owner !== auth.context || wasActive !== props.active
@@ -352,7 +361,7 @@ function moveNativePin(point: DragPoint) {
     </movable-area>
     <!-- #endif -->
     <!-- #ifdef APP -->
-    <MobileNativeMap v-if="!!camera" ref="nativeMap" :key="mapKey" :map-id="mapId"
+    <MobileNativeMap v-if="!!camera && !incompatibleSimulator" ref="nativeMap" :key="mapKey" :map-id="mapId"
       :width="size.width" :height="size.height" :longitude="camera.longitude" :latitude="camera.latitude" :scale="camera.zoom"
       :markers="markers" :polygons="overlays.polygons" :polylines="overlays.polyline"
       :interactive="active && !pinDragging" :three-dimensional="!!threeDimensional" :privacy-allowed="entryPrivacyReady" label="水域地图"

@@ -28,7 +28,7 @@ import { traceMap } from '@/platforms/map-trace'
 
 defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } })
 const props = defineProps<{ pick: boolean; waterPick: boolean; requestId: string }>()
-defineEmits<{ staticSearch: [] }>()
+defineEmits<{ staticSearch: [query: string] }>()
 const surface = ref<InstanceType<typeof NativeWaterMap>>()
 const auth = useAuthStore()
 const scope = getCurrentInstance()?.proxy
@@ -52,7 +52,7 @@ const water = ref<NearbyWater>()
 // An inside-water tap has distance zero and does not need another network lookup.
 const knownWaters: NearbyWater[] = []
 const query = ref(''), focusedPlace = ref(''), places = ref<MapPlace[]>([]), searching = ref(false)
-const selecting = ref(false), locating = ref(false), hint = ref(''), searchHint = ref(''), surfaceError = ref('')
+const selecting = ref(false), locating = ref(false), hint = ref(''), searchHint = ref(''), searchIsLandmark = ref(false), surfaceError = ref('')
 const pinDragging = ref(false)
 const threeDimensional=ref(false)
 const visible = ref(true), mapBusy = ref(true)
@@ -75,7 +75,7 @@ let zoneFocusRequestId = 0
 function focusZone(id: string) {
   zoneFocus.value = { id, request: ++zoneFocusRequestId }
 }
-const suggestions = computed(() => places.value.map(place => ({ id: place.id, label: place.name, description: place.address })))
+const suggestions = computed(() => places.value.map(place => ({ id: place.id, label: place.name, description: [searchIsLandmark.value ? '相关地点' : '', place.address].filter(Boolean).join(' · ') })))
 const waterCredit = computed(() => water.value?.source === 'index' || water.value?.source === 'live' || zones.value.some(zone => !!zone.water_attribution))
 const creditHeight = ref(0)
 const windowBottom = ref(mapWindowBottomInset(uni.getWindowInfo()))
@@ -261,11 +261,18 @@ async function search() {
   // A resolved label is a map selection, not a new query from the input watcher.
   if (focusedPlace.value || !query.value.trim() || !auth.requireLogin()) return
   const version = ++searchRevision
-  searching.value = true; searchHint.value = ''
+  searching.value = true; searchHint.value = ''; searchIsLandmark.value = false
   try {
-    const result = await searchMapPlaces(query.value, '')
+    const waterMode = !props.pick || props.waterPick
+    let result = await searchMapPlaces(query.value, '', 1, waterMode ? 'water' : 'all')
+    if (disposed || !visible.value || version !== searchRevision) return
+    const noWater = waterMode && !result.items.length && !result.hasMore
+    if (noWater) result = await searchMapPlaces(query.value, '')
     if (!disposed && visible.value && version === searchRevision) {
-      places.value = result.items; searchHint.value = result.items.length ? '' : '没有找到地点，试试附近的桥、公园或补充城市名。'
+      places.value = result.items
+      searchIsLandmark.value = noWater && !!result.items.length
+      searchHint.value = !result.items.length ? '没有找到地点，试试附近的桥、公园或补充城市名。'
+        : noWater ? '未找到同名水域，以下是相关地点。' : ''
     }
   } catch (error) { if (version === searchRevision) searchHint.value = errorText(error) }
   finally { if (version === searchRevision) searching.value = false }
@@ -345,8 +352,8 @@ watch([entryPosition, () => auth.signedIn], () => { void initializePosition() },
       <text v-if="hint && !surfaceError" class="mini-water-map__hint" role="status">{{ hint }}</text>
     </view>
     <view v-if="surfaceError" class="mini-water-map__recovery">
-      <WaterMapUnavailable :message="surfaceError" @retry="surface?.retry()"
-        @static-search="$emit('staticSearch')" />
+      <WaterMapUnavailable :message="surfaceError" :retryable="surface?.canRetry !== false" @retry="surface?.retry()"
+        @static-search="$emit('staticSearch', query)" />
     </view>
     <view class="mini-water-map__canvas" :style="layout.canvas">
       <NativeWaterMap ref="surface" :center="center" :zoom="scale" :camera-request="cameraRequest" :size="size" :active="visible" :selected="selected || positionMarker" :water="water" :zones="zones" :operation-pending="selecting || locating" :three-dimensional="threeDimensional"

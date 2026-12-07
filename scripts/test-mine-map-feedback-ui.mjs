@@ -31,7 +31,9 @@ async function setup(failure = false) {
   const context = await browser.newContext({
     viewport: { width: 375, height: 812 },
     locale: 'zh-CN',
-    reducedMotion: 'reduce'
+    reducedMotion: 'reduce',
+    geolocation: { longitude: 114.3, latitude: 30.5 },
+    permissions: ['geolocation']
   })
   contexts.push(context)
   const profile = {
@@ -104,7 +106,7 @@ async function setup(failure = false) {
         })
       )
       Object.defineProperty(navigator, 'permissions', {
-        value: { query: async () => ({ state: 'denied' }) }
+        value: { query: async () => ({ state: 'granted' }) }
       })
       if (failure) {
         window.mapFailureAttempts = 0

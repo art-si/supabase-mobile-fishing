@@ -6,7 +6,7 @@ import type { MapPoint, WaterHit } from '../_shared/water-geometry.ts'
 type Caller = { id: string; token: string }
 type Point = { longitude: number; latitude: number }
 type Input =
-  | { action: 'search'; query: string; city: string; page: number }
+  | { action: 'search'; query: string; city: string; page: number; kind: 'water' | 'all' }
   | { action: 'region'; point: Point }
   | { action: 'water-places'; point: Point; radius: number }
   | { action: 'shoreline'; point: Point }
@@ -102,21 +102,23 @@ async function input(request: Request): Promise<Input> {
     return { action: 'weather', adcode: body.adcode }
   }
   if (body.action === 'search') {
-    if (Object.keys(body).some((k) => !['action', 'query', 'city', 'page'].includes(k)))
+    if (Object.keys(body).some((k) => !['action', 'query', 'city', 'page', 'kind'].includes(k)))
       throw new MapError('INVALID_INPUT')
     const query = typeof body.query === 'string' ? body.query.trim() : ''
     const city = typeof body.city === 'string' ? body.city.trim() : ''
     const page = body.page ?? 1
+    const kind = body.kind ?? 'all'
     if (
       !query ||
       query.length > 80 ||
       city.length > 40 ||
+      (kind !== 'all' && kind !== 'water') ||
       !Number.isInteger(page) ||
       Number(page) < 1 ||
       Number(page) > 5
     )
       throw new MapError('INVALID_INPUT')
-    return { action: 'search', query, city, page: Number(page) }
+    return { action: 'search', query, city, page: Number(page), kind }
   }
   if (
     body.action !== 'preview' ||
@@ -251,6 +253,7 @@ export function createMapHandler(deps: Dependencies) {
         url.searchParams.set('output', 'JSON')
       } else if (data.action === 'search') {
         url.searchParams.set('keywords', data.query)
+        if (data.kind === 'water') url.searchParams.set('types', naturalPlaceType)
         url.searchParams.set('offset', '10')
         url.searchParams.set('page', String(data.page))
         // V3 includes adcode only with extensions=all. The selected place needs
@@ -334,6 +337,7 @@ export function createMapHandler(deps: Dependencies) {
           if (location.length !== 2 || location.some((part) => !part.trim())) return []
           const [longitude, latitude] = location.map(Number)
           if (!coordinates(longitude, latitude) || !text(poi.id) || !text(poi.name)) return []
+          if (data.kind === 'water' && !waterPlace(poi.name, poi.type, longitude, latitude)) return []
           return [
             {
               id: text(poi.id),

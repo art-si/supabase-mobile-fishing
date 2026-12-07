@@ -46,12 +46,13 @@ async function call<T>(data: unknown, signal?: UploadSignal): Promise<T> {
   pendingFacts.set(key, request)
   return request
 }
-export function searchMapPlaces(query: string, city: string, page = 1) {
+export function searchMapPlaces(query: string, city: string, page = 1, kind: 'water' | 'all' = 'all') {
   return call<{ items: MapPlace[]; hasMore: boolean }>({
     action: 'search',
     query: query.trim(),
     city: city.trim(),
-    page
+    page,
+    ...(kind === 'water' ? { kind } : {})
   })
 }
 export function lookupMapRegion(longitude: number, latitude: number) {

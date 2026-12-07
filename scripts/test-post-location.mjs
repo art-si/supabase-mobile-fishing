@@ -201,7 +201,7 @@ try {
   await trigger.click()
   await page.getByRole('button', { name: /附近湖岸步道/ }).waitFor()
   assert.equal(await button(page, '搜索').count(), 0)
-  assert.equal(await page.getByText('先找到那片水', { exact: true }).count(), 0)
+  assert.equal(await page.locator('input[name="static-map-search"]').count(), 0)
   for (const [width, height, scale, theme] of [
     [320, 740, 16, 'light'],
     [375, 812, 16, 'light'],

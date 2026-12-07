@@ -77,6 +77,22 @@ Deno.test('static water lookup returns natural water features and keeps only the
   check(response.status === 200 && f.reservations() === 1 && url?.pathname === '/v3/place/around', 'typed nearby search')
   check(body.items.length === 1 && body.items[0].name === '东荆河' && body.items[0].point[0] === data.longitude, 'water only')
 })
+Deno.test('water name search excludes nearby businesses and non-water natural features', async () => {
+  let target: URL | undefined
+  const f = fixture({ fetch: async input => {
+    target = new URL(String(input))
+    return Response.json({ status: '1', count: '3', pois: [
+      { id: 'lake', name: '南太子湖', type: '地名地址信息;自然地名;湖泊', location: '114.19,30.48' },
+      { id: 'mountain', name: '太子山', type: '地名地址信息;自然地名;山', location: '114.20,30.48' },
+      { id: 'hotel', name: '太子酒店', type: '住宿服务;宾馆酒店;宾馆酒店', location: '114.21,30.48' }
+    ] })
+  } })
+  const response = await f.call({ action: 'search', query: '太子', city: '武汉市', kind: 'water' })
+  const body = await response.json()
+  check(response.status === 200 && target?.searchParams.get('types') === '190200', 'provider limits natural features')
+  check(body.items.length === 1 && body.items[0].name === '南太子湖', 'only water is offered as water')
+  check((await f.call({ action: 'search', query: '太子', kind: 'unknown' })).status === 400, 'reject unknown search scopes')
+})
 Deno.test('static shoreline uses the shared WGS84 resolver with a bounded radius and independent of AMap credentials', async () => {
   const f = fixture({ apiKey: () => '', shoreline: async (point, radius) => {
     check(radius === 2000, 'fixed lookup radius')

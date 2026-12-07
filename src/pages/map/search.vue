@@ -10,6 +10,7 @@ import MobileField from '@mobile-core/components/MobileField.vue'
 import FishingCityPicker from '@/components/FishingCityPicker.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
+import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
@@ -27,7 +28,11 @@ const auth = useAuthStore(),
   waterPick = ref(false),
   requestId = ref(''),
   query = ref(''),
-  city = ref('')
+  city = ref(''),
+  cityOpen = ref(false),
+  scope = ref<'water' | 'all'>('water')
+const waterContext = computed(() => !pick.value || waterPick.value)
+const searchScopes = [{ value: 'water', label: '水域' }, { value: 'all', label: '全部地点' }] as const
 const items = ref<MapPlace[]>([]),
   selected = ref<MapPlace | null>(null),
   page = ref(1)
@@ -69,6 +74,7 @@ usePageActivity(
 )
 onShow(() => {
   weatherVisible.value = true
+  if (query.value.trim() && !searched.value && !loading.value && auth.signedIn) void search()
   if (waterPick.value && selected.value && !waterTarget.value && !waterHint.value) void findNearbyWater()
 })
 onHide(() => {
@@ -86,6 +92,8 @@ onLoad((options) => {
   pick.value = options?.pick === '1'
   waterPick.value = pick.value && (options?.context === 'water' || options?.context === 'post')
   requestId.value = options?.requestId || ''
+  scope.value = pick.value && !waterPick.value ? 'all' : 'water'
+  query.value = typeof options?.query === 'string' ? options.query.slice(0, 80) : ''
 })
 onUnload(() => {
   disposed = true
@@ -104,9 +112,9 @@ function reset() {
   retryMore.value = false
   page.value = 1
 }
-watch([query, city], reset, { flush: 'sync' })
+watch([query, city, scope], reset, { flush: 'sync' })
 watch(selected, clearWater, { flush: 'sync' })
-watch(city, liveSearch)
+watch([city, scope], liveSearch)
 watch(
   () => auth.context,
   () => {
@@ -135,7 +143,7 @@ async function search(more = false) {
     hasMore.value = false
   }
   try {
-    const result = await searchMapPlaces(query.value, city.value, nextPage)
+    const result = await searchMapPlaces(query.value, city.value, nextPage, scope.value)
     if (disposed || current !== version) return
     const combined = more ? [...items.value, ...result.items] : result.items
     items.value = combined.filter(
@@ -204,26 +212,14 @@ function confirm() {
 }
 </script>
 <template>
-  <FishingShell :title="waterPick ? '水域地图' : pick ? '选择地点' : '地点搜索'" back>
+  <FishingShell :title="waterContext ? '搜索水域' : '选择地点'" back>
     <view class="fishing-content stack">
-      <view class="stack stack--tight">
-        <text class="heading">先找到那片水</text>
-        <text class="muted mobile-stack-item--tight">搜索城市、水域或地标，查看高德静态地图。</text>
-      </view>
-      <view :key="auth.context" class="panel stack mobile-stack-item">
-        <MobileField field="map-city" label="城市（选填）" hint="选择后只搜索这个城市；留空搜索全国"
-          ><FishingCityPicker
-            v-model="city"
-            field="map-city"
-            label="选择搜索城市"
-            clearable
-        /></MobileField>
+      <view :key="auth.context" class="stack stack--tight">
         <MobileSearch
           v-model="query"
-          class="mobile-stack-item"
           name="static-map-search"
           label="搜索高德地点"
-          placeholder="水域或地标"
+          :placeholder="scope === 'water' ? '搜索水域名称' : '搜索地点或地标'"
           :maxlength="80"
           action-label=""
           live
@@ -231,7 +227,18 @@ function confirm() {
           @search="liveSearch"
           @select="choose"
           @dismiss="reset"
-        />
+        >
+          <template #filters>
+            <view class="stack stack--tight map-search__filters">
+              <MobileAction class="mobile-action--link map-search__city" :aria-pressed="cityOpen"
+                @click="cityOpen = !cityOpen">{{ cityOpen ? '收起城市筛选' : city ? `城市：${city}` : '全部城市' }}</MobileAction>
+              <MobileField v-if="cityOpen" field="map-city" label="城市（选填）" hint="留空搜索全国">
+                <FishingCityPicker v-model="city" field="map-city" label="选择搜索城市" clearable />
+              </MobileField>
+              <MobileSegmented v-if="waterContext" v-model="scope" label="搜索范围" :options="searchScopes" />
+            </view>
+          </template>
+        </MobileSearch>
         <MobileAction v-if="!auth.signedIn" class="secondary mobile-stack-item" @click="auth.requireLogin()"
           >登录后搜索地点</MobileAction
         >
@@ -310,9 +317,14 @@ function confirm() {
         loading-label="正在加载更多地点…" more-text="加载更多地点"
         error-title="更多地点暂未加载" @more="search(true)" />
       <text v-if="searched && !items.length && !hasMore && !loading && !error" class="notice mobile-stack-item"
-        >没有找到相关地点，试试附近的桥、公园或更换城市。</text
+        >{{ scope === 'water' ? '没有找到相关水域，试试完整名称或切换到全部地点。' : '没有找到相关地点，试试附近的桥、公园或更换城市。' }}</text
       >
       <text class="caption mobile-stack-item">地图与地点数据由高德提供。</text>
     </view>
   </FishingShell>
 </template>
+
+<style scoped>
+.map-search__filters { margin-top: 8px; }
+.map-search__city { align-self: stretch; text-align: left; }
+</style>

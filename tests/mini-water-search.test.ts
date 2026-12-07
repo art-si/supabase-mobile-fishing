@@ -36,7 +36,7 @@ function runtime(pick = true) {
     '../bundled-water-index': { readBundledWaterIndex() {} },
     '@/platforms/entry-location': { captureEntryLocation: async () => ({ longitude: 114.2, latitude: 30.4 }) },
     '@/services/amap': {
-      searchMapPlaces: (query: string, city: string) => { const request = { query, city, ...deferred() }; requests.push(request); return request.promise },
+      searchMapPlaces: (query: string, city: string, page = 1, kind = 'all') => { const request = { query, city, page, kind, ...deferred() }; requests.push(request); return request.promise },
       searchMapWaterPlaces: () => Promise.resolve([]),
       lookupMapRegion: async () => ({ city: '城市', district: '区域', adcode: '420100' }),
     },
@@ -110,6 +110,36 @@ async function results(h: ReturnType<typeof runtime>) {
   h.state().editSearch('契约地标'); await h.flush()
   assert.equal(h.requests.length, 1); h.requests[0].resolve({ items: [place], hasMore: false }); await h.tick()
 }
+
+test('water search falls back to clearly labelled landmarks only after an empty water result', async () => {
+  const h = runtime()
+  try {
+    h.state().editSearch('太子'); await h.flush()
+    assert.equal(h.requests[0].kind, 'water')
+    h.requests[0].resolve({ items: [], hasMore: false }); await h.tick()
+    assert.equal(h.requests.length, 2)
+    assert.equal(h.requests[1].query, '太子'); assert.equal(h.requests[1].kind, 'all')
+    h.requests[1].resolve({ items: [place], hasMore: false }); await h.tick()
+    assert.match(h.state().suggestions[0].description, /^相关地点 · /)
+    assert.match(h.state().searchHint, /未找到同名水域/)
+    assert.equal(h.state().selected, null); assert.equal(h.waters.length, 0)
+  } finally { h.dispose() }
+})
+
+test('a delayed landmark fallback cannot replace a newer water search', async () => {
+  const h = runtime()
+  try {
+    h.state().editSearch('旧地名'); await h.flush()
+    h.requests[0].resolve({ items: [], hasMore: false }); await h.tick()
+    assert.equal(h.requests.length, 2)
+    h.state().editSearch('新水域'); await h.flush()
+    assert.equal(h.requests[2].kind, 'water')
+    h.requests[2].resolve({ items: [{ ...place, name: '新水域' }], hasMore: false }); await h.tick()
+    h.requests[1].resolve({ items: [{ ...place, name: '过期地标' }], hasMore: false }); await h.tick()
+    assert.equal(h.state().places[0].name, '新水域')
+    assert.equal(h.state().searchIsLandmark, false); assert.equal(h.state().searching, false)
+  } finally { h.dispose() }
+})
 
 test('drag within verified water keeps the exact point; failed land drops restore the previous valid point',async()=>{
  const h=runtime()

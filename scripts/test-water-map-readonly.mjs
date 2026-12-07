@@ -57,8 +57,8 @@ try{
   await page.getByRole('button',{name:'重新加载地图',exact:true}).click()
   await settled()
   if(await unavailable.isVisible()){
-   await page.getByRole('button',{name:'改用地点搜索与静态预览',exact:true}).click()
-   await page.getByText('先找到那片水',{exact:true}).waitFor();await capture('static-fallback')
+   await page.getByRole('button',{name:'搜索水域或地点',exact:true}).click()
+   await page.getByText('搜索水域',{exact:true}).waitFor();await capture('static-fallback')
    await writeFile(`${out}/recovery.json`,JSON.stringify({runtime:device?'Android emulator / Capacitor':'H5 Chromium',liveBasemap:false,retry:true,staticSearchOpened:true},null,2))
    throw Error('Online basemap unavailable after retry; the static search recovery was verified separately')
   }

@@ -163,13 +163,14 @@ export function timed<T>(operation: Promise<T>, label: string, ms = 10000): Prom
     operation.then(resolve, reject).finally(() => clearTimeout(timer))
   })
 }
-export async function searchPlaces(query: string) {
+export async function searchPlaces(query: string, waterOnly = false) {
   if (!query.trim()) return []
   const amap = await loadAmap()
   return timed(
     new Promise<POI[]>((resolve, reject) =>
-      new amap.PlaceSearch({ pageSize: 10 }).search(query, (status, result) => {
-        if (status === 'complete') resolve(result.poiList?.pois || [])
+      new amap.PlaceSearch({ pageSize: 10, ...(waterOnly ? { type: naturalPlaceType } : {}) }).search(query, (status, result) => {
+        if (status === 'complete') resolve((result.poiList?.pois || []).filter(poi => !waterOnly ||
+          !!waterPlace(poi.name, poi.type, poi.location?.getLng?.(), poi.location?.getLat?.())))
         else if (status === 'no_data') resolve([])
         else reject(new Error('地点搜索失败，请稍后重试'))
       })

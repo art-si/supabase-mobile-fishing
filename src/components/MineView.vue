@@ -61,7 +61,8 @@ const nativeInsets = inject(systemInsetsKey, useSystemInsets, true)
 const profileIdentityBasis = computed(() => {
   if (!auth.signedIn) return 0
   const profile = data.value?.profile
-  const textUnits = profile?.nickname || profile?.bio ? 8 : 2
+  // Let the text use the remaining width before wrapping the edit action.
+  const textUnits = profile?.nickname || profile?.bio ? 4 : 2
   const inputSize = Number.parseFloat(nativeInsets.value['--mobile-type-input'] || '16')
   return 56 + 12 + textUnits * inputSize
 })

@@ -11,7 +11,7 @@ import * as projection from '../src/domain/map-screen-point'
 const component = readFileSync(new URL('../src/pages/map/components/NativeWaterMap.vue', import.meta.url), 'utf8')
 const region = (lng = 114, lat = 30) => ({ southwest: { longitude: lng - .02, latitude: lat - .01 }, northeast: { longitude: lng + .02, latitude: lat + .01 } })
 const detail = (lng = 114, lat = 30, scale = 15) => ({ centerLocation: { longitude: lng, latitude: lat }, scale, region: region(lng, lat) })
-function adapter(options: { defer?: boolean; invalid?: boolean; clearOnInteract?: boolean; projection?: boolean } = {}) {
+function adapter(options: { defer?: boolean; invalid?: boolean; clearOnInteract?: boolean; projection?: boolean; harmonySimulator?: boolean } = {}) {
   const props: any = vue.reactive({ center: { longitude: options.invalid ? NaN : 114, latitude: 30 }, zoom: 15,
     size: { width: 390, height: 693 }, active: true, selected: { longitude: 114, latitude: 30, name: 'Selected water' },
     water: undefined, zones: [], operationPending: false })
@@ -43,6 +43,7 @@ function adapter(options: { defer?: boolean; invalid?: boolean; clearOnInteract?
       watch: (...args: any[]) => { const stop = (vue.watch as any)(...args); stops.push(stop); return stop } },
     '@/stores/auth': { useAuthStore: () => auth }, '@/stores/appearance': { useAppearanceStore: () => appearance },
     '@/platforms/map-trace': { traceMap() {} },
+    '@/uni_modules/mobile-pro-harmony': { isX64HarmonyEmulator: () => !!options.harmonySimulator },
     '@/domain/rules': { validCoordinates: (lng: number, lat: number) => Number.isFinite(lng) && Number.isFinite(lat) && lng >= -180 && lng <= 180 && lat > -85 && lat < 85 },
     '@/brand/no-fishing-pin.png': { __esModule: true, default: '/assets/test-no-fishing.png' },
     '@/domain/zone-geometry': { boundaryAnchor, boundaryPaths }, '@/domain/water-geometry': { waterTapRadiusM, waterDistance },
@@ -70,6 +71,22 @@ function adapter(options: { defer?: boolean; invalid?: boolean; clearOnInteract?
   }
 }
 const eventsOf = (state: ReturnType<typeof adapter>, name: string) => state.events.filter(event => event.name === name)
+test('an unsupported Harmony emulator exposes search recovery without retrying the unavailable map', async () => {
+  const state = adapter({ harmonySimulator: true })
+  try {
+    const before = state.api.state()
+    assert.match(before.error, /模拟器.*搜索水域/)
+    assert.equal(before.busy, false)
+    assert.equal(state.api.canRetry, false)
+    assert.equal(eventsOf(state, 'failure').at(-1).value, before.error)
+    state.api.retry()
+    await state.drain()
+    assert.equal(state.api.state().error, before.error)
+    assert.equal(state.api.state().mapKey, before.mapKey)
+    assert.equal(state.calls.length, 0)
+  } finally { await state.dispose() }
+})
+
 test('pin drag converts its tip once on release without moving or rounding the native camera', async () => {
   const state = adapter({ projection: true })
   try {

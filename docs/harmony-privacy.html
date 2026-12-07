@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>钓友集鸿蒙版隐私政策</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --background: #f4f7f5;
+        --text: #172f29;
+        --secondary: #50665e;
+        --link: #006b5c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--background);
+        color: var(--text);
+        font:
+          1rem/1.8 system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          sans-serif;
+        overflow-wrap: anywhere;
+      }
+      main {
+        max-width: 48rem;
+        margin: 0 auto;
+        padding: max(2rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right))
+          max(3rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+      }
+      h1 {
+        margin: 0 0 0.75rem;
+        font-size: 1.75rem;
+        line-height: 1.4;
+      }
+      h2 {
+        margin: 2.25rem 0 0.75rem;
+        font-size: 1.25rem;
+        line-height: 1.5;
+      }
+      h3 {
+        margin: 1.5rem 0 0.5rem;
+        font-size: 1.0625rem;
+      }
+      p {
+        margin: 0.75rem 0;
+      }
+      .date {
+        color: var(--secondary);
+      }
+      a {
+        color: var(--link);
+        text-underline-offset: 0.2em;
+      }
+      a:focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      footer {
+        margin-top: 2rem;
+        border-top: 1px solid var(--secondary);
+        padding-top: 1rem;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --background: #101b18;
+          --text: #e7f0eb;
+          --secondary: #b0c4ba;
+          --link: #83d8c4;
+        }
+      }
+      @media print {
+        :root {
+          --background: #fff;
+          --text: #000;
+          --secondary: #333;
+          --link: #000;
+        }
+        main {
+          max-width: none;
+          padding: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>钓友集隐私政策</h1>
+        <p class="date">更新日期：2026 年 12 月 7 日<br />生效日期：2026 年 12 月 6 日</p>
+        <p>
+          钓友集由汪洋（以下简称“我们”）运营，用于记录和分享鱼情、钓位及出钓心得。本声明说明鸿蒙版应用如何处理你的个人信息。
+        </p>
+        <p>
+          我们处理账号与登录信息以提供账号服务，保存你主动提交的鱼情、钓位、出钓记录、照片及互动。前台位置用于识别城市和查找附近水域；你确认保存的位置按所选范围展示。高德提供地图与地点服务，DCloud
+          提供运行引擎，账号及内容主要存储于爱尔兰。你可管理自己的内容、撤回系统权限或申请注销，并通过联系与反馈行使个人信息权利。
+        </p>
+      </header>
+      <section aria-labelledby="account">
+        <h2 id="account">1. 我们如何收集和使用个人信息</h2>
+        <p>
+          我们仅在有合法性基础时处理个人信息，包括基于你的同意、订立或履行合同所必需，以及履行法定义务所必需等适用情形。
+        </p>
+        <p>
+          为提供账号注册、登录与账号管理服务，识别和验证账号、完成注册登录并维护登录会话，我们基于履行合同义务处理必要的用户标识符、账号信息和电话号码。不提供这些信息会影响相应账号服务。
+        </p>
+        <p>
+          手机号用于账号识别与验证码验证；账号标识和登录凭据用于身份验证及会话维护。昵称、头像可由你自愿填写或修改。浏览公开内容无需登录。定位、照片视频及发帖等功能按你主动使用和授权提供，不纳入本项账号服务的必需信息范围。
+        </p>
+      </section>
+      <section aria-labelledby="permissions">
+        <h2 id="permissions">2. 设备权限调用</h2>
+        <p>
+          <strong>位置（大致位置、确切位置）：</strong
+          >在前台识别所在城市、查找附近钓位和水域、计算距离，并在你主动选点时取得确认的位置。不会后台持续定位；保存钓位后按你选择的分享范围展示精确位置。可在系统权限管理中撤回。
+        </p>
+        <p>
+          <strong>相机：</strong
+          >仅在你主动拍摄照片或视频用于鱼情、钓位、出钓记录或水域线索时调用相机。可改为选择已有媒体，或在系统权限管理中撤回。
+        </p>
+      </section>
+      <section aria-labelledby="processor">
+        <h2 id="processor">3. 与第三方共享及受托处理</h2>
+        <p>
+          <strong>第三方：</strong>Supabase Pte.
+          Ltd.（新加坡）。<strong>服务：</strong>账号认证、数据库和对象存储云服务。
+        </p>
+        <p>
+          <strong>信息种类：</strong>GPS
+          位置、其他大致位置信息、用户标识符、账号信息、电话号码、图片或视频、文字信息、搜索词、社交互动、收藏记录、IP
+          地址，以及必要的服务访问、账号安全、举报及内容审核记录。
+        </p>
+        <p>
+          <strong>用途：</strong
+          >受托提供账号登录、资料及内容存取、媒体存储、互动与收藏等服务，并处理必要的服务安全和故障诊断信息。项目主区域为爱尔兰，云端函数、分发、日志或必要的支持处理可能涉及主区域之外的地区。
+        </p>
+        <p>
+          <strong>场景：</strong
+          >使用账号、查询云端内容、保存或发布资料、记录和钓位、上传媒体、评论、关注、点赞或收藏时；水域线索按私密范围保存。
+        </p>
+        <p>
+          <strong>方式：</strong>客户端经 HTTPS
+          传输至受托云服务，按账号权限和内容分享范围存取。处理约定参见
+          <a href="https://supabase.com/legal/customer-resources/data-processing-addendum"
+            >Supabase 数据处理协议</a
+          >。
+        </p>
+      </section>
+      <section aria-labelledby="sdk">
+        <h2 id="sdk">4. 第三方 SDK</h2>
+        <p>
+          部分功能通过合作伙伴的软件开发工具包（SDK）提供，实际处理范围取决于平台能力、授权和使用的功能。SDK
+          版本或功能变化时，我们会相应更新说明。
+        </p>
+        <h3>高德开放平台鸿蒙地图 SDK</h3>
+        <p>
+          <strong>提供方：</strong>北京高德图强科技有限公司。<strong>版本：</strong>鸿蒙地图 SDK
+          合包 11.2.1（uni-map-amap 1.5.1）。
+        </p>
+        <p>
+          <strong>信息种类：</strong>GPS
+          位置、应用基本信息、屏幕方向传感器、其他软硬件参数及系统设置。高德说明还包括与功能和授权有关的位置经纬度、卫星定位信息、应用名称和版本、设备品牌型号及屏幕分辨率。
+        </p>
+        <p>
+          <strong>用途：</strong
+          >展示水域地图、图上标记和禁钓参考范围。地点搜索和地区解析另经服务端调用高德 Web
+          服务，处理搜索词和查询坐标。地图内关闭 SDK
+          当前位置蓝点，前台定位由应用的系统定位能力完成。
+        </p>
+        <p>
+          <strong>场景与方式：</strong>同意隐私说明后，主动打开水域地图或使用地点搜索时，SDK
+          按实际功能及授权在设备端调用并联网处理；地点检索由应用服务端请求高德 Web 服务。详见
+          <a href="https://lbs.amap.com/pages/privacy/">高德地图开放平台隐私权政策</a>。
+        </p>
+        <h3>DCloud App 引擎</h3>
+        <p>
+          <strong>提供方：</strong>数字天堂（北京）网络技术有限公司。<strong>产品：</strong>uni-app
+          x，HBuilderX 5.34。
+        </p>
+        <p>
+          <strong>信息种类：</strong
+          >随机匿名设备标识字符串；设备品牌和型号、CPU、屏幕参数、系统名称和版本、网络类型、IP、User
+          Agent、设备语言、时区、模拟器或 root 状态；应用名称、包名、版本、AppId 及 SDK
+          信息；故障堆栈、启动耗时和内存。视频方向适配可能在本机读取加速度和重力传感器，提供方说明不保存或上传，实际范围受平台能力限制。
+        </p>
+        <p>
+          <strong>用途与场景：</strong
+          >提供应用运行支持，排查不同设备、系统和网络条件下的性能及故障；视频播放或屏幕方向变化时在本机适配布局。
+        </p>
+        <p>
+          <strong>方式：</strong
+          >设备端按平台能力采集应用、设备、网络及诊断信息并联网排查故障；方向传感器仅本机读取，匿名标识为随机字符串。详见
+          <a href="https://dcloud.io/license/appprivacy.html">DCloud App 引擎隐私政策</a>。
+        </p>
+      </section>
+      <section aria-labelledby="rights">
+        <h2 id="rights">5. 管理个人信息</h2>
+        <p>
+          <strong>查阅与复制：</strong
+          >可前往我的资料、我的记录、我的钓位、我的收藏，以及水域线索的个人记录页查看相应信息；其他复制请求可联系运营者。
+        </p>
+        <p><strong>更正：</strong>在“我的 &gt; 编辑钓友资料”修改头像、昵称、城市、钓法和简介。</p>
+        <p>
+          <strong>删除：</strong
+          >在我的记录、我的钓位或水域线索个人记录页打开对应内容并选择删除。关联记录、附件与备份的处理边界见第
+          7 节。
+        </p>
+        <p>
+          <strong>撤回：</strong>可在手机系统设置中管理钓友集权限；其他撤回或删除申请可通过“我的
+          &gt; 设置与隐私 &gt; 联系与反馈”提出。
+        </p>
+        <p>
+          <strong>注销：</strong>入口为“我的 &gt; 设置与隐私 &gt;
+          注销账号”，需重新验证身份。图片清理失败时须重试，注销不代表所有关联记录或备份立即清除。注销后停止提供相应账号服务，并按你的请求和适用要求处理个人信息，法律法规另有规定的除外。
+        </p>
+        <p>其他数据主体权利请求、意见或疑问，可通过第 10 节的联系方式提出。</p>
+      </section>
+      <section aria-labelledby="retention">
+        <h2 id="retention">6. 信息存储地点及期限</h2>
+        <p>
+          除法律法规另有规定外，个人信息的保存期限为实现处理目的所必要的最短时间。账号资料及已保存内容在账号存续和你保留相应内容期间保存，删除请求及附件队列处理见下一节。
+        </p>
+        <p>
+          项目数据库、账号认证及对象存储主区域为爱尔兰。主区域不代表全部处理仅在爱尔兰进行，具体境外受托处理及权利渠道见第
+          8 节。
+        </p>
+      </section>
+      <section aria-labelledby="content">
+        <h2 id="content">7. 个人信息的收集、使用及公开范围</h2>
+        <p>
+          <strong>保存方式：</strong
+          >账号资料及已保存内容在账号存续和你保留相应内容期间保存。你可删除自己的内容或申请注销；删除后内容不再正常展示，部分安全、举报、审核记录、短期附件链接及备份不一定立即清除，媒体文件按删除队列处理。若需了解某类信息的保存情况或申请进一步删除，请通过“设置与隐私
+          &gt; 联系与反馈”联系运营者。
+        </p>
+        <p>
+          <strong>账号与资料：</strong
+          >手机号、身份验证结果和登录会话用于验证身份、维持登录状态及保护账号，手机号不作为公开资料。头像、昵称、城市、钓法和简介由你选择填写，用于个人资料和交流。我们不读取通讯录。
+        </p>
+        <p>
+          <strong>内容与互动：</strong
+          >你提交的鱼情、心得、出钓日志、钓位、照片、视频、评论，以及关注、点赞和收藏记录，用于保存和展示相应内容。必要的操作类型、账号标识、时间及服务日志用于限制异常请求和排查故障；举报、纠错和处理原因用于管理内容、回应反馈。
+        </p>
+        <p>
+          <strong>位置：</strong
+          >应用使用前台位置识别城市、查找附近钓位和水域、计算距离，不在后台持续定位。当前查询坐标不会写入公开个人资料；新建动态可将城市和降低精度的坐标填入本机草稿，保存发布前可更换地点。拒绝位置权限后会显示授权提示，仍可查看隐私说明；可通过系统设置撤回权限。
+        </p>
+        <p>
+          <strong>公开范围：</strong
+          >新建动态和钓位默认公开，保存前可改为仅自己可见；钓位保存确认的精确坐标、地点名称和到达说明。出钓日志仅自己可见。历史草稿和记录保留原分享范围，历史大致或隐藏位置不会自动变为精确公开位置。公开动态和钓位按所选范围展示，违规内容可能被隐藏。
+        </p>
+        <p>
+          <strong>水域线索：</strong
+          >记录疑似问题、时间、地区、水域描述、所选精确坐标和现场情况，图片及视频由你选择添加，保存在私密存储，供本人整理，不进入社区。查找公开官方渠道、复制或拨号不代表材料已送达或受理；向外部单位提交材料由你自行决定，复制精确坐标前会再次确认。
+        </p>
+        <p>
+          <strong>照片及视频：</strong
+          >仅在主动拍摄或选择时调用相应能力。上传照片经重新编码移除原文件中的定位等元数据，但画面、文字和地标仍可能暴露位置，请发布前检查。请自行保留手机原片。
+        </p>
+        <p>
+          <strong>地图：</strong
+          >鸿蒙版使用高德原生地图及地点服务，处理查看区域、缩放级别、搜索词和查询位置。拖动或查看地图不会发布地点，只有你确认保存后才按所选范围展示。
+        </p>
+        <p>
+          <strong>本机数据：</strong>保存皮肤偏好、尚未提交的私人草稿及短期选点结果；App
+          使用设备安全存储保存登录凭据，不保存明文密码。主动退出会清理本机登录状态和私人草稿，登录失效时保留草稿以便重新登录。清理设备数据不能代替线上内容删除或注销。
+        </p>
+        <p>
+          <strong>删除边界：</strong
+          >删除内容后不再正常展示，但关联安全、举报、审核记录、已生成的短期附件链接、媒体文件及备份不一定立即清除；媒体文件按队列处理。注销先清理上传图片，再清理账号及相关业务内容，图片清理失败不会继续完成注销。外部单位或他人已保存的副本不受本应用控制。历史私信和好友申请已停用，历史记录按账号注销规则处理。
+        </p>
+        <p>
+          <strong>权利与更新：</strong
+          >可联系运营者申请查阅、复制、补充、更正、删除、限制处理、撤回同意或注销，并在适用条件下申请转移个人信息。处理请求时可能核实相关身份和内容，不索要登录密码、验证码或无关身份证明。重要处理目的、方式或种类变化将另行告知，并在依法需要同意时重新征得同意。
+        </p>
+      </section>
+      <section aria-labelledby="transfers">
+        <h2 id="transfers">8. 境外受托处理与权利渠道</h2>
+        <p>
+          账号和你提交的内容由 Supabase Pte.
+          Ltd.（新加坡）受托提供认证、数据库和对象存储服务，信息与用途见第 3
+          节。当前项目数据库、账号认证及对象存储主区域为爱尔兰。
+        </p>
+        <p>
+          云端函数未固定执行地区，内容分发、平台日志及必要的支持处理可能涉及主区域以外的地区；必要的支持或运营还可能由
+          Supabase, Inc.（美国）参与。主区域不代表所有处理仅在爱尔兰进行。
+        </p>
+        <p>
+          你可通过第 10
+          节的联系方式，向钓友集申请查阅、复制、更正、删除、限制处理、撤回同意或注销，并说明涉及的账号、内容和诉求。接收方的隐私联络入口为
+          <a href="https://supabase.com/privacy">Supabase 隐私政策</a>（<a
+            href="mailto:privacy@supabase.com"
+            >privacy@supabase.com</a
+          >）；另见
+          <a href="https://supabase.com/legal/customer-resources/data-processing-addendum"
+            >数据处理协议</a
+          >和
+          <a href="https://supabase.com/legal/privacy-resources/data-residency-and-transfers-faq"
+            >数据驻留与传输说明</a
+          >。
+        </p>
+      </section>
+      <section aria-labelledby="minors">
+        <h2 id="minors">9. 未成年人使用提醒</h2>
+        <p>
+          未成年人请在监护人指导下阅读本说明并使用服务，不要公开学校、住址、联系方式或实时行踪。监护人发现未成年人个人信息被不当提供或使用时，可以通过第
+          10 节的联系方式联系运营者，申请核实、处理或删除。
+        </p>
+      </section>
+      <section aria-labelledby="contact">
+        <h2 id="contact">10. 如何联系我们</h2>
+        <p>运营者：汪洋。你可通过以下方式联系并行使相关权利，我们会尽快回复。</p>
+        <p>
+          邮箱：<a href="mailto:869123771@qq.com">869123771@qq.com</a><br />微信及 QQ：869123771<br />应用内入口：我的
+          &gt; 设置与隐私 &gt; 联系与反馈。
+        </p>
+        <p>
+          如果你对回复不满意，特别是认为个人信息处理损害合法权益时，可以向有管辖权的人民法院提起诉讼，或向行业自律协会、政府相关管理机构投诉等。也可以向我们了解可能适用的投诉途径。
+        </p>
+      </section>
+      <footer>
+        <p class="date">
+          本政策适用于钓友集鸿蒙版。相关权利请求请联系运营者，无需提供登录密码或验证码。
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>

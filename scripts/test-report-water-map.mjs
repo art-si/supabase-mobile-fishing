@@ -138,7 +138,7 @@ async function verify(staticOnly) {
     await page.waitForURL(/map\/index.*context=water/)
     let expected, name
     if (staticOnly) {
-      await button('改用地点搜索与静态预览').click()
+      await button('搜索水域或地点').click()
       await page.waitForURL(/map\/search.*context=water/)
       const search = page.locator('input[name="static-map-search"]')
       for (const query of ['无岸线样本', '验收用岸上地标']) {
@@ -240,7 +240,7 @@ async function verify(staticOnly) {
       assert.deepEqual([afterCancel.longitude, afterCancel.latitude], expected)
     } else {
       await button('水域地图选点').click()
-      await button('改用地点搜索与静态预览').click()
+      await button('搜索水域或地点').click()
       await page.locator('input[name="static-map-search"]').fill('无名河段旁的道路')
       await page.getByRole('option', { name: /无名河段旁的道路/ }).click()
       await page.getByText(coordinateText(unnamedWater), { exact: true }).waitFor()
@@ -255,7 +255,7 @@ async function verify(staticOnly) {
     }
     await button('水域地图选点').click()
     if (staticOnly) {
-      await button('改用地点搜索与静态预览').click()
+      await button('搜索水域或地点').click()
       await page.locator('input[name="static-map-search"]').fill('四环线附近的地标')
       await page.getByRole('option', { name: /四环线附近的地标/ }).click()
       await page.getByRole('status').filter({hasText: '东荆河'}).waitFor()
@@ -326,7 +326,7 @@ async function verify(staticOnly) {
     } else {
       await page.goto(base + '/#/pages/spot/create')
       await page.locator('.spot-entry').getByRole('button', { name: '更换水域', exact: true }).click()
-      await button('改用地点搜索与静态预览').click()
+      await button('搜索水域或地点').click()
       await page.waitForURL(/map\/search.*context=water/)
       const search = page.locator('input[name="static-map-search"]')
       await search.fill('四环线附近的地标')
