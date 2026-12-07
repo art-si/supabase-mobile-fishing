@@ -6,7 +6,6 @@ import StaticMapPreview from '@/components/StaticMapPreview.vue'
 import MapZones from '@/components/MapZones.vue'
 import MapWeather from '@/components/MapWeather.vue'
 import { circleBounds } from '@/domain/zones'
-import MobileField from '@mobile-core/components/MobileField.vue'
 import FishingCityPicker from '@/components/FishingCityPicker.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
@@ -29,7 +28,7 @@ const auth = useAuthStore(),
   requestId = ref(''),
   query = ref(''),
   city = ref(''),
-  cityOpen = ref(false),
+  allResults = ref(false),
   scope = ref<'water' | 'all'>('water')
 const waterContext = computed(() => !pick.value || waterPick.value)
 const searchScopes = [{ value: 'water', label: '水域' }, { value: 'all', label: '全部地点' }] as const
@@ -42,7 +41,7 @@ const error = ref(''),
   searched = ref(false),
   hasMore = ref(false)
 onReachBottom(() => {
-  if (!selected.value && !error.value && hasMore.value) void search(true)
+  if (allResults.value && !selected.value && !error.value && hasMore.value) void search(true)
 })
 useListRefresh(async () => {
   if (!query.value.trim() || selected.value || !auth.signedIn) return
@@ -52,7 +51,7 @@ useListRefresh(async () => {
 const suggestions = computed(() =>
   selected.value
     ? []
-    : items.value.map((p) => ({ id: p.id, label: p.name, description: p.address }))
+    : (allResults.value ? items.value : items.value.slice(0, 3)).map((p) => ({ id: p.id, label: p.name, description: p.address }))
 )
 const weatherVisible = ref(true)
 const zonesActive = ref(false)
@@ -101,6 +100,7 @@ onUnload(() => {
   waterVersion++
 })
 function reset() {
+  allResults.value = false
   selectionHint.value = ''
   version++
   items.value = []
@@ -215,6 +215,10 @@ function confirm() {
   <FishingShell :title="waterContext ? '搜索水域' : '选择地点'" back>
     <view class="fishing-content stack">
       <view :key="auth.context" class="stack stack--tight">
+        <view class="map-search__city-row">
+          <text class="caption">城市</text>
+          <FishingCityPicker v-model="city" field="map-city" label="选择搜索城市" placeholder="全国" compact clearable />
+        </view>
         <MobileSearch
           v-model="query"
           name="static-map-search"
@@ -223,6 +227,7 @@ function confirm() {
           :maxlength="80"
           action-label=""
           live
+          compact-suggestions
           :suggestions="suggestions"
           @search="liveSearch"
           @select="choose"
@@ -230,21 +235,19 @@ function confirm() {
         >
           <template #filters>
             <view class="stack stack--tight map-search__filters">
-              <MobileAction class="mobile-action--link map-search__city" :aria-pressed="cityOpen"
-                @click="cityOpen = !cityOpen">{{ cityOpen ? '收起城市筛选' : city ? `城市：${city}` : '全部城市' }}</MobileAction>
-              <MobileField v-if="cityOpen" field="map-city" label="城市（选填）" hint="留空搜索全国">
-                <FishingCityPicker v-model="city" field="map-city" label="选择搜索城市" clearable />
-              </MobileField>
               <MobileSegmented v-if="waterContext" v-model="scope" label="搜索范围" :options="searchScopes" />
             </view>
           </template>
         </MobileSearch>
+        <MobileAction v-if="!selected && (items.length > 3 || hasMore)" class="secondary mobile-stack-item"
+          :aria-expanded="allResults" aria-controls="static-map-search-suggestions" @click="allResults = !allResults"
+          >{{ allResults ? '收起结果' : '查看全部结果' }}</MobileAction>
         <MobileAction v-if="!auth.signedIn" class="secondary mobile-stack-item" @click="auth.requireLogin()"
           >登录后搜索地点</MobileAction
         >
       </view>
       <text class="caption mobile-stack-item"
-        >搜索结果是高德地点，不是钓友认证的钓位。禁钓、开放和安全情况需现场核实。</text
+        >地点由高德提供，垂钓条件请现场确认。</text
       >
       <MobileLoadError
         v-if="error && (!retryMore || selected)"
@@ -311,7 +314,7 @@ function confirm() {
         :active="weatherVisible"
         static-mode
       />
-      <MobileListFooter v-if="!selected" class="mobile-stack-item" :loading="loading && (!!items.length || hasMore)"
+      <MobileListFooter v-if="!selected && (allResults || items.length <= 3)" class="mobile-stack-item" :loading="loading && (!!items.length || hasMore)"
         :error="retryMore ? error : ''" :can-load-more="hasMore && !loading"
         :finished="searched && !hasMore && !loading && !error" :count="items.length"
         loading-label="正在加载更多地点…" more-text="加载更多地点"
@@ -326,5 +329,6 @@ function confirm() {
 
 <style scoped>
 .map-search__filters { margin-top: 8px; }
-.map-search__city { align-self: stretch; text-align: left; }
+.map-search__city-row { display: flex; flex-direction: row; align-items: center; min-height: 48px; }
+.map-search__city-row :deep(.mobile-city-picker) { margin-left: 12px; }
 </style>

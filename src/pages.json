@@ -26,7 +26,7 @@
     {
       "root": "pages/map",
       "pages": [
-        { "path": "index" },
+        { "path": "index", "style": { "disableScroll": true } },
         { "path": "search", "style": { "enablePullDownRefresh": true } },
         { "path": "marks", "style": { "enablePullDownRefresh": true } },
         { "path": "bridge" }
