@@ -20,6 +20,7 @@
 - 城市及建议列表的 H5 契约检查 22 项通过，覆盖 320/375/440px、横屏、宽屏、深色两倍字号、键盘选中滚动、展开收起、城市清空、异步搜索及选点返回。截图位于 `artifacts/h5/map-search-three-results-*-fixture.png`、`map-search-results-dark-320-fixture.png`、`map-search-city-sheet-fixture.png`；夹具明确标注非真实地点。另在已登录的 H5 中实际查询“武汉／太子”，真实高德返回 10 项，默认仅展示 3 项，展开列表高度约 308px，内部滚动可用；原始画面保存在 `artifacts/harmony-store/h5-search-city-real-375.jpg` 和 `h5-search-expanded-real-375.jpg`。最新原生搜索结果列表仍待补充实际点检。
 - 按最新截图继续统一同城鱼情和搜索页的城市行：复用已有钓鱼城市组件，选择框靠左、说明靠右，删除单页重复的图标、标签和样式。`scripts/test-feed-city-row.mjs` 的 5 项界面检查通过，16 张 H5 截图已实际回看，包含两页的 320/375/440px、横屏、宽屏、深色两倍字号，以及长城市名、焦点、选择弹层和选中城市的搜索说明；切换城市及列表搜索回归 22 项仍通过。类型检查、微信独立编译和 HBuilderX 5.34 发行资源导出通过。
 - 按本次反馈删除搜索页下方两行重复说明，城市选择行与搜索框统一使用 16px 间距；鸿蒙原生端补齐共享 `mobile-stack-item`，避免仅依赖 CSS gap 导致控件贴住。六种 H5 布局均实测间距为 16px，相关原图已查看；城市弹层、焦点与切换搜索范围仍可用。类型检查、22 项地图契约检查、微信独立编译通过，证据为 `artifacts/harmony-store/search-spacing-h5.log`、`search-spacing-checks.log` 和 `artifacts/feed-city-row`。此项 H5 检查不代替新包原生验收。
+- 最新资源覆盖安装后，已通过原生界面实际查看本机模拟器的“武汉市／太子”水域搜索页：城市行与搜索框分开，两行重复说明不再显示，真实结果仍显示南太子湖、北太子湖。云真机已安装下述构建 8 的正式签名文件，首次启动停在协议确认界面；尚未据此记录 ARM 功能通过。
 
 ## 构建与检查
 
@@ -35,6 +36,9 @@
 - 城市行一致性候选使用 `project-HY0o89` 的最新发行资源，DevEco release 编译通过；未签名包时间为 2026-12-07 17:38:01，39,901,081 字节，629 个资源匹配，包名、0.1.0（100）、`debug: false` 和 Release 已回读，记录为 `artifacts/harmony-store/city-row-unsigned-check.json`。HDC 已回报该候选 HAP 成功覆盖安装至本机模拟器，尚未记作 ARM 真机通过。
 - 城市行候选的 `app-harmony-default-re-signed-4.app` 已完成云重新签名和上传，DevEco 实际显示该完整文件名及 uploaded。签名文件 37,653,407 字节，SHA-256 `FC281522B23E3DA2AD3D91845DB6388FF3E24F592EAA331879B3435A9C0129EF`，629 个资源逐个匹配，核对记录为 `artifacts/harmony-store/city-row-signed-check.json`。华为回读为构建 7、上传时间 2026-12-07 17:47:45、合法性“已达标”；已实际启动自检，页面回读“检测中”和“自检任务启动成功”。构建 7 是当前候选，未正式重新提交，原生城市行、列表滚动、textarea 和地图平移仍需最终复验。
 - 搜索页精简与间距候选使用 `project-gmcMJW` 的 HBuilderX 5.34 导出资源，DevEco release 编译通过。未签名包时间为 2026-12-07 18:42:57，39,900,180 字节，SHA-256 `4972de5ff793e189123a63943bffd32eac11a4e9378150e16d189e2f98084516`，629 个资源匹配，包名、0.1.0（100）、`debug: false` 和 Release 已回读；记录为 `artifacts/harmony-store/search-spacing-unsigned-check.json`。HDC 回报 HAP 覆盖安装至本机模拟器成功。该候选尚未云重新签名、上传或完成原生视觉复验，不能用已上传的构建 7 代替本次修改。
+- 上述候选随后完成云重新签名和上传：`app-harmony-default-re-signed-5.app`，37,652,943 字节，SHA-256 `72b027f01dfb3355319b52c6da2c3f6132639e4fa6e566307b3d323b07867ffd`，629 个资源与本次导出一致，核对记录为 `artifacts/harmony-store/search-spacing-signed-check.json`。华为实际回读构建 8、上传时间 2026-12-07 18:50:05、合法性“已达标”。旧构建 6／7 的自检先发起终止，释放名额后构建 8 自检回读“检测中”和“自检任务启动成功”。版本 0.1.0 已选取该完整文件名并保存成功，尚未正式提交审核。
+- 构建 8 保存后重新启动资料智能预检，华为实际返回“预检通过，请提交审核”。本轮 Pura 70 Pro+（6.0.0.130、API 22）正式签名包安装成功，仍停在首次协议确认，已按浏览器工具要求请求当次确认；该等待不计作真机验收完成。
+- 最终隐私网址通过本机公开网络复核，HTTP 200、HTML UTF-8、10 个章节，包含公开联系邮箱、高德版本与爱尔兰处理区域说明；证据为 `artifacts/harmony-store/release8-privacy-http-check.json`。网页检索工具本次返回内部访问错误，因此未把该工具结果当作网页不可用的证明。
 - 固定依赖版本后，钓友集类型检查、482 项单元测试、独立 H5 及微信编译通过，输出在 `dist/harmony-release-validation`。原生地图测试夹具补充鸿蒙接口契约，并验证不支持的模拟器保持搜索降级状态且不进入重试循环；它不模拟真实 SDK 成功。
 - `pnpm peers check` 仍报告 `@vue/server-renderer@3.4.21` 要求 Vue 3.4.21，而当前使用 3.5.45；原锁文件已有相同组合，本次锁文件只改变 Pro 固定归档及完整性信息。该既有检查未记为通过。
 - 原生水域搜索组件测试 11 项通过；高德 Edge Function 契约测试 23 项通过。契约测试不产生真实业务数据。
