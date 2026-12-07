@@ -100,15 +100,6 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
 .post-card__header {
   align-items: center;
 }
-.post-card__author.mobile-action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: var(--fishing-target);
-  min-height: var(--fishing-target);
-  border-radius: 50%;
-}
 .post-card__identity {
   gap: 4px;
 }
@@ -122,16 +113,6 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
 .post-card__header > .badge {
   flex: none;
   white-space: nowrap;
-}
-.post-content.mobile-action {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-  padding: 0;
 }
 .post-card > .badge {
   align-self: flex-start;

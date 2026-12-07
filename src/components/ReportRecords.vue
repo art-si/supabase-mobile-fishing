@@ -117,7 +117,6 @@ async function remove(){
   /* #endif */
   overflow: hidden;
 }
-.report-records__content.mobile-action { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; text-align: left; background: transparent; color: var(--ink); white-space: normal; border-radius: 0; }
 /* #ifdef APP && VUE3-VAPOR */
 .report-records__content { align-items: stretch; justify-content: flex-start; }
 .report-records__line { text-align: left; }

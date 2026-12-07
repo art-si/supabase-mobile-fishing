@@ -839,10 +839,6 @@ async function confirmBack() {
   grid-column: 1 / -1;
 }
 /* #endif */
-.details-toggle.mobile-action {
-  min-height: var(--fishing-target);
-  text-align: left;
-}
 .details-toggle__label {
   display: flex;
   flex: 1;
@@ -898,11 +894,6 @@ async function confirmBack() {
   align-self: flex-start;
   /* #ifdef APP */
   margin-top: 2px;
-  /* #endif */
-}
-.compose-submit.mobile-action {
-  /* #ifndef APP && VUE3-VAPOR */
-  min-height: max(52px, 3.25rem);
   /* #endif */
 }
 /* #ifdef APP && VUE3-VAPOR */

@@ -751,11 +751,6 @@ function switchPassword() {
   background: var(--paper);
   font-size: var(--fishing-input-size);
 }
-.login-password-options .login-forgot {
-  min-height: var(--fishing-target);
-  padding-inline: 0;
-  margin-inline-start: auto;
-}
 /* #endif */
 .login-form-stack {
   display: flex;
@@ -804,12 +799,6 @@ function switchPassword() {
   display: none;
 }
 /* #endif */
-.login-send {
-  margin-top: 0;
-  padding-inline: 12px;
-  background: var(--lake-soft);
-  font-weight: 600;
-}
 .login-actions {
   gap: 8px;
 }
@@ -852,20 +841,6 @@ function switchPassword() {
   gap: 0 8px;
   min-width: 0;
 }
-/* #ifndef APP */
-.login-consent-copy :deep(.text-action) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 0;
-  font-size: var(--fishing-label-size);
-  font-weight: 400;
-  line-height: 1.5;
-}
-.login-legal-links .text-action {
-  padding-inline: 0;
-}
-/* #endif */
 .login-support {
   gap: 16px;
 }

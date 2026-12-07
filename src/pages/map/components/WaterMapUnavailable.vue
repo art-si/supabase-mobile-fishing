@@ -38,5 +38,4 @@ defineEmits<{ retry: []; staticSearch: [] }>()
   padding: 12px 0;
 }
 /* #endif */
-.map-unavailable__retry { width: 100%; }
 </style>

@@ -96,11 +96,6 @@ const emit = defineEmits<{
   /* #endif */
 }
 .agency-picker__agency--next { border-top: 1px solid var(--line); }
-.agency-picker__action {
-  width: 100%;
-  padding: 0;
-  border-radius: 6px;
-}
 /* #ifdef APP && VUE3-VAPOR */
 .agency-picker__scope, .agency-picker__action { margin-top: 3px; }
 /* #endif */

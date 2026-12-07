@@ -88,16 +88,13 @@ const end = useListEnd('.discussion-likes__end', () => expanded.value && !!next.
 </template>
 <style scoped>
 .discussion-likes { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--discussion-name); }
-.discussion-likes__heart, .discussion-likes__person.mobile-action, .discussion-likes__more.mobile-action {
+.discussion-likes__heart {
   display: flex; align-items: center; justify-content: center; height: 44px; min-height: 44px; padding: 0; line-height: 1;
 }
 .discussion-likes__heart { width: 36px; }
 .discussion-likes__people { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; margin-inline-start: -4px; }
-.discussion-likes__person.mobile-action { width: 44px; min-width: 44px; background: transparent; }
 .discussion-likes__person :deep(.discussion-avatar) { align-self: center; }
-.discussion-likes__more.mobile-action { min-width: 44px; padding-inline: 4px; color: var(--discussion-name); }
 .discussion-likes__list { padding: 8px 16px 16px; }
-.discussion-likes__row.mobile-action { display: flex; justify-content: start; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 0; color: var(--discussion-name); text-align: start; overflow-wrap: anywhere; }
 .discussion-likes__end { display: block; height: 1px; }
 /* #ifdef APP && VUE3-VAPOR */
 .discussion-likes__people { margin-left: 10px; }

@@ -41,13 +41,19 @@ const routes = [
   ['notifications', '/pages/notifications/index'],
   ['person', detail('/pages/people/detail', process.env.FISHING_VISUAL_PERSON_ID)],
   ['library', '/pages/mine/library?type=posts'],
+  ['saved', '/pages/mine/library?type=saved'],
+  ['trips', '/pages/mine/library?type=trips'],
+  ['my-spots', '/pages/mine/library?type=spots'],
+  ['trip-form', '/pages/post/compose?mode=trip'],
   ['profile', '/pages/mine/profile'],
   ['moderation', '/pages/moderation/index'],
   ['moderation-detail', detail('/pages/moderation/detail', process.env.FISHING_VISUAL_POST_ID)],
   ['content-reports', '/pages/content-report/index'],
   ['content-report-detail', detail('/pages/content-report/detail', process.env.FISHING_VISUAL_REPORT_ID)],
   ['water-report', '/pages/water-report/index'],
-  ['water-report-history', '/pages/water-report/history']
+  ['water-report-history', '/pages/water-report/history'],
+  ['report-tab-records', '/pages/water-report/index?tabbed=1&tab=records'],
+  ['water-report-detail', detail('/pages/water-report/index', process.env.FISHING_VISUAL_WATER_REPORT_ID)]
 ]
 const selected = value('--only', '').split(',').filter(Boolean)
 const destinations = {
@@ -93,7 +99,23 @@ try {
       if (page?.path !== expected || !Object.entries(query).every(([key, value]) => page.query[key] === value)) {
         throw new Error(`Navigation did not complete: ${page?.path}, expected ${expected}`)
       }
-      await pause(700)
+      await pause(Number(value('--settle-ms', '2500')))
+      // A successfully opened route can still contain only its loading skeleton.
+      // Wait for rendered async content before recording visual evidence.
+      const loadingDeadline = Date.now() + 15000
+      while (Date.now() < loadingDeadline) {
+        const loading = await client.evaluate(() => {
+          const seen = new Set()
+          function visit(vm) {
+            if (!vm || seen.has(vm)) return false
+            seen.add(vm)
+            return vm.$options?.__name === 'MobileSkeleton' || (vm.$children || []).some(visit)
+          }
+          return visit(getCurrentPages().at(-1)?.$vm)
+        })
+        if (!loading) break
+        await pause(500)
+      }
       // glass-easel's document proxy reports only the viewport through the
       // legacy SDK Page.size(). Use WeChat's own selector API for long pages.
       const viewport = await client.evaluate(() => new Promise((done) => {
@@ -116,6 +138,16 @@ try {
         }))
         screens.push({ file: filename, scrollTop: actualTop })
       }
+      const gate = await client.evaluate(() => {
+        const seen = new Set()
+        function visit(vm) {
+          if (!vm || seen.has(vm)) return false
+          seen.add(vm)
+          return ['FishingLocationGate', 'FishingPrivacyGate'].includes(vm.$options?.__name) || (vm.$children || []).some(visit)
+        }
+        return visit(getCurrentPages().at(-1)?.$vm)
+      })
+      if (gate) throw new Error('Entry gate still visible; destination content was not visually accepted')
       results.push({ name, requested: url, actual: page.path, size, screens, review: 'pending' })
       consecutiveFailures = 0
       console.log(`SAVED ${name} (${screens.length} views; ${size.width} x ${size.height})`)

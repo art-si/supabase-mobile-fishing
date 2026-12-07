@@ -624,19 +624,6 @@ async function submit() {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.spot-entry__disclosure {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 48px;
-  padding: 0;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  color: var(--ink);
-}
 .spot-entry__disclosure > .stack {
   min-width: 0;
 }
@@ -645,10 +632,5 @@ async function submit() {
 }
 .spot-entry__chevron--open {
   transform: rotate(-90deg);
-}
-.spot-entry__disclosure:focus-visible {
-  outline: 2px solid var(--lake);
-  outline-offset: 4px;
-  border-radius: 6px;
 }
 </style>

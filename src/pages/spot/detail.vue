@@ -294,17 +294,6 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
   border-radius: 12px;
   background: var(--inset);
 }
-.spot-summary__author.mobile-action {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  justify-content: flex-start;
-  width: 100%;
-  min-height: 44px;
-  padding: 4px 0;
-  text-align: left;
-}
 .spot-summary__author-copy {
   display: flex;
   flex-direction: column;

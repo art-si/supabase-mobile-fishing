@@ -292,29 +292,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   min-width: 0;
 }
-.zone-sheet__row.mobile-action {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  /* #ifndef APP && VUE3-VAPOR */
-  gap: 12px;
-  /* #endif */
-  min-height: var(--fishing-target);
-  padding: 12px 4px;
-  border-radius: 10px;
-  text-align: left;
-  /* #ifndef APP && VUE3-VAPOR */
-  white-space: normal;
-  /* #endif */
-}
-/* #ifndef APP && VUE3-VAPOR */
-.zone-sheet__row + .zone-sheet__row {
-  border-top: 1px solid var(--line);
-}
-/* #endif */
-/* #ifdef APP && VUE3-VAPOR */
-.zone-sheet__row--separated { border-top: 1px solid var(--line); }
-/* #endif */
 .zone-sheet__row-copy {
   display: flex;
   flex-direction: column;
@@ -349,10 +326,5 @@ onBeforeUnmount(() => {
 /* #endif */
 .zone-sheet__group-heading {
   margin-top: 12px;
-}
-.zone-sheet__back.mobile-action {
-  align-self: flex-start;
-  flex-shrink: 1;
-  min-height: 44px;
 }
 </style>

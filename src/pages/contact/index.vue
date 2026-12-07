@@ -108,15 +108,6 @@ function copyNumber(label: string, value: string) {
 }
 .contact-code { flex: 1 1 132px; min-width: 0; }
 /* #endif */
-.contact-code.mobile-action {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--fishing-gap-small);
-  padding: var(--fishing-gap);
-  white-space: normal;
-  text-align: start;
-}
 .contact-code__image {
   display: block;
   width: 100%;

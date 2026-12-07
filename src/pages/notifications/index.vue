@@ -395,11 +395,6 @@ onLoad((options) => {
   background: var(--lake-soft);
   color: var(--lake);
 }
-.inbox-row {
-  padding-top: 14px;
-  padding-bottom: 14px;
-  text-align: start;
-}
 /* #ifdef APP && VUE3-VAPOR */
 /* Match the 12px Web flex gap on each side of the text column. */
 .inbox-row__body { margin-right: 12px; }

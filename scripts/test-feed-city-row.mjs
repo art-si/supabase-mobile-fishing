@@ -29,6 +29,11 @@ await context.route('**/*', route => {
   escaped.push(url.pathname); return route.abort()
 })
 const page = await context.newPage()
+const resourceFailures = []
+page.on('requestfailed', request => {
+  const url = new URL(request.url())
+  resourceFailures.push({ path: url.origin + url.pathname, error: request.failure()?.errorText })
+})
 page.on('pageerror', error => errors.push(error.message))
 const pass = message => { checks.push(message); console.log('PASS', message) }
 const measureRow = field => page.evaluate(field => {
@@ -47,6 +52,17 @@ try {
     assert.ok(measure.button.height >= 48, `${name}: touch target is at least 48px`)
     assert.notEqual(measure.background, 'rgba(0, 0, 0, 0)', `${name}: city uses the shared compact picker surface`)
     assert.equal(measure.overflow, false, `${name}: page fits horizontally`)
+    const navigation = await page.evaluate(() => {
+      const bar = document.querySelector('.bottom-nav__bar').getBoundingClientRect()
+      const tabs = Array.from(document.querySelectorAll('.bottom-nav__item')).map(node => node.getBoundingClientRect().toJSON())
+      const action = document.querySelector('.top-bar__icon--trailing'), box = action.getBoundingClientRect(), style = getComputedStyle(action)
+      return { width: bar.width, tabs, action: { width: box.width, height: box.height, background: style.backgroundColor, radius: style.borderTopLeftRadius } }
+    })
+    assert.equal(navigation.tabs.length, 4)
+    assert.ok(navigation.tabs.every(tab => Math.abs(tab.width - navigation.width / 4) < 1 && tab.height >= 44), `${name}: navigation is equally divided with full touch targets`)
+    assert.ok(navigation.action.width >= 44 && navigation.action.height >= 44)
+    assert.notEqual(navigation.action.background, 'rgba(0, 0, 0, 0)', `${name}: header action keeps its surface`)
+    assert.ok(navigation.action.radius === '50%' || Number.parseFloat(navigation.action.radius) >= navigation.action.width / 2, `${name}: header action remains circular`)
     assert.ok(measure.hint.right <= width + 1 && measure.row.right <= width + 1)
     assert.ok(Math.abs(measure.button.x - measure.row.x) < 1, `${name}: selector aligns with the leading edge`)
     assert.ok(Math.abs(measure.hint.right - measure.row.right) < 1, `${name}: explanation aligns with the trailing edge`)
@@ -113,5 +129,6 @@ try {
 } catch (error) {
   await page.screenshot({ path: `${output}/failure.png`, fullPage: true })
   console.error((await page.locator('body').innerText()).slice(0, 1200))
+  console.error('Failed resources', resourceFailures)
   throw error
 } finally { await browser.close() }

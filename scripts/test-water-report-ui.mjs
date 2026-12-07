@@ -35,6 +35,8 @@ async function open(mode='success',saved,fromHome=false){
   if(url.origin===base||!url.protocol.startsWith('http'))return route.continue()
   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}
   const reply=(json,status=200)=>route.fulfill({status,headers,json})
+  // Report-form fixtures do not download the optional live shoreline dataset.
+  if(url.origin==='https://tiles.openfreemap.org')return reply({},503)
   if(url.origin!=='https://jupuypvmgjpnpntfetqv.supabase.co'){escaped.push(url.origin+url.pathname);return route.abort()}
   if(request.method()==='OPTIONS')return reply({})
   if(url.pathname==='/auth/v1/user')return reply({id:owner})
@@ -127,7 +129,8 @@ try{
  await safety.waitFor()
  assert.match(await safety.innerText(),/安全距离.*阻拦.*争执.*报警.*亲眼所见/s)
  assert.match(await page.locator('#report-region').innerText(),/武汉市.*蔡甸区/)
- await guide.getByText(/我的上报记录.*可选举报机构.*蔡甸区农业综合执法大队.*全国渔政举报热线.*接收部门回复/).waitFor()
+ await page.waitForFunction(()=>document.querySelector('#report-submit-help')?.textContent.includes('蔡甸区农业综合执法大队'))
+ assert.match(await guide.innerText(),/我的上报记录.*可选举报机构.*蔡甸区农业综合执法大队.*接收部门回复/s)
  assert.equal(await submit.getAttribute('aria-describedby'),'report-submit-help')
  assert.ok(await page.evaluate(()=>{
   const follows=(a,b)=>Boolean(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING)

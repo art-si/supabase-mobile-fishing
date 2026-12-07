@@ -213,7 +213,6 @@ async function source(channel: ReportChannel) {
 </template>
 <style scoped>
 .report-channel__email { overflow-wrap:anywhere; }
-.report-channel__toggle { display:flex; align-items:center; width:100%; min-height:3.25rem; padding:0.65rem 1rem; background:var(--paper); border-radius:var(--fishing-control-radius); color:var(--ink); text-align:left; }
 .report-channel__toggle-content { display:flex; flex-direction:row; align-items:center; width:100%; min-width:0; }
 /* #ifndef APP && VUE3-VAPOR */
 .report-channel__toggle-content { gap:0.65rem; }

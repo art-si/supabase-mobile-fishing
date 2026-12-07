@@ -242,22 +242,6 @@ onUnload(() => {
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
-.report-queue__row.mobile-action {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  min-height: 48px;
-  margin: 0;
-  padding: 14px 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  text-align: start;
-}
-.report-queue__row--divided.mobile-action { border-bottom: 1px solid var(--line); }
 .report-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

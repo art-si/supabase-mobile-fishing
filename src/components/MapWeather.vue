@@ -144,9 +144,6 @@ onBeforeUnmount(() => {
 .map-weather {
   min-width: 0;
 }
-.weather-toggle {
-  align-self: flex-start;
-}
 .weather-details {
   padding: 16px;
   background: var(--paper);

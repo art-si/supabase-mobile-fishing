@@ -418,7 +418,6 @@ flex-shrink: 1;
   font-size: var(--fishing-label-size);
 }
 .spot-discussion__reply { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.spot-discussion__reply .text-action { flex: none; margin-inline-start: auto; }
 .spot-discussion__composer {
   --mobile-comment-input-height: clamp(46px, calc(var(--mobile-sheet-viewport-height, 100vh) * .11), 84px);
   box-sizing: border-box;

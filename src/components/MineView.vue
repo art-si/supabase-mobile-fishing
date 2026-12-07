@@ -84,10 +84,11 @@ defineExpose({ refresh: load })
     <MobileLoadError v-if="error" :message="error" @retry="load" />
     <MobileSkeleton v-if="loading && auth.signedIn && !data" :class="{ 'mobile-stack-item': !!error }" label="正在读取你的出钓资料…" />
     <MobileAction
+      v-if="!loading || !auth.signedIn || data"
       class="panel mine-profile"
       variant="card"
       :wrap="auth.signedIn"
-      :class="{ 'mine-profile--guest': !auth.signedIn, 'mobile-stack-item': !!error || (loading && auth.signedIn && !data) }"
+      :class="{ 'mine-profile--guest': !auth.signedIn, 'mobile-stack-item': !!error }"
       :aria-label="auth.signedIn ? '编辑钓友资料' : '手机号登录 / 注册'"
       @click="open('/pages/mine/profile')"
     >

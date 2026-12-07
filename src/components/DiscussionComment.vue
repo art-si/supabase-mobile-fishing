@@ -69,7 +69,6 @@ max-width: 100%;
 /* #ifdef APP && VUE3-VAPOR */
 flex-shrink: 1;
 /* #endif */ overflow-wrap: anywhere; font-size: var(--fishing-caption-size); line-height: 1.5; color: var(--reed); font-weight: 400; }
-.discussion-comment__message.mobile-action { display: block; text-align: left; width: 100%; min-width: 0; min-height: var(--fishing-target); padding: 2px 0 4px; border: 0; border-radius: 3px; background: transparent; }
 .discussion-comment__text { display: block; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fishing-text-size); font-weight: 400; line-height: 1.5; }
 .discussion-comment__content :deep(.mobile-media-gallery) { margin-top: 4px; }
 .discussion-comment__content :deep(.mobile-media-gallery__grid) { max-width: 290px; }

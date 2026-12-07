@@ -289,11 +289,6 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 .spot-card--prohibited .spot-card__footer {
   flex-wrap: nowrap;
 }
-.spot-card--prohibited .spot-card__muted-content,
-.spot-card--prohibited .spot-card__footer > .fish-facts {
-  filter: grayscale(1);
-  opacity: 0.72;
-}
 .spot-card--prohibited .spot-card__actions {
   filter: grayscale(1);
 }

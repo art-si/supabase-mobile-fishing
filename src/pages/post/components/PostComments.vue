@@ -504,5 +504,4 @@ async function reload() {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-.post-comments__replying .text-action { flex: none; align-self: flex-start; margin-inline-start: auto; }
 </style>

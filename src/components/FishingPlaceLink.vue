@@ -122,25 +122,6 @@ function copy() {
   />
 </template>
 <style scoped>
-.fishing-place-link.mobile-action {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 48px;
-  /* #ifndef APP && VUE3-VAPOR */
-  padding: 4px 0;
-  /* #endif */
-  /* #ifdef APP && VUE3-VAPOR */
-  box-sizing: border-box;
-  padding: 0;
-  /* #endif */
-  border-radius: 8px;
-  text-align: left;
-  color: var(--lake);
-  font-size: var(--fishing-label-size);
-  line-height: 1.5;
-}
 .fishing-place-link__label {
   flex: 1;
   min-width: 0;

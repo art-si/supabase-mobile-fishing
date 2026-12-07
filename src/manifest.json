@@ -5,6 +5,7 @@
   "versionName": "0.1.0",
   "versionCode": "100",
   "transformPx": false,
+  "uniStatistics": { "enable": false },
   "h5": { "title": "钓友集", "router": { "mode": "hash" }, "darkmode": true, "themeLocation": "theme.json" },
   "mp-weixin": {
     "appid": "wx9f631f76bb1543e0",

@@ -7,11 +7,11 @@ const base=process.env.FISHING_H5_URL||'http://127.0.0.1:5178'
 const output='artifacts/publish-design'
 await mkdir(output,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true})
-const context=await browser.newContext({viewport:{width:375,height:812}, reducedMotion:'reduce'})
+const context=await browser.newContext({viewport:{width:375,height:812}, reducedMotion:'reduce',
+  permissions:['geolocation'],geolocation:{longitude:114.3,latitude:30.6}})
 const errors=[],checks=[]
 await context.addInitScript(()=>{
   localStorage.setItem('dyj.auth.v1',JSON.stringify({type:'object',data:{access_token:'isolated-publish-visual',refresh_token:'isolated',expires_at:Date.now()/1000+3600,user:{id:'11111111-1111-4111-8111-111111111111'}}}))
-  Object.defineProperty(navigator,'permissions',{value:{query:async()=>({state:'denied'})}})
 })
 await context.routeWebSocket(/supabase\.co/,(socket)=>socket.close())
 await context.route('https://jupuypvmgjpnpntfetqv.supabase.co/**',(route)=>route.fulfill({headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},json:{items:[],profile:{nickname:'界面验收'}}}))

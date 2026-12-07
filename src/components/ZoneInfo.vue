@@ -109,10 +109,6 @@ function openSpot() {
   gap: 4px 8px;
   min-width: 0;
 }
-.zone-info__spot-action.mobile-action {
-  justify-content: space-between;
-  text-align: start;
-}
 .zone-description {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

@@ -63,7 +63,6 @@ defineExpose({ open })
 </template>
 <style scoped>
 .content-delete--overlay-only { position: absolute; }
-.content-delete__action.mobile-action { color: var(--danger); }
 /* #ifdef APP && VUE3-VAPOR */
 .content-delete__action.mobile-action { flex-direction: row; justify-content: center; align-items: center; min-height: 48px; }
 .content-delete__icon { margin-right: 8px; }
