@@ -117,7 +117,8 @@ async function remove(){
         :can-load-more="!!data.next && !loading && !error && !mutation.busy.value"
         :finished="!data.next && !loading && !error" :count="data.items.length"
         loading-label="正在加载更多上报记录…" @more="loadMore" />
-      <text v-if="data.items.length" class="caption">删除不会撤回已通过外部渠道发送的材料。</text>\n      <text v-if="storageNotice" class="notice" role="status">{{ storageNotice }}</text>
+      <text v-if="data.items.length" class="caption">删除不会撤回已通过外部渠道发送的材料。</text>
+      <text v-if="storageNotice" class="notice" role="status">{{ storageNotice }}</text>
     </template>
     <MobileConfirmDialog v-model="confirm" title="删除这份材料？" message="将删除应用内的文字、位置和附件访问权限，无法恢复。已发送给官方的材料或下载副本不会删除。" confirm-text="删除材料"
       busy-text="正在删除…" keep-open-on-confirm :busy="mutation.busy.value" @confirm="remove">
