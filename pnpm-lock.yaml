@@ -39,8 +39,8 @@ importers:
         specifier: 5.2.0
         version: 5.2.0
       supabase-mobile-pro:
-        specifier: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/dd3d4248aadc96bf70fc11541cb85fbff099c012.tar.gz
-        version: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/dd3d4248aadc96bf70fc11541cb85fbff099c012.tar.gz(@types/node@26.6.6)(debug@4.4.3(supports-color@5.5.0))(esbuild@0.27.7)(postcss@8.5.33)(supports-color@5.5.0)(terser@5.51.2)(tsx@4.20.6)
+        specifier: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/7ae49a4d25776a79102805cf5ef744250d5572b5.tar.gz
+        version: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/7ae49a4d25776a79102805cf5ef744250d5572b5.tar.gz(@types/node@26.6.6)(debug@4.4.3(supports-color@5.5.0))(esbuild@0.27.7)(postcss@8.5.33)(supports-color@5.5.0)(terser@5.51.2)(tsx@4.20.6)
     devDependencies:
       '@capacitor/ios':
         specifier: 8.6.2
@@ -51,6 +51,9 @@ importers:
       '@vant/area-data':
         specifier: 2.2.0
         version: 2.2.0
+      get-port:
+        specifier: 7.1.0
+        version: 7.1.0
       polygon-clipping:
         specifier: 0.15.7
         version: 0.15.7
@@ -2225,6 +2228,10 @@ packages:
     resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}
     engines: {node: '>= 0.4'}
 
+  get-port@7.1.0:
+    resolution: {integrity: sha512-QB9NKEeDg3xxVwCCwJQ9+xycaz6pBB6iQ76wiWMl1927n0Kir6alPiP+yuiICLLU4jpMe08dXfpebuQppFA2zw==}
+    engines: {node: '>=16'}
+
   get-proto@1.0.1:
     resolution: {integrity: sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g==}
     engines: {node: '>= 0.4'}
@@ -3100,8 +3107,8 @@ packages:
   strip-literal@3.1.0:
     resolution: {integrity: sha512-8r3mkIM/2+PpjHoOtiAW8Rg3jJLHaV7xPwG+YRGrv6FP0wwk/toTpATxWYOW0BKdWwl82VT2tFYi5DlROa0Mxg==}
 
-  supabase-mobile-pro@https://gitee.com/art-si/supabase-mobile-pro/repository/archive/dd3d4248aadc96bf70fc11541cb85fbff099c012.tar.gz:
-    resolution: {integrity: sha512-9+K2NOmrvzC+0yF7vKP5PiBBl/VXJpoB1wFIGsSFa2GHr9hvl1HdxnQNGVlQ1abp2oKax3ZoNHJUA7kYCXmQdQ==, tarball: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/dd3d4248aadc96bf70fc11541cb85fbff099c012.tar.gz}
+  supabase-mobile-pro@https://gitee.com/art-si/supabase-mobile-pro/repository/archive/7ae49a4d25776a79102805cf5ef744250d5572b5.tar.gz:
+    resolution: {integrity: sha512-BvZBISCya3OWSDwe+CyoJtKfo7bl2CS1WeVyeBO+2s8ky1le255R+wCRYRSxtf1znKjJYfxGEzvi2jTbqHEYaQ==, tarball: https://gitee.com/art-si/supabase-mobile-pro/repository/archive/7ae49a4d25776a79102805cf5ef744250d5572b5.tar.gz}
     version: 0.1.1
     engines: {node: '>=22.13.0'}
     hasBin: true
@@ -6160,6 +6167,8 @@ snapshots:
       hasown: 2.0.4
       math-intrinsics: 1.1.0
 
+  get-port@7.1.0: {}
+
   get-proto@1.0.1:
     dependencies:
       dunder-proto: 1.0.1
@@ -6988,7 +6997,7 @@ snapshots:
     dependencies:
       js-tokens: 9.0.1
 
-  supabase-mobile-pro@https://gitee.com/art-si/supabase-mobile-pro/repository/archive/dd3d4248aadc96bf70fc11541cb85fbff099c012.tar.gz(@types/node@26.6.6)(debug@4.4.3(supports-color@5.5.0))(esbuild@0.27.7)(postcss@8.5.33)(supports-color@5.5.0)(terser@5.51.2)(tsx@4.20.6):
+  supabase-mobile-pro@https://gitee.com/art-si/supabase-mobile-pro/repository/archive/7ae49a4d25776a79102805cf5ef744250d5572b5.tar.gz(@types/node@26.6.6)(debug@4.4.3(supports-color@5.5.0))(esbuild@0.27.7)(postcss@8.5.33)(supports-color@5.5.0)(terser@5.51.2)(tsx@4.20.6):
     dependencies:
       '@capacitor/android': 8.6.2(@capacitor/core@8.6.2)
       '@capacitor/app': 8.1.2(@capacitor/core@8.6.2)

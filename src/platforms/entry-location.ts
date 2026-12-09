@@ -44,14 +44,12 @@ export async function readEntryPermission(
 ): Promise<EntryPermission> {
   // #ifdef H5
   if (Capacitor.isNativePlatform()) {
-    try {
-      const { Geolocation } = await import('@capacitor/geolocation')
-      const result = await Geolocation.checkPermissions()
-      if (result.location === 'granted' || result.coarseLocation === 'granted') return 'granted'
-      return result.location === 'denied' ? 'denied' : 'prompt'
-    } catch {
-      return 'unavailable'
-    }
+    // The native bridge distinguishes a disabled system switch from denied permission.
+    // Let the entry service classify its structured errors instead of erasing them.
+    const { Geolocation } = await import('@capacitor/geolocation')
+    const result = await Geolocation.checkPermissions()
+    if (result.location === 'granted' || result.coarseLocation === 'granted') return 'granted'
+    return result.location === 'denied' ? 'denied' : 'prompt'
   }
   if (!window.isSecureContext) return 'insecure'
   if (!navigator.geolocation) return 'unsupported'
@@ -114,6 +112,10 @@ export async function captureEntryLocation(requestLocationService = false): Prom
           )
         ) {
           reject(new Error('LOCATION_NOT_ENABLED'))
+        } else if (/timed?\s*out|超时/i.test(errMsg)) {
+          reject(new Error('LOCATION_TIMEOUT'))
+        } else if (/location (?:service|switch) (?:is )?(?:off|disabled)|系统定位.*(?:已关闭|未开启)/i.test(errMsg)) {
+          reject(new Error('LOCATION_SERVICE_OFF'))
         } else if (/scope\.userFuzzyLocation|auth deny|denied|未授权|拒绝/i.test(errMsg)) {
           reject(new Error('LOCATION_DENIED'))
         } else reject(new Error('LOCATION_UNAVAILABLE'))

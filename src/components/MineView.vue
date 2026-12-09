@@ -2,6 +2,12 @@
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVisible: true })
 import { watch } from 'vue'
+// #ifdef H5
+import { nextTick, ref } from 'vue'
+import { elementOf, type ElementTarget } from '@mobile-core/form-focus'
+const settingsAction = ref<ElementTarget>()
+let returnFromSettings = false
+// #endif
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 
 import MobileAvatar from '@mobile-core/components/MobileAvatar.vue'
@@ -77,14 +83,44 @@ function menuRowStyle(last: boolean) {
 function open(url: string) {
   if (auth.requireLogin()) uni.navigateTo({ url })
 }
-defineExpose({ refresh: load })
+function openSettings() {
+  // #ifdef H5
+  returnFromSettings = true
+  // #endif
+  uni.navigateTo({
+    url: '/pages/settings/index',
+    fail() {
+      // #ifdef H5
+      returnFromSettings = false
+      // #endif
+    }
+  })
+}
+async function restoreSettingsFocus() {
+  // #ifdef H5
+  if (!returnFromSettings) return
+  returnFromSettings = false
+  await nextTick()
+  const target = elementOf(settingsAction.value)
+  if (!target?.isConnected || !target.getClientRects().length) return
+  if (!document.activeElement || document.activeElement === document.body)
+    target.focus({ preventScroll: true })
+  // #endif
+}
+defineExpose({ refresh: load, restoreSettingsFocus })
 </script>
 <template>
   <view v-if="props.panelVisible" class="stack mine-view">
-    <MobileLoadError v-if="error" :message="error" @retry="load" />
-    <MobileSkeleton v-if="loading && auth.signedIn && !data" :class="{ 'mobile-stack-item': !!error }" label="正在读取你的出钓资料…" />
+    <MobileLoadError
+      v-if="auth.signedIn && error"
+      :title="data ? '钓友资料暂未更新' : '钓友资料暂未加载'"
+      :message="data ? '仍显示上次读取的资料。收藏、记录和设置可以照常使用。' : '暂时无法显示头像和昵称。收藏、记录和设置可以照常使用。'"
+      retry-text="重试读取资料"
+      @retry="load"
+    />
+    <MobileSkeleton v-if="loading && auth.signedIn && !data" label="正在读取你的出钓资料…" />
     <MobileAction
-      v-if="!loading || !auth.signedIn || data"
+      v-if="!auth.signedIn || data"
       class="panel mine-profile"
       variant="card"
       :wrap="auth.signedIn"
@@ -135,7 +171,7 @@ defineExpose({ refresh: load })
           <text v-if="link.url.includes('report')" class="caption mine-menu__caption">{{ link.subtitle }}</text></view
         ><MobileIcon name="chevron" :size="16" :color="appearance.palette.ink" /></MobileAction
     ></view>
-    <MobileAction class="panel list-row mine-settings mobile-stack-item" @click="uni.navigateTo({ url: '/pages/settings/index' })"
+    <MobileAction ref="settingsAction" class="panel list-row mine-settings mobile-stack-item" @click="openSettings"
       ><MobileIcon name="settings" :size="22" :color="appearance.palette.ink" /><text class="grow name mine-menu__copy">设置与隐私</text
       ><MobileIcon name="chevron" :size="16" :color="appearance.palette.ink"
     /></MobileAction>

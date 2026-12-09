@@ -54,7 +54,8 @@ const auth = useAuthStore(),
   report = ref<WaterReport | null>(null),
   id = ref('')
 const tab = ref('publish')
-const tabs = [{ value: 'publish', label: '发布上报' }, { value: 'records', label: '我的上报记录' }]
+const safetyOpen = ref(false), publicDirectoryOpen = ref(false)
+const tabs = [{ value: 'publish', label: '举报指引' }, { value: 'records', label: '我的上报记录' }]
 const editing = ref<WaterReport | null>(null)
 const recordsVersion = ref(0)
 const records = ref<InstanceType<typeof ReportRecords>>()
@@ -498,12 +499,14 @@ function copyMaterial() {
   <FishingShell :title="tabbed ? '举报' : '线索上报'" :tabbed="tabbed" :back="!tabbed">
     <view class="fishing-content stack">
       <MobileSegmented :model-value="tab" :options="tabs" label="线索上报页面" :disabled="busy || recordsBusy || uploader?.uploading || uploader?.choosing" @update:model-value="selectTab" />
-      <view v-if="tab === 'publish'" class="notice report-notice report-notice--safety mobile-stack-item" role="note" aria-labelledby="report-safety-title">
-        <MobileIcon class="report-notice__icon" name="shield" size="1.125rem" color="var(--float)" />
-        <view class="report-notice__copy">
-          <text id="report-safety-title" class="report-notice__title">现场安全提醒</text>
-          <text class="report-notice__body">请保持安全距离，避免上前阻拦或与人争执。遇到人身危险请先报警。只记录亲眼所见，由主管部门核实。</text>
-        </view>
+      <view v-if="tab === 'publish'" class="notice report-notice report-notice--safety mobile-stack-item" role="note" aria-label="现场安全提醒">
+        <MobileAction class="report-safety__toggle" variant="row" block aria-controls="report-safety-details"
+          :aria-expanded="safetyOpen" @click="safetyOpen = !safetyOpen">
+          <MobileIcon class="report-notice__icon" name="shield" size="1.125rem" color="var(--float)" />
+          <text id="report-safety-title" class="report-notice__title">保持距离，遇险先报警</text>
+          <text class="caption">{{ safetyOpen ? '收起' : '详情' }}</text>
+        </MobileAction>
+        <text v-if="safetyOpen" id="report-safety-details" class="report-notice__body">请保持安全距离，避免上前阻拦或与人争执。遇到人身危险请先报警。只记录亲眼所见，由主管部门核实。</text>
       </view>
       <text v-if="storageNotice" class="notice mobile-stack-item" role="status">{{ storageNotice }}</text>
       <view v-if="tab==='records' && id && !report && available" class="stack mobile-stack-item">
@@ -565,6 +568,10 @@ function copyMaterial() {
         />
       </template>
       <template v-else-if="tab==='publish' && available && !id">
+        <view class="mobile-stack-item">
+          <ReportChannels ref="contactDirectory" compact :province="draft.province" :city="draft.city" :district="draft.district"
+            :incident-point="draft.province ? incidentPoint : null" :resolved-region="resolvedRegion" :category="draft.category" />
+        </view>
         <view v-if="editing" class="panel stack stack--tight mobile-stack-item">
           <text class="name">编辑上报材料</text>
           <template v-if="editConflict">
@@ -574,7 +581,11 @@ function copyMaterial() {
           <MobileAction class="text-action" :disabled="busy || uploader?.uploading || uploader?.choosing" @click="cancelEdit">返回记录，保留编辑草稿</MobileAction>
         </view>
         <view class="panel stack mobile-stack-item">
-          <view id="report-kind-group">
+          <view v-if="!editing" class="stack stack--tight">
+            <text class="heading">整理私密材料</text>
+            <text class="caption mobile-stack-item--tight">仅自己可见。保存不会向主管部门提交。</text>
+          </view>
+          <view id="report-kind-group" :class="{ 'mobile-stack-item': !editing }">
             <MobileField field="report-kind" label="疑似问题" :error="errors.category" required>
               <MobileSelect
                 v-model="draft.category"
@@ -647,42 +658,47 @@ function copyMaterial() {
         </view>
         <view class="stack stack--tight mobile-stack-item">
           <MobileAction class="primary" block aria-haspopup="dialog" aria-describedby="report-submit-help" :aria-busy="saving" :disabled="busy || uploader?.uploading || uploader?.choosing || editConflict" @click="save">{{
-            saving ? '正在保存材料…' : '上报'
+            saving ? '正在保存材料…' : '保存材料'
           }}</MobileAction>
           <text v-if="saveError" class="error mobile-stack-item--tight" role="alert">{{ saveError }}</text>
           <view class="notice report-notice mobile-stack-item--tight" role="note" aria-labelledby="report-submit-title">
             <MobileIcon class="report-notice__icon" name="info" size="1.125rem" color="var(--lake)" />
             <view class="report-notice__copy">
               <text id="report-submit-title" class="report-notice__title">上报去向</text>
-              <text id="report-submit-help" class="report-notice__body">材料存入「我的上报记录」后，会弹出可选举报机构。{{ submissionNextStep }}办理情况以接收部门回复为准。</text>
+              <text id="report-submit-help" class="report-notice__body">材料存入「我的上报记录」后，会弹出可选举报机构，不会自动提交。{{ submissionNextStep }}办理情况以接收部门回复为准。</text>
             </view>
           </view>
         </view>
-        <view class="mobile-stack-item">
-          <ReportChannels ref="contactDirectory" compact :province="draft.province" :city="draft.city" :district="draft.district"
-            :incident-point="draft.province ? incidentPoint : null" :resolved-region="resolvedRegion" :category="draft.category" />
-        </view>
       </template>
-      <view v-else-if="tab==='publish' && !available" class="stack">
+      <view v-else-if="tab==='publish' && !available" class="stack mobile-stack-item">
         <view class="panel stack">
-          <ReportRegionFields
-            v-model:province="publicRegion.province"
-            v-model:city="publicRegion.city"
-            v-model:district="publicRegion.district"
-            :current-region="currentRegion"
-            hint="选择事发地，优先显示当地官方渠道。"
-            @located="rememberCurrentLocation"
+          <text class="heading">向主管部门举报</text>
+          <text class="body mobile-stack-item">无需登录，按事发地查看电话和官方入口。</text>
+          <MobileAction class="primary mobile-stack-item" block aria-controls="report-public-directory"
+            :aria-expanded="publicDirectoryOpen" @click="publicDirectoryOpen = !publicDirectoryOpen">{{ publicDirectoryOpen ? '收起官方举报渠道' : '查看官方举报渠道' }}</MobileAction>
+        </view>
+        <view v-if="publicDirectoryOpen" id="report-public-directory" class="stack mobile-stack-item">
+          <view class="panel">
+            <ReportRegionFields
+              v-model:province="publicRegion.province"
+              v-model:city="publicRegion.city"
+              v-model:district="publicRegion.district"
+              :current-region="currentRegion"
+              hint="选择事发地，优先显示当地官方渠道。"
+              @located="rememberCurrentLocation"
+            />
+          </view>
+          <ReportChannels class="mobile-stack-item"
+            :province="publicRegion.province"
+            :city="publicRegion.city"
+            :district="publicRegion.district"
           />
         </view>
-        <view class="stack stack--tight">
-          <text class="caption">图片、视频和现场记录可私密保存。</text>
-          <MobileAction class="secondary mobile-stack-item--tight" block @click="auth.requireLogin()">登录后保存材料</MobileAction>
+        <view class="panel stack mobile-stack-item">
+          <text class="name">整理私密材料</text>
+          <text class="caption mobile-stack-item">图片、视频和现场记录仅自己可见，不会自动提交。</text>
+          <MobileAction class="secondary mobile-stack-item" block @click="auth.requireLogin()">登录后保存材料</MobileAction>
         </view>
-        <ReportChannels
-          :province="publicRegion.province"
-          :city="publicRegion.city"
-          :district="publicRegion.district"
-        />
       </view>
     </view>
     <MobileConfirmDialog v-model="reloadEditOpen" title="使用最新材料？" message="将用最新保存的材料替换当前编辑草稿。若需保留补充内容，请先复制相关文字。" confirm-text="使用最新材料" :destructive="false" @confirm="reloadEdit" />
@@ -706,8 +722,21 @@ function copyMaterial() {
   line-height: 1.55;
 }
 .report-notice--safety {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0 12px;
   background: var(--float-soft);
 }
+.report-safety__toggle.mobile-action {
+  padding: 2px 0;
+}
+.report-safety__toggle .report-notice__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0 8px;
+  text-align: left;
+}
+.report-notice--safety .report-notice__body { padding-bottom: 12px; }
 .report-notice__copy {
   display: flex;
   flex-direction: column;

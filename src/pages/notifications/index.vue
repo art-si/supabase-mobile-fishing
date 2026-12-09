@@ -55,6 +55,7 @@ const preferences = ref<NotificationPreferences | null>(null),
   settingsOpen = ref(false)
 const operation = ref(''),
   error = ref(''),
+  errorTitle = ref('通知未能更新'),
   moreError = ref(''),
   status = ref(''),
   hasNew = ref(false)
@@ -79,6 +80,7 @@ function clearPage() {
   firstId = undefined
   operation.value = ''
   error.value = ''
+  errorTitle.value = '通知未能更新'
   moreError.value = ''
   status.value = ''
   hasNew.value = false
@@ -110,9 +112,16 @@ async function run(name: string, task: (current: () => boolean) => Promise<void>
     // Never leave private previews on screen after reauthorization fails.
     items.value = []
     next.value = null
+    firstId = undefined
+    hasNew.value = false
+    moreError.value = ''
     summary.value = null
     preferences.value = null
-    error.value = errorText(e)
+    status.value = ''
+    errorTitle.value = name === 'preference' ? '设置未能确认' : '通知未能更新'
+    error.value = name === 'preference' && isTransientRequestError(e)
+      ? '保存结果未知。重试只读取当前设置。'
+      : errorText(e)
   } finally {
     if (current()) operation.value = ''
   }
@@ -261,7 +270,7 @@ onLoad((options) => {
         </view>
         <MobileAction v-if="hasNew" class="secondary mobile-stack-item" :disabled="busy" @click="load()"
           >有新通知，刷新查看</MobileAction>
-        <MobileLoadError v-if="error" class="mobile-stack-item" title="通知未能更新" :message="error" @retry="load()" />
+        <MobileLoadError v-if="error && !settingsOpen" class="mobile-stack-item" :title="errorTitle" :message="error" @retry="load()" />
         <MobileSkeleton
           v-if="operation === 'page' && !items.length"
           class="mobile-stack-item"
@@ -309,7 +318,7 @@ onLoad((options) => {
               : '内容审核、社区举报和禁钓提醒的处理结果会出现在这里。'
           "
         />
-        <MobileActionPair class="mobile-stack-item" :single="!unread">
+        <MobileActionPair v-if="!error" class="mobile-stack-item" :single="!unread">
           <template #leading>
             <MobileAction class="text-action inbox-footer-action" block :disabled="busy" @click="load()">
               <text class="inbox-footer-label">刷新通知</text>
@@ -362,12 +371,14 @@ onLoad((options) => {
             }}</text></MobileAction>
         </view>
         <MobileSkeleton v-if="operation === 'preference'" label="正在保存设置…" />
-        <MobileLoadError v-if="error" :message="error" @retry="load()" />
+        <MobileLoadError v-if="error && settingsOpen" :title="errorTitle" :message="error" @retry="load()" />
         <MobileSkeleton v-else-if="!preferences" label="正在读取设置…" />
-        <text class="muted mobile-stack-item"
-          >更改只影响之后的新通知，不删除已有记录。审核和举报结果仍会保留。</text
-        >
-        <text class="caption mobile-stack-item">这些开关只影响站内通知。</text>
+        <template v-if="!error">
+          <text class="muted mobile-stack-item"
+            >更改只影响之后的新通知，不删除已有记录。审核和举报结果仍会保留。</text
+          >
+          <text class="caption mobile-stack-item">这些开关只影响站内通知。</text>
+        </template>
         <text v-if="status" class="caption mobile-stack-item" role="status" aria-live="polite" aria-atomic="true">{{
           status
         }}</text>

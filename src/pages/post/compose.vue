@@ -1,6 +1,6 @@
 <script setup lang="ts">
 
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import ContentEditState from '@/components/ContentEditState.vue'
@@ -30,7 +30,6 @@ import {
   draftAudience,
   audienceLabels,
   freshDraft,
-  createId,
   validateDraft,
   errorText
 } from '@/domain/rules'
@@ -49,8 +48,9 @@ import { consumeSelection, pickMap } from '@/platforms/map-navigation'
 import { capturePostLocation } from '@/platforms/post-location'
 import { catchNumber } from '@/domain/catch-measurements'
 import { write } from '@/services/repository'
+import { ApiError } from '@/services/http'
 import { takeTripDraft } from '@/services/draft-handoff'
-import { leaveDraftForUploadLogin, returnDraftUploads } from '@/services/draft-upload-login'
+import { leaveDraftForUploadLogin, parkDraftUploads, parkedDraftUploadCount, returnDraftUploads } from '@/services/draft-upload-login'
 import { useDraftOwner } from '@/composables/useDraftOwner'
 import { sessionScope, assertSession } from '@/services/session'
 import type { PostDraft, Post, Trip, Media } from '@/domain/models'
@@ -78,7 +78,22 @@ const auth = useAuthStore(),
   detailsOpen = ref(false),
   restored = ref(false),
   transferNotice = ref(''),
-  saved = ref(false)
+  saved = ref(false),
+  missingMedia = ref(0),
+  awaitingReceipt = ref(false)
+let savedDestination: (() => void) | undefined
+const catchPost = computed(() => mode.value === 'post' && draft.value.kind === 'catch')
+// Order the actual controls, not just their CSS: keyboard and screen readers follow the same story.
+const composeSections = computed(() => {
+  if (catchPost.value) return [
+    { id: 'story', fields: ['media', 'body'] },
+    { id: 'details', fields: ['title', 'fishing'] }
+  ]
+  const story = { id: 'story', fields: ['title', 'body', 'media'] }
+  return mode.value === 'trip'
+    ? [story, { id: 'details', fields: ['fishing'] }]
+    : [{ ...story, fields: [...story.fields, 'topic'] }]
+})
 const { busy, error, run } = useMutation()
 const photos = ref<CompositionPhoto[]>([])
 
@@ -156,7 +171,7 @@ function checkCount(value: string) {
   }
 }
 const fromAsset = (asset: Media): CompositionPhoto => ({
-  key: createId(),
+  key: asset.id,
   path: asset.url || '',
   kind: asset.kind || 'image',
   duration: asset.duration,
@@ -165,6 +180,13 @@ const fromAsset = (asset: Media): CompositionPhoto => ({
   busy: false
 })
 const uploading = computed(() => photos.value.some((p) => p.busy || (!p.asset && !p.error)))
+const failedMedia = computed(() => photos.value.filter(p => !p.asset && !!p.error).length)
+const attachmentMessage = computed(() => missingMedia.value
+  ? `有 ${missingMedia.value} 个附件需要重选后才能保存。`
+  : failedMedia.value ? `有 ${failedMedia.value} 个附件未上传，请重试或移除。`
+    : uploading.value ? '正在上传附件，完成后即可保存。' : '')
+const previewsFailed = computed(() => photos.value.some(p => p.asset && p.previewFailed))
+const previewsLoading = ref(false)
 watch(
   [mode, draft],
   () => {
@@ -172,12 +194,15 @@ watch(
   },
   { flush: 'sync' }
 )
-let mediaOwner = auth.userId
+let mediaOwner = auth.userId, previousScope = sessionScope.value
 const { owner, available, resetting } = useDraftOwner(() => {
   const retain =
     mediaOwner === auth.userId && !editor.editing.value && !!uni.getStorageSync(draftKey.value)
-  const pending = retain ? photos.value.filter((p) => !p.asset) : []
-  for (const photo of photos.value) if (!pending.includes(photo)) photo.release?.()
+  const releasing = retain
+    ? parkDraftUploads(auth.userId, draft.value.id, previousScope, photos.value, true)
+    : photos.value
+  releasing.forEach(photo => photo.release?.())
+  previousScope = sessionScope.value
   mediaOwner = auth.userId
   editor.reset()
   settleDraftChoice(false)
@@ -193,14 +218,12 @@ const { owner, available, resetting } = useDraftOwner(() => {
   submitted.value = false
   detailsOpen.value = false
   saved.value = false
+  savedDestination = undefined
+  missingMedia.value = 0
+  previewsLoading.value = false
+  awaitingReceipt.value = false
   if (editor.editing.value) void loadEdit()
   else restore()
-  for (const photo of pending) {
-    photo.error = ''
-    photo.needsLogin = false
-    photo.busy = false
-  }
-  photos.value.push(...pending)
 })
 const editor = useContentEdit({
   type: () => (mode.value === 'trip' ? 'trip' : 'post'),
@@ -226,12 +249,15 @@ function restore() {
   try {
     const value = uni.getStorageSync(draftKey.value)
     if (value?.id) {
-      const { detailsExpanded, ...stored } = value
+      const { detailsExpanded, pendingMediaCount, pendingReceipt, ...stored } = value
       draft.value = { ...stored, audience: draftAudience(stored.audience) }
       detailsOpen.value = detailsExpanded === true
       restored.value = true
       photos.value = value.media.map(fromAsset)
-      resumeDraftUploads()
+      photos.value = returnDraftUploads(owner.value, draft.value.id, sessionScope.value, photos.value)
+      const expected = Number.isInteger(pendingMediaCount) ? Math.min(9, pendingMediaCount) : 0
+      missingMedia.value = Math.max(0, expected - photos.value.filter(p => !p.asset).length)
+      awaitingReceipt.value = pendingReceipt === true
       void refreshDraftPhotos()
     }
   } catch {
@@ -240,7 +266,7 @@ function restore() {
 }
 let active = true
 const confirmOpen = ref(false),
-  confirmKind = ref<'replace' | 'leave'>('replace')
+  confirmKind = ref<'replace' | 'leave' | 'pause'>('replace')
 let resolveDraftChoice: ((value: boolean) => void) | undefined
 function settleDraftChoice(value: boolean) {
   confirmOpen.value = false
@@ -248,7 +274,7 @@ function settleDraftChoice(value: boolean) {
   resolveDraftChoice = undefined
   settle?.(value)
 }
-function askDraftChoice(kind: 'replace' | 'leave') {
+function askDraftChoice(kind: 'replace' | 'leave' | 'pause') {
   if (resolveDraftChoice) return Promise.resolve(false)
   confirmKind.value = kind
   confirmOpen.value = true
@@ -260,6 +286,7 @@ onHide(() => {
   // #ifdef MP-WEIXIN || APP && VUE3-VAPOR
   if (preserveMediaPickerPage()) return
   // #endif
+  persistDraft()
   pageVisible.value = false
   locationVersion++
   locationBusy.value = false
@@ -271,9 +298,12 @@ watch(
   { flush: 'sync' }
 )
 onUnload(() => {
-  active = false
   locationVersion++
-  photos.value.forEach((photo) => photo.release?.())
+  const owned = persistDraft()
+    ? parkDraftUploads(owner.value, draft.value.id, sessionScope.value, photos.value, true)
+    : photos.value
+  active = false
+  owned.forEach((photo) => photo.release?.())
   settleDraftChoice(false)
 })
 onLoad(async (options) => {
@@ -295,6 +325,9 @@ onLoad(async (options) => {
     const replace = await askDraftChoice('replace')
     if (!replace || !active || owner !== auth.userId) return
   }
+  photos.value.forEach(photo => photo.release?.())
+  missingMedia.value = 0
+  awaitingReceipt.value = false
   draft.value = incoming.draft
   photos.value = []
   restored.value = false
@@ -305,16 +338,21 @@ onLoad(async (options) => {
       : '已生成独立草稿。请检查正文，分享范围默认公开。照片和位置未带入。'
 })
 function persistDraft() {
-  if (editor.editing.value || saved.value || !available.value || resetting.value) return false
+  if (!active || editor.editing.value || saved.value || !available.value || resetting.value) return false
   try {
-    uni.setStorageSync(draftKey.value, { ...draft.value, detailsExpanded: detailsOpen.value })
+    // Persist durable IDs in author order, not expiring private links or picker paths.
+    const media = draft.value.media.map(({url: _url, urlExpiresAt: _expiry, ...asset}) => asset)
+    const pendingMediaCount = missingMedia.value + photos.value.filter(p => !p.asset).length +
+      parkedDraftUploadCount(owner.value, draft.value.id)
+    uni.setStorageSync(draftKey.value, { ...draft.value, media, pendingMediaCount,
+      pendingReceipt: awaitingReceipt.value, detailsExpanded: detailsOpen.value })
     return true
   } catch {
     error.value = '设备存储不足，草稿暂时无法自动保存'
     return false
   }
 }
-watch([draft, detailsOpen], persistDraft, { deep: true })
+watch([draft, detailsOpen, missingMedia, awaitingReceipt], persistDraft, { deep: true })
 onShow(() => {
   pageVisible.value = true
   // #ifdef MP-WEIXIN || APP && VUE3-VAPOR
@@ -335,13 +373,24 @@ watch(
   { flush: 'post' }
 )
 
+function updatePhotos(next: CompositionPhoto[]) {
+  if (next.length > photos.value.length)
+    missingMedia.value = Math.max(0, missingMedia.value - (next.length - photos.value.length))
+  photos.value = next
+}
+function openLibrary() {
+  uni.navigateTo({ url: '/pages/mine/library?type=' + (mode.value === 'trip' ? 'trips' : 'posts') })
+}
 function syncPhotos() {
   draft.value.media = photos.value.flatMap((p) => (p.asset ? [p.asset] : []))
 }
 
 async function refreshDraftPhotos() {
-  const scope = sessionScope.value,
-    current = photos.value.filter((p) => p.asset)
+  if (previewsLoading.value) return
+  const scope = sessionScope.value, id = draft.value.id
+  const current = photos.value.filter(p => !!p.asset && (!p.path || !!p.previewFailed))
+  if (!current.length) return
+  previewsLoading.value = true
   try {
     await resolvePhotos([{ media: current.map((p) => p.asset!) }])
     assertSession(scope)
@@ -353,6 +402,8 @@ async function refreshDraftPhotos() {
       }
   } catch {
     /* Stale sessions must not restore private previews. */
+  } finally {
+    if (scope === sessionScope.value && id === draft.value.id) previewsLoading.value = false
   }
 }
 
@@ -372,8 +423,19 @@ watch(
   },
   { deep: true }
 )
+function inDetails(field: string) {
+  return (catchPost.value && field === 'title') ||
+    (composeSections.value.length > 1 && (['count', 'length', 'weight', 'occurred_on', 'catches'].includes(field) || field.startsWith('catch-')))
+}
+async function revealError(field: string) {
+  if (inDetails(field)) {
+    detailsOpen.value = true
+    await nextTick()
+  }
+  return revealControl(field === 'catches' ? 'catch-details' : field, { scrollBodyId })
+}
 async function submit() {
-  if (busy.value || uploading.value) return
+  if (saved.value || awaitingReceipt.value || attachmentMessage.value || busy.value) return
   if (!available.value) {
     auth.requireLogin()
     return
@@ -381,31 +443,44 @@ async function submit() {
   if (mode.value === 'trip') ensureTripCatches(draft.value)
   submitted.value = true
   errors.value = formErrors()
-  if (Object.keys(errors.value).some((key) =>
-    ['count', 'length', 'weight', 'occurred_on', 'catches'].includes(key) || key.startsWith('catch-')))
-    detailsOpen.value = true
+  if (Object.keys(errors.value).some(inDetails)) detailsOpen.value = true
   if (Object.keys(errors.value).length) {
     void revealControl('compose-errors', { scrollBodyId })
     return
   }
   if (!auth.requireLogin()) return
   await run(async () => {
-    if (photos.value.some((p) => p.busy || p.error || !p.asset))
-      throw new Error('有图片或视频尚未上传，请重试或移除后保存')
-    const result = editor.editing.value
-      ? await editor.save()
-      : await write<Post>(
-          mode.value === 'trip' ? 'save_trip' : 'save_post',
-          editFields(mode.value === 'trip' ? 'trip' : 'post', draft.value)
-        )
-    saved.value = true
-    if (!editor.editing.value) {
-      try { uni.removeStorageSync(draftKey.value) } catch { /* The server has confirmed the save. */ }
+    const editing = editor.editing.value, trip = mode.value === 'trip'
+    const id = draft.value.id, key = draftKey.value, scope = sessionScope.value
+    if (!editing) {
+      // A lost response must not trigger a blind replay, even after device restart.
+      awaitingReceipt.value = true
+      if (!persistDraft()) { awaitingReceipt.value = false; return }
     }
-    uni.showToast({ title: editor.editing.value ? '已保存修改' : mode.value === 'trip' ? '已保存日志' : '鱼情已保存', icon: 'none' })
-    if (mode.value === 'trip') uni.redirectTo({ url: '/pages/mine/library?type=trips' })
-    else if (editor.editing.value) uni.redirectTo({ url: `/pages/post/detail?id=${result.id}` })
-    else uni.reLaunch({ url: '/pages/home/index?tab=feed' })
+    let result: { id: string }
+    try {
+      result = editing ? await editor.save() : await write<Post>(trip ? 'save_trip' : 'save_post',
+        editFields(trip ? 'trip' : 'post', draft.value))
+    } catch (cause) {
+      if (!editing && scope === sessionScope.value && id === draft.value.id) {
+        awaitingReceipt.value = cause instanceof ApiError && (['NETWORK_ERROR', 'REQUEST_TIMEOUT'].includes(cause.code) ||
+          cause.status === 408 || cause.status >= 500)
+        persistDraft()
+      }
+      throw cause
+    }
+    if (scope !== sessionScope.value || id !== draft.value.id) return
+    saved.value = true
+    awaitingReceipt.value = false
+    if (!editing) {
+      try { if (uni.getStorageSync(key)?.id === id) uni.removeStorageSync(key) } catch { /* Already confirmed. */ }
+    }
+    savedDestination = trip ? () => uni.redirectTo({ url: '/pages/mine/library?type=trips' })
+      : editing ? () => uni.redirectTo({ url: `/pages/post/detail?id=${result.id}` })
+      : () => uni.reLaunch({ url: '/pages/home/index?tab=feed' })
+    if (!active || !pageVisible.value) return
+    uni.showToast({ title: editing ? '已保存修改' : trip ? '已保存日志' : '鱼情已保存', icon: 'none' })
+    savedDestination()
   })
 }
 function tripDeleted() {
@@ -416,8 +491,8 @@ function tripDeleted() {
   uni.redirectTo({ url: '/pages/mine/library?type=trips' })
 }
 async function confirmBack() {
-  if (!available.value) return true
-  if (busy.value || uploading.value) return false
+  if (saved.value || !available.value) return true
+  if (busy.value || (editor.editing.value && uploading.value)) return false
   if (
     !draft.value.title &&
     !draft.value.body &&
@@ -425,11 +500,16 @@ async function confirmBack() {
     !draft.value.length &&
     !draft.value.weight &&
     !draft.value.species &&
+    !photos.value.length && !missingMedia.value &&
     !draft.value.media.length &&
     !draft.value.catches?.some((row) => row.species || row.count || row.weight)
   )
     return true
-  return askDraftChoice('leave')
+  if (!editor.editing.value && !persistDraft()) {
+    void revealControl('compose-save-error', { scrollBodyId })
+    return false
+  }
+  return askDraftChoice(uploading.value ? 'pause' : 'leave')
 }
 </script>
 <template>
@@ -462,7 +542,11 @@ async function confirmBack() {
         :audience="draft.audience"
         @reload="loadEdit"
       />
-      <template v-if="!editor.editing.value || editor.ready.value">
+      <view v-if="saved" class="panel stack" role="status">
+        <text class="name">{{ mode === 'trip' ? '日志已保存' : '鱼情已保存' }}</text>
+        <MobileAction class="primary" @click="savedDestination ? savedDestination() : openLibrary()">查看已保存的内容</MobileAction>
+      </view>
+      <template v-else-if="!editor.editing.value || editor.ready.value">
         <view
           v-if="submitted && Object.keys(errors).length"
           id="compose-errors"
@@ -477,7 +561,7 @@ async function confirmBack() {
             v-for="(message, field) in errors"
             :key="field"
             class="text-action"
-            @click="revealControl(field === 'catches' ? 'catch-details' : String(field), { scrollBodyId })"
+            @click="revealError(String(field))"
             >{{ message }}</MobileAction
           >
         </view>
@@ -494,239 +578,257 @@ async function confirmBack() {
             ]"
           />
         </view>
-        <view class="panel stack compose-panel compose-story">
-          <view class="compose-story__field">
-            <MobileField
-              v-model="draft.title"
-              field="title"
-              label="标题"
-              :placeholder="mode === 'trip' ? '本次出钓标题' : '选填'"
-              :maxlength="compositionLimits.title"
-              :error="errors.title"
-              :disabled="busy"
-              :required="mode === 'trip'"
-              no-bottom-space
-            />
-          </view>
-          <view class="compose-story__field">
-            <MobileField
-              v-model="draft.body"
-              field="body"
-              :label="
-                mode === 'trip'
-                  ? '出钓记录'
-                  : draft.kind === 'experience'
-                    ? '分享你的心得'
-                    : '今天的渔获'
-              "
-              multiline
-              :multiline-min-height="202"
-              :multiline-rows="5"
-              :maxlength="compositionLimits.body"
-              show-count
-              :placeholder="
-                draft.kind === 'experience' && mode === 'post'
-                  ? '分享钓法、选位、用饵或装备经验…'
-                  : '写写今天的鱼情、作钓过程…'
-              "
-              :error="errors.body"
-              :disabled="busy"
-              :hint="
-                errors.body ? '' : mode === 'trip'
-                  ? '可留空，先记下日期和标题也可以。'
-                  : '文字、图片或视频至少一项。'
-              "
-              no-bottom-space
-            />
-          </view>
-          <view id="media" class="compose-media" tabindex="-1">
-            <view class="section-head compose-media__header"
-              ><text class="name">图片 / 视频</text
-              ><text class="caption media-count compose-media__caption">{{ photos.length }} / 9</text></view
-            >
-            <MobileMediaUploader
-              v-model="photos"
-              :scope="auth.context"
-              :active="pageVisible"
-              :accept="['image', 'video']"
-              :limit="9"
-              :max-image-bytes="8 * 1024 * 1024"
-              :max-video-bytes="20 * 1024 * 1024"
-              :upload-image="uploadPhoto"
-              :upload-video="uploadVideo"
-              :error-text="errorText"
-              :recovery="photoUploadRecoveryWithLogin"
-              :disabled="busy || !auth.signedIn"
-              upload-label="添加图片 / 视频"
-              add-button-variant="solid"
-              @change="syncPhotos"
-              @login="uploadLogin"
-            />
-            <text v-if="errors.media" class="error compose-media__feedback" role="alert">{{ errors.media }}</text>
-            <text class="caption compose-media__caption compose-media__feedback">可混合添加图片和视频。</text>
-          </view>
-          <MobileComboField
-            v-if="mode === 'post' && draft.kind === 'experience'"
-            v-model="draft.topic"
-            field="topic"
-            label="心得主题（选填）"
-            placeholder="选择主题，也可直接输入"
-            :options="experienceTopicOptions"
-            :maxlength="40"
-            :error="errors.topic"
-            :disabled="busy"
-          />
-        </view>
-        <view v-if="mode === 'trip' || draft.kind === 'catch'" class="panel stack compose-panel">
+        <view v-for="section in composeSections" :key="section.id" class="panel stack compose-panel">
           <MobileAction
+            v-if="section.id === 'details'"
             class="row row--between details-toggle"
             :aria-label="mode === 'trip' ? '渔获与钓法' : '鱼情详情'"
             :aria-expanded="detailsOpen"
+            :aria-describedby="catchPost ? 'catch-details-hint' : undefined"
             :disabled="busy"
             aria-controls="catch-details"
             @click="detailsOpen = !detailsOpen"
           >
             <view class="details-toggle__label"><text class="name">{{
               mode === 'trip' ? '渔获与钓法' : '鱼情详情'
-            }}</text><text class="caption details-toggle__caption">选填</text></view>
+            }}</text><text id="catch-details-hint" class="caption">{{ catchPost ? '标题、鱼种、钓法等（选填）' : '选填' }}</text></view>
             <text class="caption details-toggle__caption">{{ detailsOpen ? '收起' : '展开' }}</text>
           </MobileAction>
-          <view v-if="detailsOpen" id="catch-details" class="stack compose-details" tabindex="-1">
-            <TripCatchesEditor
-              v-if="mode === 'trip'"
-              v-model="draft.catches"
-              :errors="errors"
-              :disabled="busy"
-              :scroll-body-id="scrollBodyId"
-            />
-            <view class="field-grid">
-              <template v-if="mode === 'post'">
-              <!-- #ifdef APP && VUE3-VAPOR -->
-              <view class="field-grid__cell">
-              <!-- #endif -->
-              <MobileMultiChoice
-                v-model="draft.species"
-                field="species"
-                label="鱼种"
-                :disabled="busy"
-                :options="fishSpeciesOptions"
-                :maxlength="60"
-                no-bottom-space
-              />
-              <!-- #ifdef APP && VUE3-VAPOR -->
+          <view v-if="section.id === 'story' || detailsOpen" class="stack"
+            :id="section.id === 'details' ? 'catch-details' : undefined"
+            :tabindex="section.id === 'details' ? -1 : undefined"
+            :class="section.id === 'details' ? 'compose-details' : 'compose-story'">
+            <template v-for="field in section.fields" :key="field">
+              <view v-if="field === 'title'" class="compose-story__field">
+                <MobileField
+                  v-model="draft.title"
+                  field="title"
+                  label="标题"
+                  :placeholder="mode === 'trip' ? '本次出钓标题' : '选填'"
+                  :maxlength="compositionLimits.title"
+                  :error="errors.title"
+                  :disabled="busy"
+                  :required="mode === 'trip'"
+                  no-bottom-space
+                />
               </view>
-              <!-- #endif -->
-              </template>
-              <!-- #ifdef APP && VUE3-VAPOR -->
-              <view class="field-grid__cell">
-              <!-- #endif -->
-              <MobileMultiChoice
-                v-model="draft.method"
-                field="method"
-                label="钓法"
-                :disabled="busy"
-                :options="fishingMethodOptions"
-                :max-selected="6"
+              <view v-else-if="field === 'body'" class="compose-story__field">
+                <MobileField
+                  v-model="draft.body"
+                  field="body"
+                  :label="
+                    mode === 'trip'
+                      ? '出钓记录'
+                      : draft.kind === 'experience'
+                        ? '分享你的心得'
+                        : '今天的渔获'
+                  "
+                  multiline
+                  :multiline-min-height="catchPost ? 88 : 202"
+                  :multiline-rows="catchPost ? 2 : 5"
+                  :maxlength="compositionLimits.body"
+                  show-count
+                  :placeholder="
+                    draft.kind === 'experience' && mode === 'post'
+                      ? '分享钓法、选位、用饵或装备经验…'
+                      : catchPost ? '今天钓到了什么？' : '写写今天的鱼情、作钓过程…'
+                  "
+                  :error="errors.body"
+                  :disabled="busy"
+                  :hint="
+                    errors.body ? '' : mode === 'trip'
+                      ? '可留空，先记下日期和标题也可以。'
+                      : '文字、图片或视频至少一项。'
+                  "
+                  no-bottom-space
+                />
+              </view>
+              <view v-else-if="field === 'media'" id="media" class="compose-media" role="group" aria-labelledby="compose-media-title" tabindex="-1">
+                <view class="section-head compose-media__header"
+                  ><text id="compose-media-title" class="name">图片 / 视频</text
+                  ><text class="caption media-count compose-media__caption">{{ photos.length }} / 9</text></view
+                >
+                <MobileMediaUploader
+                  :model-value="photos"
+                  @update:model-value="updatePhotos"
+                  :scope="auth.context"
+                  :active="pageVisible"
+                  :accept="['image', 'video']"
+                  :limit="9"
+                  :max-image-bytes="8 * 1024 * 1024"
+                  :max-video-bytes="20 * 1024 * 1024"
+                  :upload-image="uploadPhoto"
+                  :upload-video="uploadVideo"
+                  :error-text="errorText"
+                  :recovery="photoUploadRecoveryWithLogin"
+                  :disabled="busy || !auth.signedIn"
+                  upload-label="添加附件"
+                  add-button-variant="solid"
+                  @change="syncPhotos"
+                  @login="uploadLogin"
+                />
+                <view v-if="missingMedia" class="notice stack stack--tight" role="status">
+                  <text>还有 {{ missingMedia }} 个附件未上传，重新打开后需要再选一次。已上传的不用重选。</text>
+                  <MobileAction class="text-action" :disabled="busy" @click="missingMedia = 0">不再添加这些附件</MobileAction>
+                </view>
+                <view v-if="previewsFailed" class="notice stack stack--tight" role="group" aria-label="附件预览恢复">
+                  <text>部分预览暂不可用，附件仍在草稿里。</text>
+                  <MobileAction class="text-action" :disabled="previewsLoading || busy" @click="refreshDraftPhotos">
+                    {{ previewsLoading ? '正在加载预览…' : '重新加载预览' }}
+                  </MobileAction>
+                </view>
+                <text v-if="errors.media" class="error compose-media__feedback" role="alert">{{ errors.media }}</text>
+                <text v-if="!catchPost" class="caption compose-media__caption compose-media__feedback">可混合添加图片和视频。</text>
+              </view>
+              <MobileComboField
+                v-else-if="field === 'topic'"
+                v-model="draft.topic"
+                field="topic"
+                label="心得主题（选填）"
+                placeholder="选择主题，也可直接输入"
+                :options="experienceTopicOptions"
                 :maxlength="40"
-                no-bottom-space
-              />
-              <!-- #ifdef APP && VUE3-VAPOR -->
-              </view>
-              <view class="field-grid__cell">
-              <!-- #endif -->
-              <MobileMultiChoice
-                v-model="draft.bait"
-                field="bait"
-                label="饵料"
+                :error="errors.topic"
                 :disabled="busy"
-                :options="fishingBaitOptions"
-                :maxlength="60"
-                no-bottom-space
               />
-              <!-- #ifdef APP && VUE3-VAPOR -->
-              </view>
-              <view class="field-grid__cell">
-              <!-- #endif -->
-              <MobileMultiChoice
-                v-model="draft.additives"
-                field="additives"
-                label="小药"
-                :disabled="busy"
-                :options="fishingAdditiveOptions"
-                :maxlength="60"
-                :max-selected="6"
-                no-bottom-space
-              />
-              <!-- #ifdef APP && VUE3-VAPOR -->
-              </view>
-              <!-- #endif -->
-              <template v-if="mode === 'post'">
-              <!-- #ifdef APP && VUE3-VAPOR -->
-              <view class="field-grid__cell">
-              <!-- #endif -->
-              <MobileField
-                v-model="draft.count"
-                field="count"
-                label="尾数"
-                :disabled="busy"
-                inputmode="numeric"
-                placeholder="选填"
-                hint="未知留空，空军填 0"
-                :maxlength="8"
-                :error="errors.count"
-                no-bottom-space
-                @update:model-value="checkCount"
-              />
-              <!-- #ifdef APP && VUE3-VAPOR -->
-              </view>
-              <view class="field-grid__cell">
-              <!-- #endif -->
-              <MobileField
-                v-model="draft.length"
-                field="length"
-                label="鱼长（cm）"
-                :disabled="busy"
-                inputmode="decimal"
-                placeholder="选填"
-                hint="多尾可填最长的一尾"
-                :maxlength="24"
-                :error="errors.length"
-                no-bottom-space
-              />
-              <!-- #ifdef APP && VUE3-VAPOR -->
-              </view>
-              <view class="field-grid__cell field-grid__cell--full">
-              <!-- #endif -->
-              <CatchWeightField
-                v-model="draft.weight"
-                v-model:unit="draft.weight_unit"
-                class="compose-weight"
-                field="weight"
-                label="总重量"
-                :disabled="busy"
-                :error="errors.weight"
-                no-bottom-space
-              />
-              <!-- #ifdef APP && VUE3-VAPOR -->
-              </view>
-              <!-- #endif -->
+              <template v-else>
+                <TripCatchesEditor
+                  v-if="mode === 'trip'"
+                  v-model="draft.catches"
+                  :errors="errors"
+                  :disabled="busy"
+                  :scroll-body-id="scrollBodyId"
+                />
+                <view class="field-grid">
+                  <template v-if="mode === 'post'">
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  <view class="field-grid__cell">
+                  <!-- #endif -->
+                  <MobileMultiChoice
+                    v-model="draft.species"
+                    field="species"
+                    label="鱼种"
+                    :disabled="busy"
+                    :options="fishSpeciesOptions"
+                    :maxlength="60"
+                    no-bottom-space
+                  />
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  </view>
+                  <!-- #endif -->
+                  </template>
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  <view class="field-grid__cell">
+                  <!-- #endif -->
+                  <MobileMultiChoice
+                    v-model="draft.method"
+                    field="method"
+                    label="钓法"
+                    :disabled="busy"
+                    :options="fishingMethodOptions"
+                    :max-selected="6"
+                    :maxlength="40"
+                    no-bottom-space
+                  />
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  </view>
+                  <view class="field-grid__cell">
+                  <!-- #endif -->
+                  <MobileMultiChoice
+                    v-model="draft.bait"
+                    field="bait"
+                    label="饵料"
+                    :disabled="busy"
+                    :options="fishingBaitOptions"
+                    :maxlength="60"
+                    no-bottom-space
+                  />
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  </view>
+                  <view class="field-grid__cell">
+                  <!-- #endif -->
+                  <MobileMultiChoice
+                    v-model="draft.additives"
+                    field="additives"
+                    label="小药"
+                    :disabled="busy"
+                    :options="fishingAdditiveOptions"
+                    :maxlength="60"
+                    :max-selected="6"
+                    no-bottom-space
+                  />
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  </view>
+                  <!-- #endif -->
+                  <template v-if="mode === 'post'">
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  <view class="field-grid__cell">
+                  <!-- #endif -->
+                  <MobileField
+                    v-model="draft.count"
+                    field="count"
+                    label="尾数"
+                    :disabled="busy"
+                    inputmode="numeric"
+                    placeholder="选填"
+                    hint="未知留空，空军填 0"
+                    :maxlength="8"
+                    :error="errors.count"
+                    no-bottom-space
+                    @update:model-value="checkCount"
+                  />
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  </view>
+                  <view class="field-grid__cell">
+                  <!-- #endif -->
+                  <MobileField
+                    v-model="draft.length"
+                    field="length"
+                    label="鱼长（cm）"
+                    :disabled="busy"
+                    inputmode="decimal"
+                    placeholder="选填"
+                    hint="多尾可填最长的一尾"
+                    :maxlength="24"
+                    :error="errors.length"
+                    no-bottom-space
+                  />
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  </view>
+                  <view class="field-grid__cell field-grid__cell--full">
+                  <!-- #endif -->
+                  <CatchWeightField
+                    v-model="draft.weight"
+                    v-model:unit="draft.weight_unit"
+                    class="compose-weight"
+                    field="weight"
+                    label="总重量"
+                    :disabled="busy"
+                    :error="errors.weight"
+                    no-bottom-space
+                  />
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  </view>
+                  <!-- #endif -->
+                  </template>
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  <view class="field-grid__cell field-grid__cell--full">
+                  <!-- #endif -->
+                  <MobileDateTimeField
+                    v-model:date="draft.occurred_on"
+                    v-model:time="draft.occurred_time"
+                    field="occurred_on"
+                    label="出钓时间"
+                    :disabled="busy"
+                    :error="errors.occurred_on"
+                    no-bottom-space
+                  />
+                  <!-- #ifdef APP && VUE3-VAPOR -->
+                  </view>
+                  <!-- #endif -->
+                </view>
               </template>
-              <!-- #ifdef APP && VUE3-VAPOR -->
-              <view class="field-grid__cell field-grid__cell--full">
-              <!-- #endif -->
-              <MobileDateTimeField
-                v-model:date="draft.occurred_on"
-                v-model:time="draft.occurred_time"
-                field="occurred_on"
-                label="出钓时间"
-                :disabled="busy"
-                :error="errors.occurred_on"
-                no-bottom-space
-              />
-              <!-- #ifdef APP && VUE3-VAPOR -->
-              </view>
-              <!-- #endif -->
-            </view>
+            </template>
           </view>
         </view>
         <view class="panel stack compose-panel">
@@ -767,10 +869,22 @@ async function confirmBack() {
             }}</text>
           </view>
         </view>
-        <text v-if="error && !editor.conflict.value" class="error" role="alert">{{ error }}</text>
+        <view v-if="awaitingReceipt && !busy" class="notice stack stack--tight" role="alert">
+          <text class="name">未确认上次是否保存成功</text>
+          <text>请先查看我的记录。如果没有这条，再用这份草稿重试。</text>
+          <MobileAction class="text-action" @click="openLibrary">查看我的记录</MobileAction>
+          <MobileAction class="text-action" @click="awaitingReceipt = false; error = ''">已核对，允许重试</MobileAction>
+        </view>
+        <view v-if="attachmentMessage" class="notice stack stack--tight" role="group" aria-label="保存前的附件状态">
+          <text role="status">{{ attachmentMessage }}</text>
+          <MobileAction class="text-action" @click="revealError('media')">查看附件</MobileAction>
+        </view>
+        <view v-if="error && !awaitingReceipt && !editor.conflict.value" id="compose-save-error" tabindex="-1">
+          <text class="error" role="alert">{{ error }}</text>
+        </view>
         <MobileAction
           class="primary compose-submit"
-          :disabled="busy || uploading || editor.conflict.value"
+          :disabled="busy || !!attachmentMessage || awaitingReceipt || editor.conflict.value"
           :aria-busy="busy || undefined"
           @click="submit"
           >{{
@@ -801,15 +915,17 @@ async function confirmBack() {
     <template #overlay>
       <MobileConfirmDialog
       v-model="confirmOpen"
-      :title="confirmKind === 'replace' ? '已有未完成的草稿' : '草稿已保留'"
+      :title="confirmKind === 'replace' ? '已有未完成的草稿' : confirmKind === 'pause' ? '暂停上传并退出？' : '草稿已保留'"
       :message="
         confirmKind === 'replace'
           ? '替换会清空当前草稿中的文字与附件，已保存的日志不受影响。'
+          : confirmKind === 'pause'
+            ? '返回记录入口可继续上传。若关闭应用，未上传的附件可能需要重选。'
           : editor.editing.value
             ? '退出后可以从原记录的编辑入口继续。'
             : '退出后可以从记录入口继续编辑。'
       "
-      :confirm-text="confirmKind === 'replace' ? '替换草稿' : '保留并退出'"
+      :confirm-text="confirmKind === 'replace' ? '替换草稿' : confirmKind === 'pause' ? '暂停并退出' : '保留并退出'"
       :cancel-text="confirmKind === 'replace' ? '继续旧草稿' : '继续编辑'"
       :destructive="confirmKind === 'replace'"
       @confirm="settleDraftChoice(true)"
@@ -899,6 +1015,7 @@ async function confirmBack() {
 .compose-story__field {
   overflow: visible;
 }
+.compose-media { margin-bottom: 12px; }
 .compose-media__header {
   flex-direction: row;
   margin-bottom: 12px;

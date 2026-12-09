@@ -1,6 +1,6 @@
 import { networkInterfaces } from 'node:os'
 import type { Plugin, ViteDevServer, PreviewServer } from 'vite'
-import { createJsMapHandler } from '../supabase/functions/_shared/amap-js'
+import { createJsMapHandler } from '../supabase/functions/_shared/amap-js.ts'
 
 // Development/preview only. Production and Capacitor require the hosted HTTPS proxy.
 export function amapProxy(key: string, securityCode: string): Plugin {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 import { computed, ref, watch } from 'vue'
@@ -9,7 +10,8 @@ import { useAuthStore } from '@/stores/auth'
 import ContentDeleteAction from './ContentDeleteAction.vue'
 import type { Spot } from '@/domain/models'
 import type { MapPlace } from '@/domain/map'
-import { distanceLabel } from '@/domain/place-distance'
+import { spotDistanceLabel } from '@/domain/place-distance'
+import { validDate } from '@/domain/rules'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileMediaGallery from '@mobile-core/components/MobileMediaGallery.vue'
 import { config } from '@/config'
@@ -35,24 +37,38 @@ const props = defineProps<{
   sourceAddress?: string
   community?: SpotCommunitySummary
   interactive?: boolean
+  canUnsave?: boolean
+  unsaving?: boolean
+  unsaveError?: string
   rank?: number
   busy?: boolean
 }>()
-const emit = defineEmits<{ react: [kind: SpotReaction]; comments: [] }>()
+const emit = defineEmits<{ react: [kind: SpotReaction]; comments: []; unsave: [] }>()
 const auth = useAuthStore(), card = ref<unknown>(), deletion = ref<InstanceType<typeof ContentDeleteAction>>()
 const longPress = useLongPressAction(() => deletion.value?.open(), () => !props.lead && Boolean(auth.userId) && props.spot.author?.id === auth.userId && !props.busy, card)
 watch(() => [props.spot.id, auth.context], longPress.reset, { flush: 'sync' })
-function open() { if (longPress.allowClick()) uni.navigateTo({ url: `/pages/spot/detail?id=${props.spot.id}` }) }
+function open() {
+  if (!longPress.allowClick()) return
+  if (props.lead) { sourcesOpen.value = true; return }
+  uni.navigateTo({ url: `/pages/spot/detail?id=${props.spot.id}` })
+}
 function react(kind: SpotReaction) { if (longPress.allowClick()) emit('react', kind) }
 function comments() { if (longPress.allowClick()) emit('comments') }
+function unsave() { if (!props.busy && longPress.allowClick()) emit('unsave') }
 const medals = ['🥇', '🥈', '🥉'] as const
 const medal = computed(() => props.rank ? medals[props.rank - 1] : undefined)
+const recommended = computed(() => Boolean(medal.value) && (props.community?.rank_likes ?? props.community?.likes ?? 0) >= 3)
 const tags = computed(() => preferenceKeys.filter(key => props.labels?.[key]))
 const sharedPlatforms = computed(() => props.lead ? [] :
   [...new Set(shareSources(props.spot.description || '').map(leadSourceName))])
-const distance = computed(() => props.spot.distance_m == null
-  ? ''
-  : distanceLabel(props.spot.distance_m, 'km'))
+const distance = computed(() => spotDistanceLabel(props.spot.distance_m))
+const statusLabel = computed(() => {
+  if (props.spot.fishing_status === 'prohibited')
+    return props.community?.status === 'prohibited' ? '钓友标记禁钓' : '记录标为禁钓'
+  if (props.community?.status === 'open') return '钓友反馈可钓'
+  if (props.spot.fishing_status === 'allowed') return '记录标为可钓'
+  return '开放待核实'
+})
 const placeHint = computed(() => {
   const place = props.place
   if (!place) return ''
@@ -68,15 +84,29 @@ const frame = computed(() => {
   return { stamp, label: '视频鱼获，' + item.description, media: [{ id: item.key,
     url: config.supabaseUrl + '/storage/v1/object/public/fishing-catch-frames/' + item.key }] }
 })
+function readableSource(source?: LeadSource) {
+  if (!source) return null
+  return source.platform === 'public' && governmentNoticeUrl(source.url)
+    ? source : parseShareSource(source.url) || mediaSource(source.url)
+}
+const primarySource = computed(() => readableSource(props.lead))
 const sources = computed(() => {
   if (!props.lead) return []
   const links = new Map<string, LeadSource>()
   for (const source of [props.lead, ...props.relatedSources || []]) {
-    const verified = source.platform === 'public' && governmentNoticeUrl(source.url)
-      ? source : parseShareSource(source.url) || mediaSource(source.url)
+    const verified = readableSource(source)
     if (verified) links.set(verified.url.replace(/\/$/, ''), verified)
   }
   return [...links.values()]
+})
+const canOpen = computed(() => !props.lead || sources.value.length > 0)
+// A source check concerns the published material, not whether fishing is permitted today.
+const sourceCheckDate = computed(() => {
+  const stamp = props.leadVerifiedAt
+  if (!primarySource.value || !stamp) return ''
+  const date = stamp.slice(0, 10)
+  const validStamp = stamp === date || (stamp[10] === 'T' && Number.isFinite(Date.parse(stamp)))
+  return validStamp && validDate(date) ? date : ''
 })
 onHide(() => { sourcesOpen.value = false; longPress.reset() })
 </script>
@@ -84,44 +114,41 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
   <view
     ref="card" @longpress="longPress.hold" @touchend="longPress.release" @touchcancel="longPress.release"
     :class="[
-      'panel stack spot-card',
+      'panel stack spot-card mobile-list-card',
       { 'spot-card--prohibited': spot.fishing_status === 'prohibited' }
     ]"
   >
     <view class="stack spot-card__body">
-      <view class="row row--between spot-card__header spot-card__muted-content"
-        ><view class="spot-card__tags">
-          <view v-if="medal || spot.water_type" class="spot-card__type">
-            <text v-if="medal" class="spot-card__medal" role="img" aria-role="img"
-              :aria-label="`第${rank}名`">{{ medal }}</text>
-            <text v-if="spot.water_type" class="badge">{{ spot.water_type }}</text>
+      <view class="spot-card__summary" :class="{ 'spot-card__summary--open': canOpen }">
+        <MobileAction v-if="canOpen" block class="spot-card__open"
+          :aria-label="`查看钓位：${spot.name}`" @click="open" />
+        <text class="heading spot-card__title" :aria-hidden="canOpen || undefined">{{ spot.name }}</text>
+        <view v-if="medal || spot.water_type || distance" class="row row--between spot-card__header spot-card__muted-content">
+          <view v-if="medal || spot.water_type" class="spot-card__tags">
+            <view class="spot-card__type">
+              <text v-if="medal" class="spot-card__medal" role="img" aria-role="img"
+                :aria-label="`第${rank}名`">{{ medal }}</text>
+              <text v-if="spot.water_type" class="badge">{{ spot.water_type }}</text>
+            </view>
+            <text v-if="recommended" class="badge badge--warm">推荐</text>
           </view>
-          <text v-if="medal && (community?.rank_likes ?? community?.likes ?? 0) >= 3" class="badge badge--warm">推荐</text>
-          <text v-for="tag in tags" :key="tag" class="badge spot-card__recommendation-tag">{{ preferences[tag] }}</text>
-          <text v-for="platform in sharedPlatforms" :key="platform" class="badge">{{ platform }}</text>
-        </view
-        ><text v-if="distance" class="caption spot-card__distance"
-          >{{ spot.distance_approximate ? '距你约 ' : '距你 ' }}{{ distance }}</text
-        ></view
-      >
+          <text v-if="distance" class="caption spot-card__distance">{{ distance }}</text>
+        </view>
+      </view>
+      <text class="caption spot-card__availability">{{ statusLabel }}</text>
+      <view v-if="tags.length || sharedPlatforms.length" class="spot-card__details-tags spot-card__muted-content spot-card__spaced">
+        <text v-for="tag in tags" :key="tag" class="badge spot-card__recommendation-tag">{{ preferences[tag] }}</text>
+        <text v-for="platform in sharedPlatforms" :key="platform" class="badge">{{ platform }}</text>
+      </view>
       <text v-if="spot.status === 'hidden'" class="badge badge--warm spot-card__muted-content spot-card__spaced">暂不可见</text>
-      <MobileAction v-if="lead && sources.length" class="post-title spot-card__muted-content spot-card__spaced"
-        :aria-label="`查看钓位：${spot.name}`" @click="sourcesOpen = true">
-        <text class="heading spot-card__title">{{ spot.name }}</text>
-      </MobileAction>
-      <text v-else-if="lead" class="heading spot-card__muted-content spot-card__spaced">{{ spot.name }}</text>
-      <MobileAction v-else
-        class="post-title spot-card__muted-content spot-card__spaced"
-        :aria-label="`查看钓位：${spot.name}`"
-        @click="open"
-        ><text class="heading spot-card__title">{{ spot.name }}</text></MobileAction>
-      <FishingPlaceLink v-if="place || sourceAddress"
+      <FishingPlaceLink v-if="primarySource && (place || sourceAddress)"
         class="spot-card__muted-content spot-card__spaced"
         :label="sourceAddress || place?.address || place?.name || ''"
         :longitude="place?.longitude" :latitude="place?.latitude"
         :approximate="!place" :hint="placeHint || '按公开资料中的地址搜索。'"
       />
-      <MobileMediaGallery v-if="frame" class="spot-card__media" :media="frame.media" :label="frame.label" compact />
+      <text v-if="primarySource" class="caption muted spot-card__provenance spot-card__spaced">来源：{{ leadSourceName(primarySource) }}<text v-if="sourceCheckDate" class="spot-card__source-date"> · 原文核验 {{ sourceCheckDate }}</text></text>
+      <MobileMediaGallery v-if="primarySource && frame" class="spot-card__media" :media="frame.media" :label="frame.label" compact />
       <view
         v-if="
           spot.fishing_status === 'prohibited' ||
@@ -144,21 +171,32 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
         />
       </view>
     </view>
-    <SpotReactionBar v-if="interactive" class="spot-card__actions" :community="community"
+    <SpotReactionBar v-if="interactive" class="spot-card__actions mobile-list-card__actions" :community="community"
       :title="spot.name" :busy="busy" @react="react" @comments="comments" />
-    <view v-if="!lead" class="spot-card__owner-action"><ContentDeleteAction ref="deletion" :id="spot.id" type="spot" :owner="spot.author?.id || ''" :title="spot.name" compact :show-button="false" :disabled="busy" /></view>
+    <view v-else-if="canUnsave && !lead" class="spot-card__saved-actions mobile-list-card__actions"
+      data-longpress-ignore="true" @longpress.stop>
+      <text v-if="unsaveError" class="error spot-card__unsave-error" role="alert">未能取消收藏。{{ unsaveError }}</text>
+      <MobileAction class="spot-card__unsave" :aria-label="`取消收藏：${spot.name}`"
+        :disabled="busy" :aria-busy="unsaving" @click="unsave">
+        <MobileIcon name="flag" :size="18" color="var(--lake)" />
+        <text class="caption spot-card__unsave-label">{{ unsaving ? '正在取消…' : '取消收藏' }}</text>
+      </MobileAction>
+    </view>
+    <ContentDeleteAction v-if="!lead && auth.userId && spot.author?.id === auth.userId"
+      ref="deletion" :id="spot.id" type="spot" :owner="auth.userId" :title="spot.name"
+      compact :show-button="false" :disabled="busy" />
   </view>
   <MobileBottomSheet v-if="lead && sources.length" v-model="sourcesOpen" :title="spot.name"
     close-label="关闭钓位详情" root-portal>
     <view class="stack stack--tight spot-source-details">
-      <text v-if="leadEvidence" class="body">{{ leadEvidence }}</text>
-      <text v-if="locationScope && place" class="caption muted">{{ locationScope === 'entrance' ? '导航入口' : '岸段参考点' }} · {{ place.name }} · 经度 {{ place.longitude }}，纬度 {{ place.latitude }}（高德）</text>
-      <template v-if="frame">
+      <text v-if="primarySource && leadEvidence" class="body">{{ leadEvidence }}</text>
+      <text v-if="primarySource && locationScope && place" class="caption muted">{{ locationScope === 'entrance' ? '导航入口' : '岸段参考点' }} · {{ place.name }} · 经度 {{ place.longitude }}，纬度 {{ place.latitude }}（{{ place.source === 'share' ? '作者分享定位' : '高德地点' }}）</text>
+      <template v-if="primarySource && frame">
         <MobileMediaGallery :media="frame.media" :label="frame.label" compact />
         <text class="caption muted">原视频 {{ frame.stamp }} · {{ catchFrame?.description }}</text>
       </template>
-      <text v-if="spot.observed_on" class="caption muted">来源日期 · {{ spot.observed_on }}</text>
-      <text v-if="leadVerifiedAt" class="caption muted">原文核验 · {{ leadVerifiedAt.slice(0, 10) }}，出行前请确认开放情况</text>
+      <text v-if="primarySource && spot.observed_on && validDate(spot.observed_on)" class="caption muted">来源日期 · {{ spot.observed_on }}</text>
+      <text v-if="sourceCheckDate" class="caption muted">原文核验 · {{ sourceCheckDate }}，出行前请确认开放情况</text>
       <SpotSourceActions v-if="sourcesOpen" :sources="sources" />
     </view>
   </MobileBottomSheet>
@@ -169,14 +207,21 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 }
 .spot-card {
   position: relative;
-  gap: 8px;
 }
-/* #ifdef H5 */
-.spot-card__title { display: inline; }
-/* #endif */
+/* The summary shares one 48px target without inserting an empty row.
+   Keep metadata outside the button so badges and distance remain readable. */
+.spot-card__summary {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.spot-card__summary--open { min-height: 48px; justify-content: center; }
+.spot-card__title { text-align: left; }
 .spot-card__body {
   position: relative;
-  gap: 10px;
+  gap: 4px;
   min-width: 0;
 }
 .spot-card__stamp {
@@ -207,6 +252,13 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
   min-width: 0;
   /* #endif */
 }
+.spot-card__details-tags {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 .spot-card__type {
   display: inline-flex;
   flex: none;
@@ -235,9 +287,20 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
   font-weight: 650;
 }
 .spot-card__actions {
+  --discussion-name: var(--reed);
   position: relative;
   z-index: 1;
 }
+.spot-card__saved-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border-top: 1px solid var(--line);
+}
+.spot-card__unsave-error { padding-top: 8px; overflow-wrap: anywhere; }
+.spot-card__unsave-label { color: var(--lake); margin-left: 6px; }
+.spot-card__availability { color: var(--ink); }
+.spot-card__provenance { overflow-wrap: anywhere; }
 .spot-card__footer {
   gap: 8px 16px;
 }
@@ -277,8 +340,9 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 /* #ifdef APP && VUE3-VAPOR */
 .spot-card--prohibited { background: var(--inset); }
 .spot-card__spaced,
-.spot-card__media, .spot-card__footer { margin-top: 10px; }
-.spot-card__actions, .spot-card__owner-action { margin-top: 8px; }
+.spot-card__media, .spot-card__footer { margin-top: 6px; }
+.spot-card__header, .spot-card__availability { margin-top: 4px; }
+.spot-card__actions, .spot-card__saved-actions { margin-top: 8px; }
 /* #endif */
 .spot-card--prohibited .spot-card__body {
   --reed: var(--ink);
@@ -294,5 +358,33 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 }
 .spot-card--prohibited .heading {
   font-weight: 550;
+}
+</style>
+<style>
+/* The virtual-host action needs this selector without a scoped parent. */
+.spot-card__open {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  min-height: 48px;
+  background-color: transparent;
+}
+.spot-card__unsave {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-end;
+  min-width: 48px;
+  min-height: var(--fishing-target, 48px);
+  margin: 0;
+  padding: 0 8px;
+  border-radius: var(--fishing-control-radius, 12px);
 }
 </style>

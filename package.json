@@ -15,8 +15,8 @@
     "build:x:app-harmony": "mobile-pro x build app-harmony",
     "brand:generate": "tsx scripts/generate-brand.mjs",
     "prepare:core": "mobile-pro prepare",
-    "dev:h5": "mobile-pro uni -p h5 --host 0.0.0.0 --port 5178",
-    "preview:h5": "mobile-pro vite preview --host 0.0.0.0 --port 5178 --strictPort --outDir dist/build/h5",
+    "dev:h5": "mobile-pro uni -p h5 --host 0.0.0.0",
+    "preview:h5": "mobile-pro vite preview --host 0.0.0.0 --outDir dist/build/h5",
     "preview:docs": "node scripts/preview-docs.mjs",
     "dev:mp-weixin": "mobile-pro uni -p mp-weixin",
     "build:h5": "mobile-pro uni build -p h5",
@@ -62,12 +62,13 @@
     "libheif-js": "1.23.5",
     "mediabunny": "1.66.2",
     "pbf": "5.2.0",
-    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/dd3d4248aadc96bf70fc11541cb85fbff099c012.tar.gz"
+    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/7ae49a4d25776a79102805cf5ef744250d5572b5.tar.gz"
   },
   "devDependencies": {
     "@capacitor/ios": "8.6.2",
     "@electric-sql/pglite": "0.3.14",
     "@vant/area-data": "2.2.0",
+    "get-port": "7.1.0",
     "polygon-clipping": "0.15.7",
     "prettier": "3.6.2",
     "tsx": "4.20.6"

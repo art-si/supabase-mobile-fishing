@@ -89,10 +89,14 @@ async function remove(){
       <MobileSkeleton v-if="loading && !data.items.length" label="正在读取上报记录…" />
       <MobileLoadingStatus v-else-if="loading" label="正在更新上报记录…" />
       <view v-for="item in data.items" :key="item.id" class="panel stack report-records__item mobile-stack-item">
-        <MobileAction class="report-records__content" aria-label="查看详情" :disabled="mutation.busy.value" @click="emit('open',item)">
-          <text class="name report-records__line">{{ reportCategories.find(category=>category.id===item.category)?.name }}</text>
+        <MobileAction class="report-records__content" aria-label="查看详情" :aria-describedby="'report-place-' + item.id"
+          :disabled="mutation.busy.value" @click="emit('open',item)">
+          <view class="report-records__header">
+            <text class="name report-records__line">{{ reportCategories.find(category=>category.id===item.category)?.name }}</text>
+            <text class="caption report-records__details" aria-hidden="true">查看详情</text>
+          </view>
           <text class="caption report-records__line report-records__line--next">{{ localReportTime(new Date(item.observed_at)) }} · 私密保存</text>
-          <text class="body report-records__line report-records__line--next">{{ item.location_label }}</text>
+          <text :id="'report-place-' + item.id" class="body report-records__line report-records__line--next">{{ item.location_label }}</text>
           <text class="caption report-records__line report-records__line--next report-records__description" :max-lines="2">{{ item.description }}</text>
         </MobileAction>
         <FishingPhotos v-if="item.media.length" class="mobile-stack-item" :media="item.media" label="上报记录附件" compact />
@@ -113,8 +117,7 @@ async function remove(){
         :can-load-more="!!data.next && !loading && !error && !mutation.busy.value"
         :finished="!data.next && !loading && !error" :count="data.items.length"
         loading-label="正在加载更多上报记录…" @more="loadMore" />
-      <text v-if="data.items.length" class="caption">删除不会撤回已通过外部渠道发送的材料。</text>
-      <text v-if="storageNotice" class="notice" role="status">{{ storageNotice }}</text>
+      <text v-if="data.items.length" class="caption">删除不会撤回已通过外部渠道发送的材料。</text>\n      <text v-if="storageNotice" class="notice" role="status">{{ storageNotice }}</text>
     </template>
     <MobileConfirmDialog v-model="confirm" title="删除这份材料？" message="将删除应用内的文字、位置和附件访问权限，无法恢复。已发送给官方的材料或下载副本不会删除。" confirm-text="删除材料"
       busy-text="正在删除…" keep-open-on-confirm :busy="mutation.busy.value" @confirm="remove">
@@ -123,6 +126,18 @@ async function remove(){
   </view>
 </template>
 <style scoped>
+.report-records__header {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  /* #ifndef APP && VUE3-VAPOR */
+  gap: 4px 12px;
+  /* #endif */
+}
+.report-records__details { color: var(--lake); }
 .report-records__description {
   /* #ifndef APP && VUE3-VAPOR */
   display: -webkit-box;

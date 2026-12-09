@@ -1,4 +1,4 @@
-<div class="fishing-boot" data-skin="lake" role="status" aria-live="polite">
+<div class="fishing-boot" data-mobile-boot-root data-skin="lake" role="status" aria-live="polite">
   <div class="fishing-boot__content">
     <div class="fishing-boot__water" aria-hidden="true">
       <div class="fish-mark fish-mark--swimming" style="--fish-size: 80px">
@@ -9,6 +9,7 @@
       <span class="fishing-boot__ripple"></span>
     </div>
     <strong class="fishing-boot__title">钓友集</strong>
-    <span class="fishing-boot__label">正在准备鱼情…</span>
+    <span class="fishing-boot__label" data-mobile-boot-message>正在准备鱼情…</span>
+    <button type="button" data-mobile-boot-retry hidden>重新加载</button>
   </div>
 </div>

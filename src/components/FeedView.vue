@@ -10,6 +10,7 @@ import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileEmptyState from '@/components/FishingEmptyState.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
+import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
 import FishingCityPicker from './FishingCityPicker.vue'
 import { cityOption, cityOptions } from '@/domain/cities'
 import { canLocateCity, locateCity } from '@/platforms/city-location'
@@ -34,7 +35,9 @@ let cityRequest = 0
 let requestedDefaultCity = false
 onScopeDispose(() => cityRequest++)
 const followingRequiresLogin = computed(() => filter.value === 'following' && !auth.signedIn)
-const searchPending = computed(() => query.value.trim() !== submitted.value)
+const canReadFeed = computed(() => !followingRequiresLogin.value && (filter.value !== 'city' || Boolean(city.value)))
+const searchPending = ref(false)
+const emptyPage = (): Page<Post> => ({ items: [], next: null })
 const emptyFeed = computed(() => {
   if (submitted.value) return { title: '没有找到相关鱼情', description: '换个鱼种或钓法试试，也可以清空搜索。' }
   if (filter.value === 'following') return { title: '暂无关注动态', description: '去推荐看看，关注感兴趣的钓友。' }
@@ -46,13 +49,17 @@ const options = [
   { value: 'following', label: '关注' },
   { value: 'city', label: '同城' }
 ]
-const { data, loading, error, load, invalidate } = useResource(
-  () =>
-    followingRequiresLogin.value || (filter.value === 'city' && !city.value)
-      ? Promise.resolve({ items: [], next: null } as Page<Post>)
-      : read<Page<Post>>('feed', { filter: filter.value, query: submitted.value, city: city.value }),
-  { items: [], next: null }
-)
+const snapshot = (keyword: string, page = emptyPage()) => ({ ...page, keyword })
+const { data, loading, error, load, invalidate } = useResource(async () => {
+  const keyword = submitted.value
+  const page = canReadFeed.value
+    ? await read<Page<Post>>('feed', { filter: filter.value, query: keyword, city: city.value })
+    : emptyPage()
+  return snapshot(keyword, page)
+}, snapshot(''))
+const currentPage = computed(() => !searchPending.value && data.value.keyword === submitted.value)
+const visiblePosts = computed(() => currentPage.value ? data.value.items : [])
+const waitingForFeed = computed(() => canReadFeed.value && (searchPending.value || (loading.value && !visiblePosts.value.length)))
 const mutation = useMutation()
 const more = useMutation()
 let active = true
@@ -67,7 +74,13 @@ onContentDeleted(value => {
 })
 watch(
   query,
-  invalidate,
+  (value, previous) => {
+    if (value.trim() === previous.trim()) return
+    // Keep the snapshot for deletion and recovery, but never render it under another keyword.
+    searchPending.value = true
+    invalidate()
+    more.error.value = ''
+  },
   { flush: 'sync' }
 )
 watch(
@@ -75,6 +88,7 @@ watch(
   () => {
     query.value = ''
     submitted.value = ''
+    searchPending.value = false
   },
   { flush: 'sync' }
 )
@@ -82,14 +96,15 @@ watch(
   [filter, city, () => auth.userId],
   () => {
     more.error.value = ''
-    data.value = { items: [], next: null }
-    void load()
+    data.value = snapshot(submitted.value)
+    if (!searchPending.value) void load()
   },
   { immediate: true }
 )
 function search(value: string) {
   more.error.value = ''
   submitted.value = value
+  searchPending.value = false
   void load()
 }
 watch(filter, async (value) => {
@@ -145,7 +160,7 @@ async function applyReaction(intent: Reaction, resumed = false) {
   })
 }
 async function loadMore() {
-  if (!data.value.next || loading.value || searchPending.value) return
+  if (!currentPage.value || !data.value.next || loading.value) return
   const before = data.value
   await more.run(async () => {
     const params = {
@@ -171,13 +186,14 @@ async function loadMore() {
     )
       return
     const ids = new Set(before.items.map(post => post.id))
-    data.value = { items: [...before.items, ...page.items.filter(post => !ids.has(post.id))], next: page.next }
+    data.value = { ...before, items: [...before.items, ...page.items.filter(post => !ids.has(post.id))], next: page.next }
   })
 }
 function reachBottom() {
   if (!more.error.value) void loadMore()
 }
 async function refresh() {
+  if (searchPending.value) return
   more.error.value = ''
   await load()
 }
@@ -197,11 +213,13 @@ defineExpose({ refresh, reachBottom })
     />
     <MobileSegmented class="mobile-stack-item" v-model="filter" label="鱼情筛选" :options="options" single-row />
     <FishingCityPicker v-if="filter === 'city'" class="mobile-stack-item" :model-value="city" field="feed-city" label="切换同城城市" placeholder="选择城市" compact guest-location :hint="cityHint" @update:model-value="chooseCity" />
-    <MobileLoadError v-if="error" class="mobile-stack-item" title="鱼情暂未加载" :message="error" @retry="load" />
+    <MobileLoadError v-if="error && !searchPending" class="mobile-stack-item"
+      :title="submitted ? '搜索暂未完成' : '鱼情暂未加载'" :message="error" @retry="load" />
     <text v-if="mutation.error.value && !error" class="error mobile-stack-item" role="alert">{{ mutation.error.value }}</text>
-    <MobileSkeleton v-if="loading && !data.items.length && !followingRequiresLogin" class="mobile-stack-item" label="正在寻找新鱼情…" />
+    <MobileLoadingStatus v-if="waitingForFeed && query.trim()" class="mobile-stack-item" block label="正在搜索鱼情…" />
+    <MobileSkeleton v-else-if="waitingForFeed" class="mobile-stack-item" label="正在寻找新鱼情…" />
     <PostCard
-      v-for="post in data.items"
+      v-for="post in visiblePosts"
       :key="post.id"
       class="mobile-stack-item"
       :post="post"
@@ -217,7 +235,7 @@ defineExpose({ refresh, reachBottom })
       ><MobileAction class="secondary" @click="auth.requireLogin()">登录/注册</MobileAction>
     </MobileEmptyState>
     <MobileEmptyState class="mobile-stack-item"
-      v-else-if="!loading && !error && !searchPending && !data.items.length && (filter !== 'city' || city)"
+      v-else-if="!loading && !error && currentPage && !visiblePosts.length && (filter !== 'city' || city)"
       icon="document"
       :title="emptyFeed.title"
       :description="emptyFeed.description"
@@ -226,13 +244,13 @@ defineExpose({ refresh, reachBottom })
       <MobileAction v-if="filter === 'following' && !submitted" class="secondary" @click="filter = 'recommended'">查看推荐</MobileAction>
     </MobileEmptyState>
     <MobileListFooter
-      v-if="!searchPending && !followingRequiresLogin"
+      v-if="currentPage && !followingRequiresLogin"
       class="mobile-stack-item"
       :loading="more.busy.value"
       :error="more.error.value"
       :can-load-more="!!data.next && !loading && !error"
       :finished="!data.next && !loading && !error"
-      :count="data.items.length"
+      :count="visiblePosts.length"
       loading-label="正在加载更多鱼情…"
       @more="loadMore"
     />

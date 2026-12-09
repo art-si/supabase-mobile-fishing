@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import getPort, { portNumbers } from 'get-port'
 
 const applicationRoot = resolve(import.meta.dirname, '..')
 
@@ -58,7 +59,9 @@ export function createDocsServer({
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const port = Number(process.env.PORT || 5182)
+  const start = Number(process.env.PORT || 0)
+  if (!Number.isInteger(start) || start < 0 || start > 65535) throw new Error('PORT 必须是有效的 TCP 端口。')
+  const port = start ? await getPort({ port: start < 1024 ? start : portNumbers(start, 65535) }) : 0
   const server = createDocsServer()
   server.on('error', (error) => {
     console.error(error.message)
@@ -66,7 +69,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   })
   server.listen(port, '0.0.0.0', () => {
     console.log(
-      `静态预览：http://localhost:${port}/supabase-mobile-fishing/（监听 0.0.0.0，无地图代理）`
+      `静态预览：http://localhost:${server.address().port}/supabase-mobile-fishing/（监听 0.0.0.0，无地图代理）`
     )
   })
 }

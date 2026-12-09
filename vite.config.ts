@@ -1,13 +1,14 @@
-import { defineConfig, loadEnv, type ModuleNode } from 'vite'
+import { defineConfig, loadEnv, type ModuleNode, type ResolvedConfig } from 'vite'
+import getPort, { portNumbers } from 'get-port'
 import { loadMobilePro } from 'supabase-mobile-pro/scripts/consumer.mjs'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { FISHING_SKINS, SKIN_STORAGE_KEY } from './src/domain/appearance'
-import { amapProxy } from './scripts/amap-proxy'
+import { FISHING_SKINS, SKIN_STORAGE_KEY } from './src/domain/appearance.ts'
+import { amapProxy } from './scripts/amap-proxy.ts'
 
 const applicationRoot = import.meta.dirname
 
-export default defineConfig(async ({ mode }) => {
+export default defineConfig(async ({ mode, isPreview }) => {
   const env = loadEnv(mode, applicationRoot, 'VITE_')
   for (const [name, value] of Object.entries(env)) {
     if (value && /(?:SECRET|SERVICE_ROLE|PASSWORD|ACCESS_TOKEN|PRIVATE_KEY|SECURITY_JS_CODE|WEB_SERVICE_KEY)/.test(name))
@@ -27,6 +28,20 @@ export default defineConfig(async ({ mode }) => {
   const { createMobileViteConfig } = await loadMobilePro(import.meta.dirname)
   const mobileConfig = createMobileViteConfig(import.meta.dirname)
   const serverEnv = loadEnv(mode, applicationRoot, 'AMAP_')
+  mobileConfig.plugins.push({
+    name: 'mobile-h5-port',
+    apply: 'serve',
+    async configResolved(config: ResolvedConfig) {
+      const server = isPreview ? config.preview : config.server
+      const start = server.port
+      // Keep Vite's or the caller's starting point; check all local addresses, not just the wildcard bind.
+      if (start && !server.strictPort) server.port = await getPort({ port: start < 1024 ? start : portNumbers(start, 65535) })
+      if (!isPreview && process.env.UNI_PLATFORM === 'h5' && server.port) {
+        // Different H5 servers in one checkout must not overwrite each other's optimized dependencies.
+        config.cacheDir = resolve(config.cacheDir, `h5-${server.port}`)
+      }
+    }
+  })
   mobileConfig.plugins.push(
     amapProxy(env.VITE_AMAP_KEY || '', serverEnv.AMAP_SECURITY_JS_CODE || '')
   )

@@ -12,6 +12,7 @@ const props = defineProps<{
   length?: number | null
   date?: string
   location?: string
+  compact?: boolean
 }>()
 const catchSummary = computed(() => {
   const parts: string[] = []
@@ -28,7 +29,7 @@ const details = computed(() => [
 ].filter((detail): detail is string => !!detail))
 </script>
 <template>
-  <view v-if="catchSummary || details.length" class="fish-facts">
+  <view v-if="catchSummary || details.length" class="fish-facts" :class="{ 'fish-facts--compact': compact }">
     <view class="fish-facts__items">
       <view v-if="catchSummary" class="fish-facts__species">
         <FishMark :size="20" /><text class="fish-facts__main">{{ catchSummary }}</text>
@@ -59,4 +60,5 @@ const details = computed(() => [
 .fish-facts__detail { margin-top: 4px; margin-bottom: 4px; color: var(--reed); }
 .fish-facts__species, .fish-facts__detail { margin-left: 16px; }
 /* #endif */
+.fish-facts--compact { padding-top: 4px; padding-bottom: 4px; }
 </style>

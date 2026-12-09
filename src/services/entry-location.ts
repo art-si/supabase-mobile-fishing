@@ -10,7 +10,8 @@ import {
 } from '@/platforms/entry-location'
 
 const position = shallowRef<EntryLocation | null>(null)
-const status = ref<Exclude<EntryPermission, 'granted' | 'unknown'> | 'checking' | 'ready'>('prompt')
+type EntryStatus = Exclude<EntryPermission, 'granted' | 'unknown'> | 'checking' | 'ready' | 'timeout'
+const status = ref<EntryStatus>('prompt')
 export const entryPosition = readonly(position)
 export const entryLocationStatus = readonly(status)
 export const entryLocationReady = computed(() => Boolean(position.value))
@@ -50,6 +51,19 @@ export function waitForEntryLocation() {
 function block(reason: typeof status.value) {
   status.value = reason
   position.value = null
+}
+
+function classifyFailure(error: unknown): EntryStatus {
+  const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
+  const message = typeof error === 'string' ? error
+    : error && typeof error === 'object' && 'message' in error ? String(error.message) : ''
+  if (['OS-PLUG-GLOC-0007', 'OS-PLUG-GLOC-0009', 'OS-PLUG-GLOC-0017'].includes(code) || message === 'LOCATION_SERVICE_OFF') return 'service-off'
+  if (code === 'OS-PLUG-GLOC-0010' || /LOCATION_TIMEOUT|定位超时/.test(message)) return 'timeout'
+  if (code === 'OS-PLUG-GLOC-0003' || /LOCATION_DENIED|权限未开启/.test(message)) return 'denied'
+  if (message === 'LOCATION_DEVTOOLS_UNAVAILABLE') return 'devtools-unavailable'
+  if (message === 'LOCATION_NOT_ENABLED' || code === 'OS-PLUG-GLOC-0018') return 'not-enabled'
+  if (message === 'LOCATION_UNSUPPORTED') return 'unsupported'
+  return 'unavailable' // A missing fix is not evidence that permissions or GPS are off.
 }
 
 function permissionChanged(next: PermissionState) {
@@ -94,23 +108,7 @@ export function checkEntryLocation(interactive = false) {
       gate = undefined
     } catch (error) {
       if (attempt !== revision) return
-      const message = typeof error === 'string' ? error
-        : error && typeof error === 'object' && 'message' in error ? String(error.message) : ''
-      if (message === 'LOCATION_SERVICE_OFF') {
-        block('service-off')
-        return
-      }
-      block(
-        message === 'LOCATION_DEVTOOLS_UNAVAILABLE'
-          ? 'devtools-unavailable'
-          : message === 'LOCATION_NOT_ENABLED'
-          ? 'not-enabled'
-          : message === 'LOCATION_UNSUPPORTED'
-            ? 'unsupported'
-            : /LOCATION_DENIED|权限未开启/.test(message)
-              ? 'denied'
-              : 'unavailable'
-      )
+      block(classifyFailure(error))
     } finally {
       if (attempt === revision) pending = undefined
     }

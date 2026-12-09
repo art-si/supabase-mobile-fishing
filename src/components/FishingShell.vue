@@ -177,7 +177,7 @@ defineEmits<{ action: [] }>()
         </view>
         <slot v-else />
       </template>
-      <template #overlay><slot name="overlay" /></template>
+      <template #overlay><slot v-if="!entryBlocked" name="overlay" /></template>
     </MobileWorkspace>
   </wd-config-provider>
 </template>

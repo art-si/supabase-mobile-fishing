@@ -11,7 +11,7 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileEmptyState from '@/components/FishingEmptyState.vue'
-import { read, write } from '@/services/repository'
+import { invalidatePendingReads, read, write } from '@/services/repository'
 import { onContentDeleted } from '@/services/content-deletion'
 import { useResource } from '@/composables/useResource'
 import { useListRefresh } from '@/composables/useListRefresh'
@@ -35,6 +35,7 @@ const auth = useAuthStore(),
   },
   title = computed(() => titles[type.value]),
   mutation = useMutation()
+const savedSpotMutation = useMutation(), savedSpotTarget = ref('')
 const emptyPage = <T,>(): Page<T> => ({ items: [], next: null })
 const initial = { posts: emptyPage<Post>(), spots: emptyPage<Spot>(), trips: emptyPage<Trip>(), leads: [] as SpotLead[] }
 const { data, error, loading, load, invalidate } = useResource(async () => {
@@ -86,8 +87,12 @@ async function loadMore() {
   })
 }
 onReachBottom(() => { if (!more.error.value) void loadMore() })
-useListRefresh(async () => { more.error.value = ''; await load() }, () => !mutation.busy.value && !commentsOpen.value)
-watch([type, () => auth.context], () => { more.error.value = '' })
+useListRefresh(async () => { more.error.value = ''; await load() }, () => !mutation.busy.value && !savedSpotMutation.busy.value && !commentsOpen.value)
+watch([type, () => auth.context], () => {
+  more.error.value = ''
+  savedSpotTarget.value = ''
+  savedSpotMutation.error.value = ''
+})
 const { summaries, busy: communityBusy, apply: updateCommunity, react: reactToSpot,
   openComments, commentsOpen, commentTarget } = useSpotCommunity(
   computed(() => data.value.leads.map(leadCommunityKey))
@@ -130,6 +135,26 @@ async function react(post: Post, kind: 'like' | 'bookmark') {
       enabled: kind === 'like' ? !post.liked : !post.saved
     })
     await load()
+  })
+}
+async function unsaveSpot(id: string) {
+  if (type.value !== 'saved' || !auth.signedIn || savedSpotMutation.busy.value ||
+    mutation.busy.value || !data.value.spots.items.some(spot => spot.id === id)) return
+  const scope = auth.context
+  savedSpotTarget.value = id
+  await savedSpotMutation.run(async () => {
+    const confirmed = await write<boolean>('spot_bookmark', { id, enabled: false })
+    if (auth.context !== scope || type.value !== 'saved') return
+    if (confirmed !== true) throw new Error('暂未收到取消确认，请重试。')
+    const reload = loading.value
+    invalidatePendingReads()
+    invalidate()
+    const { spots } = data.value
+    data.value = { ...data.value, spots: { ...spots, items: spots.items.filter(spot => spot.id !== id) } }
+    if (active) {
+      uni.showToast({ title: '已取消收藏', icon: 'none' })
+      if (reload) void load()
+    }
   })
 }
 function useTrip(trip: Trip, intent: 'repeat' | 'share') {
@@ -183,7 +208,11 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
       <template v-if="type === 'spots' || type === 'saved'"
         ><view v-for="(spot, index) in data.spots.items" :key="spot.id" class="stack stack--tight"
           :class="{ 'mobile-stack-item': index > 0 || !!error || (type === 'saved' && data.posts.items.length > 0) }"
-          ><SpotCard :spot="spot" :busy="mutation.busy.value" /></view
+          ><SpotCard :spot="spot" :can-unsave="type === 'saved'"
+            :busy="mutation.busy.value || savedSpotMutation.busy.value"
+            :unsaving="savedSpotTarget === spot.id && savedSpotMutation.busy.value"
+            :unsave-error="savedSpotTarget === spot.id ? savedSpotMutation.error.value : ''"
+            @unsave="unsaveSpot(spot.id)" /></view
         ></template
       >
       <template v-if="type === 'saved'">
@@ -198,7 +227,7 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
           @summary="updateCommunity" />
       </template>
       <MobileEmptyState show-actions
-        v-if="empty && !loading && !error"
+        v-if="empty && !loading && !error && (type !== 'saved' || !hasMore)"
         icon="document"
         :title="emptyState.title"
         :description="emptyState.description"

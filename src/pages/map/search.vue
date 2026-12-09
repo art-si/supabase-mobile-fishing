@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+// #ifdef H5
+import { nextTick } from 'vue'
+// #endif
 import { onHide, onLoad, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import StaticMapPreview from '@/components/StaticMapPreview.vue'
@@ -174,6 +177,21 @@ function choose(id: string) {
   selected.value = items.value.find((p) => p.id === id) || null
   if (waterPick.value) void findNearbyWater()
 }
+function backToResults() {
+  if (!selected.value) return
+  // Keep the input, city, scope and loaded pages; only abandon the current candidate.
+  // #ifdef H5
+  const index = items.value.findIndex(item => item.id === selected.value?.id)
+  // #endif
+  selected.value = null
+  selectionHint.value = ''
+  // #ifdef H5
+  void nextTick(() => {
+    const listId = document.querySelector('input[name="static-map-search"]')?.getAttribute('aria-controls')
+    if (listId) document.getElementById(listId)?.querySelectorAll<HTMLElement>('[role="option"]')[index]?.focus()
+  })
+  // #endif
+}
 function clearWater() {
   waterVersion++
   waterTarget.value = undefined
@@ -253,6 +271,7 @@ function confirm() {
         @retry="search(retryMore)"
       />
       <MobileSkeleton v-if="loading && !items.length" class="mobile-stack-item" label="正在查找地点…" />
+      <MobileAction v-if="selected" class="secondary mobile-stack-item" @click="backToResults">返回搜索结果</MobileAction>
       <view v-if="selected" class="panel stack mobile-stack-item">
         <text v-if="waterPick" class="caption">搜索地点：{{ selected.name }}</text>
         <view v-else class="stack stack--tight"
@@ -275,12 +294,6 @@ function confirm() {
           >
         </template>
         <text v-if="waterHint" class="caption mobile-stack-item" role="status">{{ waterHint }}</text>
-        <StaticMapPreview
-          v-if="previewTarget"
-          class="mobile-stack-item"
-          :target="{ longitude: previewTarget.longitude, latitude: previewTarget.latitude }"
-          automatic
-        />
         <template v-if="pick">
           <text class="muted mobile-stack-item">确认后返回上一页，不会自动保存或公开。</text>
           <MobileAction class="primary mobile-stack-item" :disabled="!requestId || (waterPick && !waterTarget)" @click="confirm"
@@ -289,7 +302,13 @@ function confirm() {
           <text v-if="!requestId" class="error mobile-stack-item">请返回表单，重新进入地图选点。</text>
           <text v-else-if="selectionHint" class="caption mobile-stack-item" role="status">{{ selectionHint }}</text>
         </template>
-        <template v-else>
+        <StaticMapPreview
+          v-if="previewTarget"
+          class="mobile-stack-item"
+          :target="{ longitude: previewTarget.longitude, latitude: previewTarget.latitude }"
+          automatic
+        />
+        <template v-if="!pick">
           <MobileAction class="secondary mobile-stack-item" @click="zonePanel?.openList()">查看附近禁钓区域</MobileAction>
         </template>
         <text v-if="waterSource === 'index'" class="caption mobile-stack-item">岸线数据 © OpenStreetMap</text>

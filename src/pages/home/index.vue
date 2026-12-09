@@ -76,7 +76,8 @@ async function change(tab: string, remember = true) {
   visited.value[target] = true
   active.value = target
   // #ifdef H5
-  writeHomeTabUrl(target)
+  await writeHomeTabUrl(target)
+  if (active.value !== target) return
   // #endif
   await restorePosition(target, Boolean(wasVisited) && target !== 'feed')
 }
@@ -100,19 +101,29 @@ async function restorePosition(target: Tab, reload = false) {
 // Same-page hash links do not re-run Uni's onLoad. Keep deep links and browser
 // history aligned with the selected tab without remounting the whole app.
 // #ifdef H5
-function writeHomeTabUrl(tab: Tab) {
-  const next = new URL(window.location.href)
-  next.hash = `/pages/home/index?tab=${tab}`
-  window.history.replaceState(window.history.state, '', next)
+type HomeQuery = Record<string, string | null | (string | null)[]>
+type HomeRouter = {
+  currentRoute: { value: { meta: { route?: string }; path: string; query: HomeQuery } }
+  replace(location: { path: string; query: HomeQuery }): Promise<unknown>
+}
+async function writeHomeTabUrl(tab: Tab) {
+  const router = (getApp() as unknown as { $router?: HomeRouter }).$router
+  const route = router?.currentRoute.value
+  if (!router || route?.meta.route !== 'pages/home/index') return
+  const path = '/pages/home/index'
+  if (route.path === path && route.query.tab === tab) return
+  // Keep the router's history state in sync. The next navigateTo would otherwise
+  // rewrite this entry to its previous path (often "#/") before pushing.
+  await router.replace({ path, query: { ...route.query, tab } })
 }
 function syncRouteTab(event: HashChangeEvent) {
   const [path, query] = window.location.hash.slice(1).split('?')
-  if (path !== '/pages/home/index') return
+  if (path !== '/pages/home/index' && path !== '/') return
   const tab = new URLSearchParams(query).get('tab')
   const previousPath = new URL(event.oldURL).hash.split('?')[0]
   if (!tab && previousPath !== '#/pages/home/index') {
     // Uni may restore the original home URL on back, before the tab was selected.
-    if (active.value !== 'feed') writeHomeTabUrl(active.value)
+    if (active.value !== 'feed') void writeHomeTabUrl(active.value)
     return
   }
   const target = tab || 'feed'
@@ -141,6 +152,9 @@ onShow(() => {
   reportsOpen = false
   if (target && target !== active.value) void change(target, false)
   else if (fromReports) void restorePosition(active.value)
+  // #ifdef H5
+  if (active.value === 'mine') void mine.value?.restoreSettingsFocus()
+  // #endif
 })
 usePageActivity(appForeground, refresh, () => {})
 </script>

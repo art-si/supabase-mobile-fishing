@@ -70,6 +70,7 @@ onUnmounted(() => {
 })
 </script>
 <style lang="scss">
+@use 'sass:meta';
 @use '@mobile-core/styles/global.scss' as mobile;
 @use '@mobile-core/styles/workspace.scss' as workspace;
 @use '@mobile-core/styles/grouped-list.scss' as grouped;
@@ -83,4 +84,8 @@ onUnmounted(() => {
 @include grouped.styles();
 @include theme.tokens();
 @include fishing.components();
+// Independent checkouts may still be using the older pinned Pro package.
+@if meta.mixin-exists('list-card-density', 'workspace') {
+  @include workspace.list-card-density(10px, 8px);
+}
 </style>

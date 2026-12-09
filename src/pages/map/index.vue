@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, watchPostEffect, type ComponentPublicInstance } from 'vue'
-import { onHide, onLoad, onReady, onShow, onUnload } from '@dcloudio/uni-app'
+import { onLoad, onReady, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
@@ -38,6 +38,7 @@ import { placeSelection, waterSelection } from '@/domain/map'
 import type { EntryLocation } from '@/platforms/entry-location'
 // #ifdef H5
 import { entryPosition } from '@/services/entry-location'
+import { useMapPlaceSearch } from './useMapPlaceSearch'
 import {
   loadAmap,
   searchPlaces,
@@ -66,12 +67,11 @@ const auth = useAuthStore(),
   locationHint = ref(''),
   waterAttribution = ref<'index' | 'live' | ''>(''),
   zoneAttribution = ref(false),
-  locating = ref(false),
-  searchLoading = ref(false),
-  searchError = ref(''),
-  searchHint = ref(''),
-  searchIsLandmark = ref(false),
-  results = ref<PlaceSuggestion[]>([])
+  locating = ref(false)
+// #ifdef H5
+const placeSearch = useMapPlaceSearch({ searchPlaces, suggestPlaces })
+const { results, suggestions, searchHint, searchError, searchLoading, allowAutoPreview } = placeSearch
+// #endif
 const appearance = useAppearanceStore()
 const placePick = computed(() => pick.value && !waterPick.value)
 function openStaticSearch(currentQuery?: string) {
@@ -97,17 +97,7 @@ function togglePerspective() {
   // #endif
 }
 const zonesActive = ref(false)
-usePageActivity(
-  appForeground,
-  () => {
-    zonesActive.value = true
-  },
-  () => {
-    zonesActive.value = false
-  }
-)
-let pageVisible = true,
-  ready = false
+let pageVisible = false, ready = false
 const zonePanel = ref<InstanceType<typeof MapZones>>()
 // #ifdef H5
 const searchStack = ref<HTMLElement | ComponentPublicInstance>()
@@ -138,9 +128,6 @@ watchPostEffect(cleanup => {
   })
 })
 // #endif
-const suggestions = computed(() =>
-  results.value.map((p) => ({ id: p.id, label: p.name, description: [searchIsLandmark.value ? '相关地点' : '', p.address].filter(Boolean).join(' · ') }))
-)
 const zoneBounds = ref<ZoneBounds | null>(null),
   zoneFocusRequest = ref<{ id: string; request: number } | null>(null)
 let zoneFocusRequestId = 0
@@ -149,8 +136,8 @@ function focusZone(id: string) {
 }
 let disposed = false,
   selectionVersion = 0,
-  searchVersion = 0,
-  locationVersion = 0
+  locationVersion = 0,
+  placePreviewVersion = 0
 // #ifdef H5
 let map: AmapMap | undefined,
   mapSdk: MobileMapSdk | undefined,
@@ -174,33 +161,34 @@ onLoad((options) => {
 onReady(() => {
   ready = true
 })
-onShow(() => {
+// A route can remain mounted while the whole app goes to the background.
+usePageActivity(appForeground, () => {
+  zonesActive.value = true
   pageVisible = true
   updateZoneViewport()
   // #ifdef H5
-  if (ready && !mapReady.value && !loading.value) void init()
+  if (ready && !mapReady.value && !loading.value) init()
+  void placeSearch.resume()
   // #endif
-})
-onHide(() => {
+}, () => {
+  zonesActive.value = false
   pageVisible = false
-  // #ifdef H5
-  pinDragging.value = false
-  // #endif
   locationVersion++
   selectionVersion++
-  searchVersion++
+  // #ifdef H5
+  pinDragging.value = false
+  placePreviewVersion++
+  placeSearch.suspend()
+  // #endif
   if (locating.value || locationHint.value === waterLookupHint) locationHint.value = ''
   locating.value = false
-  searchLoading.value = false
-  searchHint.value = ''
-  results.value = []
 })
 onUnload(() => {
   disposed = true
   selectionVersion++
-  searchVersion++
   locationVersion++
   // #ifdef H5
+  placeSearch.dismiss()
   map = undefined
   mapSdk = undefined
   selectedWaterOverlay = undefined
@@ -211,25 +199,21 @@ watch(
   () => auth.context,
   () => {
     selectionVersion++
-    searchVersion++
     locationVersion++
     selected.value = null
-    results.value = []
     query.value = ''
     focusedPlace.value = ''
     locationHint.value = ''
     waterAttribution.value = ''
     zoneAttribution.value = false
     locating.value = false
-    searchError.value = ''
-    searchHint.value = ''
-    searchLoading.value = false
     error.value = ''
     loading.value = false
     mapReady.value = false
     requestId.value = ''
     // Recreate the map so the previous account’s center and area details disappear.
     // #ifdef H5
+    dismissSearch()
     map = undefined
     mapSdk = undefined
     spotPins.clear()
@@ -262,7 +246,6 @@ function editSearch(value: string) {
   query.value = value
   interacted()
   dismissSearch()
-  searchError.value = ''
   if (placePick.value) clearPlacePick()
   else clearWaterSelection()
 }
@@ -302,11 +285,10 @@ function preserveSearchValue(event: KeyboardEvent) {
 }
 // #endif
 function dismissSearch() {
-  searchVersion++
   placePreviewVersion++
-  results.value = []
-  searchLoading.value = false
-  searchHint.value = ''
+  // #ifdef H5
+  placeSearch.dismiss()
+  // #endif
   if (locationHint.value === waterLookupHint) locationHint.value = ''
 }
 function init() {
@@ -315,6 +297,8 @@ function init() {
 }
 function mapCreated(instance: MobileMapInstance, sdk: MobileMapSdk) {
   // #ifdef H5
+  dismissSearch()
+  selectionVersion++
   locationVersion++
   locating.value = false
   locationHint.value = ''
@@ -339,12 +323,16 @@ function mapCreated(instance: MobileMapInstance, sdk: MobileMapSdk) {
   })
   map.on('dragend', updateZoneViewport)
   map.on('click', (event) => {
+    if (disposed || map !== instance || !pageVisible) return
     mapInteracted()
     const point: MapPoint = [event.lnglat.getLng(), event.lnglat.getLat()]
     if (placePick.value) void selectPoint(...point)
-    else void focusNearbyWater(point, 'tap').catch(() => {
-      if (pageVisible) locationHint.value = '暂时无法显示附近水域。'
-    })
+    else {
+      const version = locationVersion
+      void focusNearbyWater(point, 'tap').catch(() => {
+        if (pageVisible && map === instance && locationVersion === version) locationHint.value = '暂时无法显示附近水域。'
+      })
+    }
   })
   for (const event of ['moveend', 'zoomend', 'complete']) map.on(event, updateZoneViewport)
   map.on('resize', () => requestAnimationFrame(() => {
@@ -355,6 +343,8 @@ function mapCreated(instance: MobileMapInstance, sdk: MobileMapSdk) {
   // #endif
 }
 function mapFailed(cause: unknown) {
+  dismissSearch()
+  selectionVersion++
   clearWaterSelection()
   mapReady.value = false
   locationVersion++
@@ -474,46 +464,12 @@ async function selectPoint(longitude: number, latitude: number, place?: PlaceSug
   }
   // #endif
 }
-async function search(keyword = query.value, exact = false, activated = false) {
-  // #ifdef H5
-  if (focusedPlace.value && !activated && !exact) return
-  const version = ++searchVersion
-  searchError.value = ''
-  searchHint.value = ''
-  searchIsLandmark.value = false
-  if (!keyword.trim()) {
-    results.value = []
-    searchLoading.value = false
-    return
-  }
-  searchLoading.value = true
-  try {
-    const waterMode = !placePick.value && !exact
-    const found = exact || waterMode ? await searchPlaces(keyword, waterMode) : []
-    if (disposed || version !== searchVersion) return
-    const list: PlaceSuggestion[] = found.length || exact
-      ? found.filter((p) => p.location).map((p) => ({
-          id: p.id,
-          name: p.name,
-          address: [p.cityname, p.adname, typeof p.address === 'string' ? p.address : ''].filter(Boolean).join(' · '),
-          longitude: p.location.getLng(),
-          latitude: p.location.getLat()
-        }))
-      : await suggestPlaces(keyword)
-    if (disposed || version !== searchVersion) return
-    results.value = list
-    searchIsLandmark.value = waterMode && !found.length && !!list.length
-    if (!list.length) searchHint.value = '没有找到地点，试试附近的桥、公园或补充城市名。'
-    else if (waterMode && !found.length) searchHint.value = '未找到同名水域，以下是相关地点。'
-  } catch (e) {
-    if (!disposed && version === searchVersion) searchError.value = errorText(e)
-  } finally {
-    if (!disposed && version === searchVersion) searchLoading.value = false
-  }
-  // #endif
-}
-let placePreviewVersion = 0
 // #ifdef H5
+async function search(keyword = query.value, exact = false, activated = false) {
+  if (disposed || (focusedPlace.value && !activated && !exact)) return
+  placePreviewVersion++
+  await placeSearch.run(keyword, exact ? 'exact' : placePick.value ? 'place' : 'water')
+}
 async function suggestionPoint(place: PlaceSuggestion): Promise<MapPoint | undefined> {
   if (validCoordinates(place.longitude, place.latitude)) return [place.longitude!, place.latitude!]
   const match = (await searchPlaces([place.address, place.name].filter(Boolean).join(' ')))
@@ -522,13 +478,11 @@ async function suggestionPoint(place: PlaceSuggestion): Promise<MapPoint | undef
     latitude = match?.location.getLat()
   if (validCoordinates(longitude, latitude)) return [longitude!, latitude!]
 }
-// #endif
 async function previewPlace(id: string) {
   if (pick.value) return
   const version = ++placePreviewVersion
   const place = results.value.find((p) => p.id === id)
   if (!place || !pageVisible) return
-  // #ifdef H5
   const current = () => !disposed && pageVisible && version === placePreviewVersion &&
     results.value.some((result) => result.id === id)
   try {
@@ -538,17 +492,14 @@ async function previewPlace(id: string) {
   } catch {
     // Preview should not interrupt the current text search.
   }
-  // #endif
 }
 async function choosePlace(id: string) {
   const place = results.value.find((p) => p.id === id)
-  if (!place) return
+  if (!place || !pageVisible || disposed) return
   interacted()
   clearWaterSelection()
-  const version = ++searchVersion
-  // #ifdef H5
+  const current = placeSearch.beginSelection()
   if (!placePick.value) {
-    const current = () => !disposed && pageVisible && version === searchVersion
     try {
       const point = await suggestionPoint(place)
       if (!current()) return
@@ -559,20 +510,18 @@ async function choosePlace(id: string) {
     }
     return
   }
-  // #endif
   if (!validCoordinates(place.longitude, place.latitude)) {
     await search(place.name, true)
     return
   }
   const longitude = place.longitude!,
     latitude = place.latitude!
-  // #ifdef H5
   map?.setCenter([longitude, latitude])
   map?.setZoom(14)
-  // #endif
   dismissSearch()
   await selectPoint(longitude, latitude, place)
 }
+// #endif
 async function position(initial?: EntryLocation | null) {
   // #ifdef H5
   const instance = map
@@ -679,6 +628,8 @@ async function focusNearbyWater(
     return Math.hypot(tap.getX() - water.getX(), tap.getY() - water.getY()) <= waterTapPixels
   }
   if (!nearby || !withinTapReach()) {
+    // Looking at a suggestion is not a decision to discard an existing pin.
+    if (action === 'preview') return
     if(action==='drag' && previousSelection){
       selected.value=previousSelection
       locationMarker?.setPosition([previousSelection.longitude,previousSelection.latitude])
@@ -692,14 +643,12 @@ async function focusNearbyWater(
       instance.setZoom(accuracyM !== undefined && accuracyM >= 1000 ? 12 : 15)
       updateZoneViewport()
     }
-    if (action !== 'preview') {
-      dismissSearch()
-      locationHint.value = indexUnavailable
+    dismissSearch()
+    locationHint.value = indexUnavailable
         ? '水域数据暂时无法读取，可重试或搜索地点。'
         : action === 'tap'
           ? '附近未识别到水域，可点按水面或搜索名称。'
           : '附近暂无可用的水域边界，可搜索水域名称。'
-    }
     return
   }
   const amap = await loadAmap()
@@ -832,7 +781,7 @@ function confirm() {
                 placeholder="城市或水域"
                 action-label=""
                 :live="!focusedPlace"
-                :auto-select-first="!focusedPlace"
+                :auto-select-first="!focusedPlace && allowAutoPreview"
                 floating-suggestions
                 suggestion-icon="location-fill"
                 :suggestions="suggestions"

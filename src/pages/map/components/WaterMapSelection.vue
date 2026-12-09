@@ -1,4 +1,7 @@
 <script setup lang="ts">
+// #ifdef H5
+import { ref, watchPostEffect, type ComponentPublicInstance } from 'vue'
+// #endif
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import { formatMapCoordinates, type SelectedPlace } from '@/domain/map'
 
@@ -12,6 +15,21 @@ defineProps<{
   dragHint?: string
 }>()
 defineEmits<{ confirm: [] }>()
+// #ifdef H5
+const details = ref<HTMLElement | ComponentPublicInstance>()
+const scrollable = ref(false)
+watchPostEffect(cleanup => {
+  const region = details.value instanceof HTMLElement ? details.value : details.value?.$el
+  if (!(region instanceof HTMLElement)) return
+  const measure = () => { scrollable.value = region.scrollHeight - region.clientHeight > 2 }
+  measure()
+  if (typeof ResizeObserver === 'undefined') return
+  const observer = new ResizeObserver(measure)
+  observer.observe(region)
+  if (region.firstElementChild) observer.observe(region.firstElementChild)
+  cleanup(() => observer.disconnect())
+})
+// #endif
 </script>
 
 <template>
@@ -19,8 +37,14 @@ defineEmits<{ confirm: [] }>()
     <!-- #ifdef APP && VUE3-VAPOR -->
     <scroll-view class="map-selection__details" direction="vertical">
     <!-- #endif -->
+    <!-- #ifdef H5 -->
+    <view ref="details" class="map-selection__details" role="region"
+      :aria-label="scrollable ? '所选位置详情，可上下滑动' : '所选位置详情'" :tabindex="scrollable ? 0 : undefined">
+    <!-- #endif -->
+    <!-- #ifndef H5 -->
     <!-- #ifndef APP && VUE3-VAPOR -->
     <view class="map-selection__details" role="region" aria-label="所选位置详情" tabindex="0">
+    <!-- #endif -->
     <!-- #endif -->
       <view class="map-selection__copy">
         <text class="name" role="status">{{ selected.name }}</text>
@@ -39,6 +63,9 @@ defineEmits<{ confirm: [] }>()
     <!-- #endif -->
     <!-- #ifndef APP && VUE3-VAPOR -->
     </view>
+    <!-- #endif -->
+    <!-- #ifdef H5 -->
+    <text v-if="scrollable" class="map-selection__scroll-cue" aria-hidden="true">上滑查看完整详情</text>
     <!-- #endif -->
     <view v-if="pick" class="map-selection__line map-selection__confirm">
       <MobileAction class="primary" block :disabled="disabled" @click="$emit('confirm')">
@@ -79,6 +106,15 @@ defineEmits<{ confirm: [] }>()
 .map-selection--compact .map-selection__details { max-height: min(112px, 20vh); }
 /* #endif */
 /* #ifdef H5 */
+.map-selection__scroll-cue {
+  display: block;
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 4px;
+  color: var(--reed);
+  font-size: var(--fishing-label-size);
+  line-height: 1.25;
+}
 @media (max-height: 650px) {
   .map-selection { padding: 8px; }
   .map-selection__line { margin-top: 4px; }
