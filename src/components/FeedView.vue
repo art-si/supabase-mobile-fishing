@@ -35,6 +35,12 @@ let requestedDefaultCity = false
 onScopeDispose(() => cityRequest++)
 const followingRequiresLogin = computed(() => filter.value === 'following' && !auth.signedIn)
 const searchPending = computed(() => query.value.trim() !== submitted.value)
+const emptyFeed = computed(() => {
+  if (submitted.value) return { title: '没有找到相关鱼情', description: '换个鱼种或钓法试试，也可以清空搜索。' }
+  if (filter.value === 'following') return { title: '暂无关注动态', description: '去推荐看看，关注感兴趣的钓友。' }
+  if (filter.value === 'city') return { title: '当前城市暂无鱼情', description: '可以切换城市查看其他地方的分享。' }
+  return { title: '暂无鱼情分享', description: '点右上角的加号，分享你的鱼情。' }
+})
 const options = [
   { value: 'recommended', label: '推荐' },
   { value: 'following', label: '关注' },
@@ -189,7 +195,7 @@ defineExpose({ refresh, reachBottom })
       live
       @search="search"
     />
-    <MobileSegmented class="mobile-stack-item" v-model="filter" label="鱼情筛选" :options="options" />
+    <MobileSegmented class="mobile-stack-item" v-model="filter" label="鱼情筛选" :options="options" single-row />
     <FishingCityPicker v-if="filter === 'city'" class="mobile-stack-item" :model-value="city" field="feed-city" label="切换同城城市" placeholder="选择城市" compact guest-location :hint="cityHint" @update:model-value="chooseCity" />
     <MobileLoadError v-if="error" class="mobile-stack-item" title="鱼情暂未加载" :message="error" @retry="load" />
     <text v-if="mutation.error.value && !error" class="error mobile-stack-item" role="alert">{{ mutation.error.value }}</text>
@@ -210,15 +216,15 @@ defineExpose({ refresh, reachBottom })
       description="关注钓友后，可以在这里查看他们分享的鱼情。"
       ><MobileAction class="secondary" @click="auth.requireLogin()">登录/注册</MobileAction>
     </MobileEmptyState>
-    <MobileEmptyState show-actions class="mobile-stack-item"
-      v-else-if="!loading && !error && !data.items.length && (filter !== 'city' || city)"
+    <MobileEmptyState class="mobile-stack-item"
+      v-else-if="!loading && !error && !searchPending && !data.items.length && (filter !== 'city' || city)"
       icon="document"
-      :title="filter === 'following' ? '还没有关注的鱼情' : '还没有这片水域的故事'"
-      description="换个关键词，或分享你的第一份记录。"
-      ><MobileAction class="secondary" @click="uni.navigateTo({ url: '/pages/post/compose' })"
-        >记一笔</MobileAction
-      ></MobileEmptyState
+      :title="emptyFeed.title"
+      :description="emptyFeed.description"
+      :show-actions="filter === 'following' && !submitted"
     >
+      <MobileAction v-if="filter === 'following' && !submitted" class="secondary" @click="filter = 'recommended'">查看推荐</MobileAction>
+    </MobileEmptyState>
     <MobileListFooter
       v-if="!searchPending && !followingRequiresLogin"
       class="mobile-stack-item"

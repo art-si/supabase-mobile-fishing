@@ -3,7 +3,7 @@ defineOptions({ options: { styleIsolation: 'apply-shared' } })
 import MobileAvatarEditor from '@mobile-core/components/MobileAvatarEditor.vue'
 import FishMark from './FishMark.vue'
 import { useAuthStore } from '@/stores/auth'
-import { uploadPhoto, resolvePhotos, canRetryPhoto } from '@/services/media'
+import { uploadPhoto, resolvePhotos, photoUploadRecoveryWithLogin } from '@/services/media'
 import { errorText } from '@/domain/rules'
 import type { Media } from '@/domain/models'
 import type { UploadOptions } from '@mobile-core/upload-progress'
@@ -21,17 +21,12 @@ async function upload(path: string, options: UploadOptions) {
 function message(error: unknown) {
   return errorText(error).replace('照片未上传，正文已保留；请重试或移除该照片', '头像未上传，请重试或重新选择')
 }
-function recovery(error: unknown): 'login' | 'retry' | 'remove' {
-  if (error && typeof error === 'object' && (('status' in error && error.status === 401) ||
-    ('code' in error && ['NOT_AUTHENTICATED', 'AUTH_REQUIRED', 'SESSION_EXPIRED'].includes(String(error.code))))) return 'login'
-  return canRetryPhoto(error) ? 'retry' : 'remove'
-}
 </script>
 
 <template>
   <view class="profile-avatar-field">
     <MobileAvatarEditor v-model="avatar" :name="nickname" :scope="auth.context" :disabled="disabled"
-      :upload="upload" :normalize-unsupported-image="normalizeHeifImage" :error-text="message" :recovery="recovery" @busy="emit('busy', $event)"
+      :upload="upload" :normalize-unsupported-image="normalizeHeifImage" :error-text="message" :recovery="photoUploadRecoveryWithLogin" @busy="emit('busy', $event)"
       @login="uni.navigateTo({ url: '/pages/login/index' })">
       <text v-if="nickname?.trim()">{{ Array.from(nickname.trim())[0] }}</text>
       <FishMark v-else :size="44" />

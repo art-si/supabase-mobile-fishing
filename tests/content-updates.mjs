@@ -181,28 +181,6 @@ export async function contentUpdateChecks({ db, as, rpc, read, write, check, rej
         original.body,
       'bookmarks reproject only the current approved version'
     )
-    const conversation = await write(owner, 'conversation', { id: friend })
-    const card = await write(owner, 'send_message', {
-      conversation_id: conversation,
-      client_id: randomUUID(),
-      kind: 'post',
-      reference_id: id
-    })
-    check(
-      card.card?.title === original.title,
-      'chat card caption is the current publication, never the draft'
-    )
-    await rejects(
-      () =>
-        write(owner, 'send_message', {
-          conversation_id: conversation,
-          client_id: randomUUID(),
-          kind: 'image',
-          media_id: newPhoto.id
-        }),
-      /PHOTO_NOT_AVAILABLE/,
-      'staged photo cannot be rebound into a chat message'
-    )
     check(
       (await queue()).filter((x) => x.id === id && x.is_update).length === 1,
       'staged edit appears once as a modification in the review queue'
@@ -401,11 +379,6 @@ export async function contentUpdateChecks({ db, as, rpc, read, write, check, rej
       (await canonical(id, stranger)).audience === 'public',
       'approval applies the requested wider audience'
     )
-    check(
-      (await read(friend, 'message_content', { id: conversation, ids: [card.id] }))[0].card
-        .title === proposed.title,
-      'existing chat cards refresh to the newly approved caption'
-    )
     const privatePhoto = await photo()
     await write(
       owner,
@@ -443,10 +416,8 @@ export async function contentUpdateChecks({ db, as, rpc, read, write, check, rej
       'withdrawn proposal is unavailable to reviewers'
     )
     check(
-      !(await read(friend, 'library', { type: 'saved' })).posts.some((p) => p.id === id) &&
-        (await read(friend, 'message_content', { id: conversation, ids: [card.id] }))[0].card ===
-          null,
-      'withdraw revokes bookmarked content and existing chat-card preview'
+      !(await read(friend, 'library', { type: 'saved' })).posts.some((p) => p.id === id),
+      'withdraw revokes bookmarked content'
     )
     await resetRates()
 

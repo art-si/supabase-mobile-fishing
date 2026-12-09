@@ -129,7 +129,6 @@ export async function sessionContract({
             profile: profiles[who || 'B'],
             posts: [],
             following: false,
-            friend: false,
             blocked: false
           })
         default:

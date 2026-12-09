@@ -1,8 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createLiveUpdates } from '../src/domain/live-updates'
-import { messageStatus } from '../src/domain/message-status'
-import type { Conversation, Message } from '../src/domain/models'
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 160))
 test('one account-scoped connection, coalescing, visibility, unsubscribe and late-event isolation', async () => {
@@ -74,16 +72,4 @@ test('same-account token rotation replaces the connection without leaking stale 
   assert.equal(live[0](), false)
   assert.equal(live[1](), true)
   stop()
-})
-test('only persisted messages covered by a permitted peer cursor are read', () => {
-  const message = { sequence: 8 } as Message
-  const conversation = { can_send: true, peer_read_sequence: 8 } as Conversation
-  assert.equal(messageStatus(message, conversation), '已读')
-  assert.equal(messageStatus(message, { ...conversation, peer_read_sequence: 7 }), '已发送')
-  assert.equal(messageStatus(message, { ...conversation, peer_read_sequence: null }), '已发送')
-  assert.equal(messageStatus(message, { ...conversation, peer_read_sequence: NaN }), '已发送')
-  assert.equal(messageStatus(message, { ...conversation, can_send: false }), '已发送')
-  assert.equal(messageStatus(message, null), '已发送')
-  assert.equal(messageStatus({ ...message, delivery: 'failed' }, conversation), '未发送')
-  assert.equal(messageStatus({ ...message, delivery: 'sending' }, conversation), '发送中…')
 })

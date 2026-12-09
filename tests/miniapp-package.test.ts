@@ -94,7 +94,7 @@ const fixtureManifest = {
   pages: ['pages/home/index'],
   subPackages: [
     { root: 'pages/map', pages: ['index'] },
-    { root: 'pages/chat', pages: ['index'] }
+    { root: 'pages/notifications', pages: ['index'] }
   ]
 }
 function fixture() {
@@ -150,9 +150,9 @@ test('package audit rejects shoreline assets even when the package is under budg
 test('package audit rejects main-to-subpackage and sibling-subpackage dependencies', () => {
   for (const [path, content] of [
     ['pages/home/index.js', 'require("../map/index.js")'],
-    ['pages/chat/index.wxss', '@import "../map/index.wxss";'],
-    ['pages/chat/index.wxml', '<include src="../map/index.wxml"/>'],
-    ['pages/chat/index.json', '{"usingComponents":{"map":"../map/index"}}']
+    ['pages/notifications/index.wxss', '@import "../map/index.wxss";'],
+    ['pages/notifications/index.wxml', '<include src="../map/index.wxml"/>'],
+    ['pages/notifications/index.json', '{"usingComponents":{"map":"../map/index"}}']
   ]) {
     const files = fixture()
     files.set(path, Buffer.from(content))
@@ -208,8 +208,8 @@ test('package audit rejects missing components, artifacts, unsupported refs and 
   const files = fixture()
   files.delete('components/Button.wxml')
   files.delete('app.js')
-  files.delete('pages/chat/index.js')
-  files.set('pages/chat/index.wxml', Buffer.from('<include src="{{templatePath}}"/>'))
+  files.delete('pages/notifications/index.js')
+  files.set('pages/notifications/index.wxml', Buffer.from('<include src="{{templatePath}}"/>'))
   const result = auditMiniapp(files, { ...fixtureManifest, pages: ['pages/new/index'] })
   for (const prefix of [
     'Missing dependency',

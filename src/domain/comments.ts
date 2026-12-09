@@ -1,5 +1,7 @@
 import type { Comment } from './models'
 
+export const commentPlaceholder = '分享钓鱼经验'
+
 export interface CommentAttempt {
   id: string
   post_id: string

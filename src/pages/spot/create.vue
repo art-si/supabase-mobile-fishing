@@ -19,17 +19,19 @@ import MobileMultiChoice from '@mobile-core/components/MobileMultiChoice.vue'
 import MobileComboField from '@mobile-core/components/MobileComboField.vue'
 import MobileDateTimeField from '@mobile-core/components/MobileDateTimeField.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+import { revealControl } from '@mobile-core/form-focus'
 import { locateSpot, describeSpotWater } from '@/platforms/spot-location'
 import { spotEntryName, canSaveSpotPoint } from '@/domain/spot-entry'
 import type { SelectedPlace } from '@/domain/map'
 import { fishSpeciesOptions } from '@/domain/fishing-presets'
 import type { CompositionPhoto } from '@/domain/composition'
-import { uploadPhoto, canRetryPhoto, resolvePhotos } from '@/services/media'
+import { uploadPhoto, photoUploadRecoveryWithLogin, resolvePhotos } from '@/services/media'
 import { sessionScope, assertSession } from '@/services/session'
 import {
   freshSpot,
   createId,
   audienceOptions,
+  draftAudience,
   validCoordinates,
   validDate,
   errorText
@@ -82,17 +84,6 @@ const fromAsset = (asset: Media): CompositionPhoto => ({
   busy: false,
   error: ''
 })
-function uploadRecovery(value: unknown): 'login' | 'retry' | 'remove' {
-  if (
-    value &&
-    typeof value === 'object' &&
-    (('status' in value && value.status === 401) ||
-      ('code' in value &&
-        ['NOT_AUTHENTICATED', 'AUTH_REQUIRED', 'SESSION_EXPIRED'].includes(String(value.code))))
-  )
-    return 'login'
-  return canRetryPhoto(value) ? 'retry' : 'remove'
-}
 function uploadLogin() {
   if (!editor.editing.value) {
     photos.value = leaveDraftForUploadLogin(owner.value, draft.value.id, sessionScope.value, photos.value)
@@ -167,7 +158,7 @@ function restore() {
     const existing = uni.getStorageSync(draftKey())
     if (existing?.id) {
       const { detailsExpanded, ...stored } = existing
-      draft.value = stored
+      draft.value = { ...stored, audience: draftAudience(stored.audience) }
       detailsOpen.value = detailsExpanded === true
       photos.value = (existing.media || []).map(fromAsset)
       resumeDraftUploads()
@@ -367,12 +358,22 @@ async function submit() {
   if (!exactPoint.value && !editor.onlyFishingStatusChanged.value)
     errors.value.location = '请先确认实际钓位位置和所在城市，再保存。'
   if (prohibited.value) errors.value.location = '此位置已标记为禁钓，不能创建钓位。'
-  if (Object.keys(errors.value).length || !auth.requireLogin()) return
+  if (errors.value.location) {
+    void revealControl('spot-location-group')
+    return
+  }
+  if (errors.value.media || errors.value.observed_on) {
+    detailsOpen.value = true
+    void revealControl(errors.value.media ? 'spot-media-group' : 'spot-date-group')
+    return
+  }
+  if (!auth.requireLogin()) return
   await run(async () => {
     if (!editor.onlyFishingStatusChanged.value) {
       prohibition.value = await checkSpotProhibition(draft.value.longitude!, draft.value.latitude!)
       if (prohibited.value) {
         errors.value.location = '此位置已标记为禁钓，不能创建钓位。'
+        void revealControl('spot-location-group')
         return
       }
     }
@@ -382,7 +383,10 @@ async function submit() {
     if (editor.editing.value) await editor.save()
     else await write<{ id: string }>('save_spot', editFields('spot', draft.value))
     saved = true
-    if (!editor.editing.value) uni.removeStorageSync(draftKey())
+    if (!editor.editing.value) {
+      try { uni.removeStorageSync(draftKey()) } catch { /* The server has confirmed the save. */ }
+    }
+    uni.showToast({ title: editor.editing.value ? '已保存修改' : '钓位已保存', icon: 'none' })
     uni.reLaunch({ url: '/pages/home/index?tab=spots' })
   })
 }
@@ -405,7 +409,7 @@ async function submit() {
         @reload="loadEdit"
       />
       <template v-if="!editor.editing.value || editor.ready.value">
-        <view class="panel stack" :class="{ 'mobile-stack-item': editor.editing.value }">
+        <view id="spot-location-group" class="panel stack" :class="{ 'mobile-stack-item': editor.editing.value }">
           <view class="spot-entry__place">
             <MobileIcon name="location" :size="22" class="spot-entry__pin" />
             <view class="stack stack--tight spot-entry__address" aria-live="polite">
@@ -515,7 +519,7 @@ async function submit() {
               placeholder="水情、钓法、环境和安全提醒"
               :hint="sourceHint"
             />
-            <view class="stack stack--tight mobile-stack-item">
+            <view id="spot-media-group" class="stack stack--tight mobile-stack-item" tabindex="-1">
               <view class="row row--between row--wrap"
                 ><text class="name">现场照片（选填）</text
                 ><text class="caption">{{ photos.length }} / 9</text></view
@@ -528,7 +532,7 @@ async function submit() {
                 :limit="9"
                 :upload-image="uploadPhoto"
                 :error-text="errorText"
-                :recovery="uploadRecovery"
+                :recovery="photoUploadRecoveryWithLogin"
                 :disabled="busy || !auth.signedIn || editor.conflict.value"
                 upload-label="添加照片"
                 @change="syncPhotos"
@@ -547,7 +551,7 @@ async function submit() {
               "
               placeholder="选择或补充费用说明"
             /></view>
-            <view class="mobile-stack-item"><MobileDateTimeField
+            <view id="spot-date-group" class="mobile-stack-item"><MobileDateTimeField
               no-bottom-space
               v-model:date="draft.observed_on"
               field="spot-date"
@@ -564,14 +568,12 @@ async function submit() {
               field="spot-audience"
               label="钓位分享范围"
               placeholder="选择分享范围"
-              :options="audienceOptions(draft.audience)"
+              :options="audienceOptions"
           /></MobileField>
           <text class="caption mobile-stack-item">{{
             draft.audience === 'public'
               ? '公开位置和钓位信息。'
-              : draft.audience === 'friends'
-                ? '仅好友可见。'
-                : '仅自己可见。'
+              : '仅自己可见。'
           }}</text>
         </view>
         <text v-if="error && !editor.conflict.value" class="error mobile-stack-item" role="alert">{{ error }}</text>
@@ -585,6 +587,7 @@ async function submit() {
             editor.conflict.value ||
             (editor.editing.value && !editor.dirty.value)
           "
+          :aria-busy="busy || undefined"
           @click="submit"
           >{{ busy ? '正在保存…' : editor.editing.value ? '保存修改' : '保存钓位' }}</MobileAction
         >

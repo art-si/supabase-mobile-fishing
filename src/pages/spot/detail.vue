@@ -3,6 +3,7 @@
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
+import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
@@ -32,6 +33,7 @@ import { useSpotCommunity } from '@/composables/useSpotCommunity'
 import { useAuthStore } from '@/stores/auth'
 import { spotCommunityKey } from '@/services/spot-community'
 import { onContentDeleted } from '@/services/content-deletion'
+import { returnToHomeTab } from '@/services/primary-navigation'
 import { audienceLabels, canNavigate, validCoordinates } from '@/domain/rules'
 import { describeSpotLocation } from '@/platforms/spot-location'
 import type { Spot } from '@/domain/models'
@@ -40,13 +42,13 @@ const id = ref(''),
   auth = useAuthStore(),
   mutation = useMutation()
 const { data, error, loading, load, invalidate } = useResource(
-  () => read<Spot>('spot', { id: id.value }),
+  () => id.value ? read<Spot>('spot', { id: id.value }) : Promise.resolve(null),
   null as Spot | null
 )
 onContentDeleted(value => {
   if (value.type === 'spot' && value.id === id.value) { invalidate(); data.value = null }
 })
-useListRefresh(load, () => !mutation.busy.value && !commentsOpen.value)
+useListRefresh(load, () => !!id.value && !mutation.busy.value && !commentsOpen.value)
 const share = computed(() => splitSpotShareText(data.value?.description || ''))
 const discussionTarget = computed(() => data.value && data.value.audience === 'public' &&
   data.value.status === 'published' ? spotCommunityKey(data.value.id) : '')
@@ -94,8 +96,8 @@ watch(
   }
 )
 onLoad((options) => {
-  id.value = options?.id || ''
-  void load()
+  id.value = options?.id?.trim() || ''
+  if (id.value) void load()
 })
 onShow(() => {
   if (id.value) void load()
@@ -123,11 +125,14 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
 }
 </script>
 <template>
-  <FishingShell title="钓位详情" back
-    ><view class="fishing-content stack"
-      ><MobileLoadError v-if="error" :message="error" @retry="load" />
-      <MobileSkeleton v-if="loading && !data" label="正在读取这个钓位…" />
-      <template v-if="data && !error"
+  <FishingShell title="钓位详情" back>
+    <view class="fishing-content stack">
+      <FishingEmptyState v-if="!id" icon="location" title="钓位链接不完整" show-actions>
+        <MobileAction class="secondary" @click="returnToHomeTab('spots')">返回找钓位</MobileAction>
+      </FishingEmptyState>
+      <MobileLoadError v-else-if="error" :message="error" @retry="load" />
+      <MobileSkeleton v-else-if="loading && !data" label="正在读取这个钓位…" />
+      <template v-else-if="data"
         ><ContentReviewStatus
           v-if="data.status === 'hidden'"
           :id="data.id"

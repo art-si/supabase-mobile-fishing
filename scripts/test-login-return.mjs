@@ -133,20 +133,13 @@ async function fixture(options = {}) {
     if (url.pathname.endsWith('fishing_moderation')) return reply({ allowed: false })
     if (url.pathname.endsWith('fishing_read')) {
       const { action, payload } = request.postDataJSON()
-      if (action === 'profile') return reply(payload?.id ? { profile: { ...profile, id: payload.id }, posts: [], following: false, friend: false, blocked: false } : profile)
+      if (action === 'profile') return reply(payload?.id ? { profile: { ...profile, id: payload.id }, posts: [], following: false, blocked: false } : profile)
       if (action === 'post')
         return signed && state.unavailable
           ? reply({ code: 'P0001', message: 'NOT_FOUND' }, 400)
           : reply({ post: post(signed), comments: [], comments_next: null })
       if (action === 'spot') return reply(spot(signed))
       if (action === 'feed') return reply({ items: [post(signed)], next: null })
-      if (action === 'social')
-        return reply({
-          friends: [],
-          requests: [],
-          conversations: [],
-          notifications: { interaction: 0, system: 0 }
-        })
       return reply({ items: [], next: null })
     }
     if (url.pathname.endsWith('fishing_write')) {

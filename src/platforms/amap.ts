@@ -1,10 +1,10 @@
-// Browser-only adapter. Mirrors art-supabase-pro's single-flight loader,
-// timeout/reset lifecycle and cancel-safe location selection, without its Web-only dependencies.
+// Browser provider configuration; SDK loading is owned by Pro.
 import { config } from '@/config'
 import { serviceErrorMessage } from '@/domain/user-errors'
 import { Capacitor } from '@capacitor/core'
 import { amapServiceHost } from './amap-service-host'
 import { captureCapacitorGcj02 } from '@mobile-core/location'
+import { createBrowserSdkLoader } from '@mobile-core/browser-sdk'
 import { normalizeAmapWeather, validAdcode, type WeatherTarget } from '@/domain/weather'
 import type { MapPoint, MobileMapInstance, MobileMapSdk } from '@mobile-core/map'
 import { validCoordinates } from '@/domain/rules'
@@ -121,41 +121,22 @@ declare global {
     _AMapSecurityConfig?: { serviceHost: string }
   }
 }
-let pending: Promise<AmapNamespace> | undefined
+const loadBrowserAmap = createBrowserSdkLoader<AmapNamespace>({
+  readSdk: () => window.AMap,
+  url: () => `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(config.amapKey)}&plugin=AMap.AutoComplete,AMap.PlaceSearch,AMap.Geolocation,AMap.Geocoder`,
+  prepare: async () => {
+    try {
+      const serviceHost = await amapServiceHost(config.amapServiceHost, config.supabaseUrl, window.location.href, Capacitor.isNativePlatform())
+      window._AMapSecurityConfig = { serviceHost }
+    } catch {
+      throw new Error(serviceErrorMessage('MAP_NOT_CONFIGURED'))
+    }
+  },
+  loadError: () => new Error(serviceErrorMessage('MAP_LOAD_FAILED'))
+})
 export function loadAmap(): Promise<AmapNamespace> {
   if (!config.amapKey) return Promise.reject(new Error(serviceErrorMessage('MAP_NOT_CONFIGURED')))
-  if (window.AMap) return Promise.resolve(window.AMap)
-  if (pending) return pending
-  pending = amapServiceHost(config.amapServiceHost, config.supabaseUrl, window.location.href, Capacitor.isNativePlatform())
-    .catch(() => { throw new Error(serviceErrorMessage('MAP_NOT_CONFIGURED')) })
-    .then(serviceHost => new Promise<AmapNamespace>((resolve, reject) => {
-    window._AMapSecurityConfig = { serviceHost }
-    const script = document.createElement('script')
-    let settled = false
-    const fail = () => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      script.remove()
-      reject(new Error(serviceErrorMessage('MAP_LOAD_FAILED')))
-    }
-    const timer = setTimeout(fail, 12000)
-    script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(config.amapKey)}&plugin=AMap.AutoComplete,AMap.PlaceSearch,AMap.Geolocation,AMap.Geocoder`
-    script.async = true
-    script.onload = () => {
-      if (settled) return
-      if (!window.AMap) return fail()
-      settled = true
-      clearTimeout(timer)
-      resolve(window.AMap)
-    }
-    script.onerror = fail
-    document.head.append(script)
-  })).catch((error) => {
-    pending = undefined
-    throw error
-  })
-  return pending
+  return loadBrowserAmap()
 }
 export function timed<T>(operation: Promise<T>, label: string, ms = 10000): Promise<T> {
   return new Promise((resolve, reject) => {

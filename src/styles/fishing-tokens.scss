@@ -5,6 +5,28 @@
 $gap-small: 8px;
 $target: 48px;
 
+@mixin text-tokens() {
+  --fishing-title-weight: 650;
+  --fishing-title-size: var(--mobile-type-title);
+  --fishing-heading-size: var(--mobile-type-heading);
+  --fishing-text-size: var(--mobile-type-body);
+  --fishing-input-size: var(--mobile-type-input);
+  --fishing-action-size: var(--mobile-type-action);
+  --mobile-empty-description-width: 210px;
+  /* #ifdef H5 */
+  --mobile-empty-description-width: 30ch;
+  /* #endif */
+  /* #ifdef MP-WEIXIN */
+  --mobile-empty-description-width: calc(210px * var(--mobile-text-scale, 1));
+  /* #endif */
+  --fishing-label-size: var(--mobile-type-label);
+  --fishing-caption-size: var(--mobile-type-caption);
+  --fishing-small-size: var(--mobile-type-caption);
+  --fishing-name-size: var(--mobile-type-name);
+  --fishing-nav-size: var(--mobile-type-nav);
+  --fishing-value-size: var(--mobile-type-value);
+}
+
 @mixin tokens() {
   @include typography.web-text-inheritance();
   :root,
@@ -46,27 +68,7 @@ $target: 48px;
     --tms-orange-strong: var(--float);
     --tms-orange-soft: var(--float-soft);
     @include typography.tokens();
-    --fishing-title-weight: 650;
-    --fishing-title-size: var(--mobile-type-title);
-    --fishing-heading-size: var(--mobile-type-heading);
-    --fishing-text-size: var(--mobile-type-body);
-    --fishing-input-size: var(--mobile-type-input);
-    --fishing-action-size: 14px;
-    --mobile-empty-description-width: 210px;
-    /* #ifdef H5 */
-    --fishing-action-size: max(14px, .875rem);
-    --mobile-empty-description-width: 30ch;
-    /* #endif */
-    /* #ifdef MP-WEIXIN */
-    --fishing-action-size: calc(14px * var(--mobile-text-scale, 1));
-    --mobile-empty-description-width: calc(210px * var(--mobile-text-scale, 1));
-    /* #endif */
-    --fishing-label-size: var(--mobile-type-label);
-    --fishing-caption-size: var(--mobile-type-caption);
-    --fishing-small-size: var(--mobile-type-caption);
-    --fishing-name-size: var(--mobile-type-name);
-    --fishing-nav-size: var(--mobile-type-nav);
-    --fishing-value-size: var(--mobile-type-value);
+    @include text-tokens();
     --fishing-gap-small: #{$gap-small};
     --fishing-gap: 12px;
     --fishing-inset: 16px;
@@ -114,6 +116,14 @@ $target: 48px;
     --mobile-header-accessory-size: #{$target};
     --mobile-header-accessory-gap: #{$gap-small};
   }
+  /* #ifdef MP-WEIXIN */
+  // The popup gets the page's text scale inside the native portal.
+  .wd-root-portal .mobile-sheet {
+    @include text-tokens();
+    --tms-control-font-size: var(--fishing-action-size);
+    --mobile-action-link-font-size: var(--fishing-label-size);
+  }
+  /* #endif */
   @media (max-width: 360px) {
     :root,
     page,

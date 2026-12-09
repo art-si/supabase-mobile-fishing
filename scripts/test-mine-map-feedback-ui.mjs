@@ -162,7 +162,7 @@ async function setup(failure = false) {
     if (url.pathname.endsWith('fishing_read'))
       return reply(
         body.action === 'profile'
-          ? { profile, posts: [], following: false, friend: false, blocked: false }
+          ? { profile, posts: [], following: false, blocked: false }
           : { items: [], next: null }
       )
     if (url.pathname.endsWith('fishing_reports')) return reply({ items: [], next: null })

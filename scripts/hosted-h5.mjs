@@ -6,16 +6,10 @@ import { chromium } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { createHash } from 'node:crypto'
-import { chatAttachments } from './hosted-chat-attachments.mjs'
-import { realtime } from './hosted-realtime.mjs'
 import { zones } from './hosted-zones.mjs'
 import { tripCatchesFlow } from './trip-catches-flow.mjs'
 import { commentsFlow } from './comments-flow.mjs'
-import { commentModerationFlow } from './comment-moderation-flow.mjs'
-import { notificationsFlow } from './notifications-flow.mjs'
 import { compositionFlow } from './composition-flow.mjs'
-import { contentUpdatesFlow } from './content-updates-flow.mjs'
-import { spotPhotosFlow } from './spot-photos-flow.mjs'
 import { amapWebServiceFlow } from './amap-web-service-flow.mjs'
 
 const project = 'https://jupuypvmgjpnpntfetqv.supabase.co'
@@ -34,17 +28,10 @@ assert.ok(
     'h5-amap',
     'h5-large-photo',
     'h5-media',
-    'h5-social',
-    'h5-chat-attachments',
-    'h5-realtime',
     'h5-zones',
     'h5-trip-catches',
     'h5-comments',
-    'h5-comment-moderation',
-    'h5-notifications',
     'h5-composition',
-    'h5-content-updates',
-    'h5-spot-photos',
     'h5-report',
     'h5-report-manual'
   ].includes(data.suite)
@@ -82,13 +69,6 @@ async function accountPage(label) {
     { session, base }
   )
   const tab = await context.newPage()
-  if (data.suite === 'h5-realtime')
-    await context.addInitScript(() => {
-      // Disable ONLY existing business polling, not SDK heartbeats/retries.
-      const original = window.setInterval.bind(window)
-      window.setInterval = (callback, delay, ...args) =>
-        original(delay === 5000 || delay === 10000 ? () => {} : callback, delay, ...args)
-    })
   tab.setDefaultTimeout(20000)
   tab.on('pageerror', () => pageErrors++)
   tab.on('response', (reply) => {
@@ -411,81 +391,6 @@ async function media() {
   )
   await shot('private-detail-other-account', other)
 }
-async function social() {
-  phase = 'chat-open'
-  await go(page, `/pages/chat/index?id=${data.conversation}`)
-  const receiver = await accountPage('b')
-  await go(receiver, `/pages/chat/index?id=${data.conversation}`)
-  const composer = field(page, '发送给钓友的消息')
-  const message = '界面验收：岸边风小，明天再聊。'
-  await composer.fill(message)
-  check(
-    (await composer.getAttribute('aria-describedby')) === 'chat-message-count',
-    'H5 editable chat input has its own accessible name and count description'
-  )
-  check(
-    await page.locator('.chat-input').evaluate((e) => getComputedStyle(e).outlineStyle !== 'none'),
-    'H5 chat composer exposes a visible keyboard focus indicator'
-  )
-  phase = 'chat-send'
-  const sent = replyFor(page, 'send_message')
-  await button(page, '发送').click()
-  check((await sent).status() === 200, 'H5 sender persists a message through the real RPC')
-  await page.getByText('已发送', { exact: true }).waitFor()
-  await receiver.getByText(message, { exact: true }).waitFor()
-  check(true, 'H5 second account receives the real message through normal polling')
-  check((await composer.inputValue()) === '', 'H5 successful send clears the composer')
-  phase = 'chat-offline-recovery'
-  const pending = '界面验收：断网保留这条消息，恢复后只发送一次。'
-  await page.context().setOffline(true)
-  await composer.fill(pending)
-  await button(page, '发送').click()
-  await button(page, '重试这条消息').waitFor()
-  await page.setViewportSize({ width: 320, height: 812 })
-  await page.emulateMedia({ colorScheme: 'dark' })
-  await fits('H5 failed chat fits dark 320 viewport')
-  await shot('chat-offline-dark-320')
-  await page.context().setOffline(false)
-  const retried = replyFor(page, 'send_message')
-  await button(page, '重试这条消息').click()
-  check((await retried).status() === 200, 'H5 failed message retries against the real service')
-  await button(page, '重试这条消息').waitFor({ state: 'hidden' })
-  await receiver.getByText(pending, { exact: true }).waitFor()
-  await receiver.reload()
-  await receiver.getByText(pending, { exact: true }).waitFor()
-  check(
-    (await receiver.getByText(pending, { exact: true }).count()) === 1,
-    'H5 receiver reload shows exactly one retried message'
-  )
-  phase = 'chat-layout'
-  await page.emulateMedia({ colorScheme: 'light' })
-  for (const [width, height] of [
-    [375, 812],
-    [440, 956],
-    [812, 375],
-    [1280, 800]
-  ]) {
-    await page.setViewportSize({ width, height })
-    await fits(`H5 real chat fits ${width} viewport`)
-    await page.waitForFunction(() => {
-      const send = [...document.querySelectorAll('.chat-composer [role="button"]')].find(
-        (b) => b.textContent.trim() === '发送'
-      )
-      const box = send?.getBoundingClientRect()
-      return box && box.top >= 0 && box.bottom <= window.innerHeight + 1
-    })
-    const send = await button(page, '发送').boundingBox()
-    check(
-      send && send.y >= 0 && send.y + send.height <= height + 1,
-      `H5 chat send remains in ${width} viewport`
-    )
-    await shot(`chat-${width}`)
-  }
-  await page.setViewportSize({ width: 320, height: 812 })
-  await page.addStyleTag({ content: 'html{font-size:24px!important}' })
-  await fits('H5 real chat fits 320 with 150 percent text')
-  await shot('chat-large-text-320')
-}
 async function waterReport() {
   const manual = data.suite === 'h5-report-manual'
   phase = 'report-edit'
@@ -616,25 +521,6 @@ try {
     await amapWebServiceFlow({ page, project, button, field, go, shot, fits, check, setPhase: value => { phase = value } })
   else if (data.suite === 'h5-large-photo') await largePhoto()
   else if (data.suite === 'h5-media') await media()
-  else if (data.suite === 'h5-social') await social()
-  else if (data.suite === 'h5-spot-photos')
-    await spotPhotosFlow({ page, data, project, button, field, go, replyFor, shot, fits, check, accountPage, setPhase: value => { phase = value } })
-  else if (data.suite === 'h5-content-updates')
-    await contentUpdatesFlow({
-      page,
-      data,
-      project,
-      button,
-      field,
-      go,
-      replyFor,
-      shot,
-      check,
-      accountPage,
-      setPhase: (value) => {
-        phase = value
-      }
-    })
   else if (data.suite === 'h5-composition')
     await compositionFlow({
       page,
@@ -647,37 +533,6 @@ try {
       shot,
       check,
       setPhase: (value) => (phase = value)
-    })
-  else if (data.suite === 'h5-notifications')
-    await notificationsFlow({
-      page,
-      data,
-      project,
-      button,
-      go,
-      replyFor,
-      shot,
-      check,
-      accountPage,
-      setPhase: (value) => {
-        phase = value
-      }
-    })
-  else if (data.suite === 'h5-comment-moderation')
-    await commentModerationFlow({
-      page,
-      data,
-      project,
-      button,
-      field,
-      go,
-      replyFor,
-      shot,
-      check,
-      accountPage,
-      setPhase: (value) => {
-        phase = value
-      }
     })
   else if (data.suite === 'h5-comments')
     await commentsFlow({
@@ -713,40 +568,6 @@ try {
     })
   else if (data.suite === 'h5-zones')
     await zones({
-      page,
-      data,
-      project,
-      accountPage,
-      button,
-      field,
-      go,
-      replyFor,
-      shot,
-      fits,
-      check,
-      setPhase: (value) => {
-        phase = value
-      }
-    })
-  else if (data.suite === 'h5-realtime')
-    await realtime({
-      page,
-      data,
-      project,
-      accountPage,
-      button,
-      field,
-      go,
-      replyFor,
-      shot,
-      fits,
-      check,
-      setPhase: (value) => {
-        phase = value
-      }
-    })
-  else if (data.suite === 'h5-chat-attachments')
-    await chatAttachments({
       page,
       data,
       project,

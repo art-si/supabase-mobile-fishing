@@ -57,7 +57,7 @@ $list-row-border: 1px;
     --mobile-workspace-max-width: var(--fishing-form-width);
   }
   .fishing-page--edge-to-bottom {
-    // The chat composer owns its safe-area padding; do not create a second body scroll area.
+    // Full-height map content owns its safe-area padding and scrolling.
     padding-bottom: 0;
     /* #ifdef H5 */
     display: flex;
@@ -632,6 +632,12 @@ flex-shrink: 1;
   .spot-card--prohibited .spot-card__footer > .fish-facts { filter: grayscale(1); opacity: 0.72; }
   .spot-discussion__reply .mobile-action.text-action { flex: none; margin-inline-start: auto; }
   .post-comments__replying .mobile-action.text-action { flex: none; align-self: flex-start; margin-inline-start: auto; }
+  /* #ifdef MP-WEIXIN */
+  .login-code-row > .mobile-control-row__column:last-child {
+    // WeChat scales the label without scaling rem. Reserve space for the resend countdown too.
+    min-width: min(100%, calc(var(--fishing-action-size) * 6 + 24px));
+  }
+  /* #endif */
   .login-send.mobile-action {
     margin-top: 0;
     padding-inline: 12px;

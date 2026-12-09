@@ -272,7 +272,7 @@ async function shot(page, name) {
       width: innerWidth,
       height: innerHeight,
       rootFont: getComputedStyle(document.documentElement).fontSize,
-      body: [...document.querySelectorAll('.legal-section .body')].slice(0, 1).map((el) => ({
+      body: [...document.querySelectorAll('.mobile-document__paragraph')].slice(0, 1).map((el) => ({
         fontSize: getComputedStyle(el).fontSize,
         rect: el.getBoundingClientRect().toJSON()
       }))
@@ -366,14 +366,14 @@ async function profileScreens(page, heading) {
   await shot(page, `login-${profile}-dark-375`)
   await page.setViewportSize({ width: 320, height: 740 })
   await page.waitForTimeout(200)
+  const title = page.getByRole('heading', { name: heading, exact: true })
+  const baseline = await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
   const textStyle = await page.addStyleTag({ content: 'html { font-size: 24px !important; }' })
   await page.waitForFunction(() => getComputedStyle(document.documentElement).fontSize === '24px')
   await overflow(page, `login-${profile}-dark-large-320`)
-  const fontSize = await page
-    .getByRole('heading', { name: heading, exact: true })
-    .evaluate((el) => getComputedStyle(el).fontSize)
-  metrics.push({ name: 'large-profile-heading', fontSize })
-  assert.ok(parseFloat(fontSize) >= 30, 'large-text heading did not scale')
+  const fontSize = await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  metrics.push({ name: 'large-profile-heading', fontSize, baseline })
+  assert.ok(fontSize >= baseline * 1.49, 'large-text heading did not scale')
   await shot(page, `login-${profile}-dark-large-320`)
   await textStyle.evaluate((el) => el.remove())
   await page.emulateMedia({ colorScheme: 'light' })
@@ -481,7 +481,7 @@ try {
     await login.waitFor()
     await page.goBack()
     assert.equal(page.url(), previous)
-    await page.locator('.legal-section').first().waitFor()
+    await page.getByRole('heading', { name: '你的权利与联系方式', level: 2 }).waitFor()
   })
   if (currentUnavailable) {
     await check('actual-unavailable-responsive-no-auth', async ({ page, state }) => {
@@ -547,6 +547,11 @@ try {
       const password = page.locator('input[aria-label="登录密码"]')
       const submit = page.getByRole('button', { name: '登录', exact: true })
       await password.fill('wrong-test-password')
+      assert.equal(await consent(page).getAttribute('aria-checked'), 'false')
+      await submit.click()
+      await textIncludes(page, '请先阅读并同意用户协议与隐私说明')
+      assert.equal(requests(state, 'token').length, 0)
+      await consent(page).click()
       let releasePassword
       state.passwordGate = new Promise(resolve => { releasePassword = resolve })
       await submit.click()
@@ -582,6 +587,7 @@ try {
       await page.getByRole('textbox', { name: '账号或手机号' }).fill(fixturePhone)
       await page.locator('input[aria-label="登录密码"]').fill('test-only-password')
       await shot(page, 'password-without-location-375')
+      await consent(page).click()
       await page.getByRole('button', { name: '登录', exact: true }).click()
       await page.waitForURL((url) => ['#/', '#/pages/home/index'].includes(url.hash))
       assert.equal(state.requests.filter(request => request.path === '/auth/v1/token').length, 1)
@@ -596,15 +602,16 @@ try {
       assert.equal(await code(page).getAttribute('type'), 'text')
       assert.equal(await code(page).getAttribute('inputmode'), 'numeric')
       assert.equal(await code(page).getAttribute('maxlength'), '6')
-      assert.equal(await consent(page).getAttribute('aria-checked'), 'true')
+      assert.equal(await consent(page).getAttribute('aria-checked'), 'false')
       assert.equal(
         await consent(page).locator('.wd-checkbox.is-checked').count(),
-        1
+        0
       )
+      await shot(page, 'login-consent-unchecked-375')
       await page.getByText('我已阅读并同意', { exact: true }).click()
       assert.equal(
         await consent(page).getAttribute('aria-checked'),
-        'false',
+        'true',
         'agreement text toggles the same checkbox'
       )
       const agreementText = await page
@@ -623,9 +630,6 @@ try {
           1.5,
         'agreement copy and links must have aligned text centers: ' + JSON.stringify(agreementText)
       )
-      await shot(page, 'login-consent-unchecked-375')
-      await consent(page).click()
-      assert.equal(await consent(page).getAttribute('aria-checked'), 'true')
       await shot(page, 'login-consent-checked-375')
       await consent(page).click()
       for (const [width, height] of [
@@ -646,6 +650,8 @@ try {
       await shot(page, 'login-dark-375')
       await page.setViewportSize({ width: 320, height: 740 })
       await page.waitForTimeout(200)
+      const title = page.locator('.login-title')
+      const baseline = await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
       const textStyle = await page.addStyleTag({ content: 'html { font-size: 24px !important; }' })
       await page.waitForFunction(
         () => getComputedStyle(document.documentElement).fontSize === '24px'
@@ -666,11 +672,7 @@ try {
         await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
         '24px'
       )
-      assert.ok(
-        parseFloat(
-          await page.locator('.login-title').evaluate((el) => getComputedStyle(el).fontSize)
-        ) >= 30
-      )
+      assert.ok(await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)) >= baseline * 1.49)
       assert.ok(parseFloat(await phone(page).evaluate((el) => getComputedStyle(el).fontSize)) >= 24)
       await shot(page, 'login-dark-large-320')
       await textStyle.evaluate((el) => el.remove())
@@ -1007,7 +1009,7 @@ try {
         await page.getByRole('button', { name: label, exact: true }).click()
         await page.waitForURL('**/pages/settings/legal?type=' + type)
         const visible = page.locator('uni-page').last()
-        await visible.locator('.legal-section').first().waitFor()
+        await visible.getByRole('heading', { level: 2 }).first().waitFor()
         const text = await visible.innerText()
         assert.doesNotMatch(text, /运营者：|版本日期|869123771/)
         assert.equal(
@@ -1028,7 +1030,7 @@ try {
             metrics.push({
               name: 'legal-' + type + '-paint',
               values: await page
-                .locator('.legal-section .body')
+                .locator('.mobile-document__paragraph')
                 .evaluateAll((nodes) =>
                   nodes.slice(0, 4).map((el) => ({
                     tag: el.tagName,
@@ -1065,7 +1067,7 @@ try {
           '24px'
         )
         assert.equal(
-          await visible.locator('.legal-section .body').first().evaluate((el) => getComputedStyle(el).fontSize),
+          await visible.locator('.mobile-document__paragraph').first().evaluate((el) => getComputedStyle(el).fontSize),
           '24px'
         )
         await shot(page, 'legal-' + type + '-dark-large-320')
@@ -1073,7 +1075,10 @@ try {
         await page.emulateMedia({ colorScheme: 'light' })
         assert.equal(await visible.getByRole('button', { name: /^复制运营者/ }).count(), 0)
         if (type === 'privacy') {
-          assert.equal(await page.locator('.legal-link').count(), 0)
+          assert.deepEqual(await visible.getByRole('link').allTextContents(), [
+            'DCloud App 引擎隐私政策',
+            '腾讯地图个人信息保护规则'
+          ])
           assert.doesNotMatch(
             await visible.innerText(),
             /Supabase|服务提供方说明|服务提供方与境外存储|https?:\/\//

@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 const base = process.env.FISHING_H5_URL || 'http://127.0.0.1:5179'
-const output = resolve('artifacts/map-interactions')
+const output = resolve(process.env.UI_OUTPUT_DIR || 'artifacts/map-interactions')
 await mkdir(output, { recursive: true })
 // Known GCJ-02 result for the browser fixture WGS-84 (120.12,31.12).
 const entryPoint = [120.12485376290988,31.118079811864522]
@@ -18,7 +18,7 @@ let activePage
 function pass(name) {
   checks.push(name)
 }
-async function setup({ insecure = false, denied = false, pick = true, signedIn = false } = {}) {
+async function setup({ insecure = false, denied = false, pick = true, waterPick = false, signedIn = false, fromSpotForm = false } = {}) {
   const context = await browser.newContext({
     viewport: { width: 375, height: 812 },
     locale: 'zh-CN',
@@ -196,8 +196,20 @@ async function setup({ insecure = false, denied = false, pick = true, signedIn =
           callback('complete', {
             poiList: {
               pois: [
-                { id: 'resolved', name: query, address: '交互测试地址', location: point(121, 32) }
+                { id: 'resolved', name: query, address: state.placeAddress || '交互测试地址', type: '地名地址信息;自然地名;湖泊', location: point(121, 32) }
               ]
+            }
+          })
+        }
+        searchNearBy(_query, [longitude, latitude], _radius, callback) {
+          if (!state.waterName) return callback('no_data', {})
+          callback('complete', {
+            poiList: {
+              pois: [{
+                name: state.waterName,
+                type: '地名地址信息;自然地名;湖泊',
+                location: point(longitude, latitude)
+              }]
             }
           })
         }
@@ -223,7 +235,7 @@ async function setup({ insecure = false, denied = false, pick = true, signedIn =
               id: query,
               name,
               district: '测试城市',
-              address: '测试地址',
+              address: state.placeAddress || '测试地址',
               location: coordinates ? point(121, 32) : []
             }
           ]
@@ -249,9 +261,11 @@ async function setup({ insecure = false, denied = false, pick = true, signedIn =
   activePage = tab
   tab.on('pageerror', (error) => errors.push(error.message))
   tab.setDefaultTimeout(12000)
-  await tab.goto(`${base}/#/pages/map/index${pick ? '?pick=1&requestId=fixture-map' : ''}`, {
+  const route = fromSpotForm ? '/pages/spot/create' : `/pages/map/index${pick ? '?pick=1&requestId=fixture-map' : ''}${waterPick ? '&context=water' : ''}`
+  await tab.goto(`${base}/#${route}`, {
     waitUntil: 'domcontentloaded'
   })
+  if (fromSpotForm) await tab.getByRole('button', { name: '水域地图选点', exact: true }).click()
   await tab.locator('input[aria-label="搜索高德地点"]').waitFor()
   await tab.locator('.mobile-map__loading').waitFor({ state: 'hidden' })
   await tab.waitForFunction(() => window.mapFixture.map)
@@ -350,6 +364,16 @@ try {
   pass(
     'coordinate-less autocomplete terms resolve into selectable places, not invalid map coordinates'
   )
+  await confirmPoint.waitFor()
+  await page.getByRole('button', { name: '回到当前位置', exact: true }).click()
+  await confirmPoint.waitFor({ state: 'detached' })
+  await page.waitForFunction(() => mapFixture.geo.length === 2)
+  await page.evaluate(() => mapFixture.resolveGeo(1))
+  await page.getByText('已定位到附近。请选点确认，不会自动保存或公开位置。').waitFor()
+  assert.equal(await confirmPoint.count(), 0)
+  await page.locator('.mobile-map__canvas').click()
+  await confirmPoint.waitFor()
+  pass('recentering removes the old place and requires an explicit new selection')
   const race = await setup()
   await race.waitForFunction(() => mapFixture.centers.length === 1)
   await race.getByRole('button',{name:'回到当前位置',exact:true}).click()
@@ -657,6 +681,79 @@ try {
   pass(
     'suggestions fit 320/375/440/landscape/wide, dark mode and 150% text, wrap long titles and select through real pointer hits; targets remain at least 44px'
   )
+  for (const pick of [false, true]) {
+    const waterPage = await setup({ pick, waterPick: pick })
+    const waterInput = waterPage.locator('input[aria-label="搜索高德地点"]')
+    const card = waterPage.locator('.map-selection')
+    await waterPage.evaluate(() => { mapFixture.waterName = '隔离测试水域' })
+    await waterInput.fill('测试湖')
+    await waterPage.getByRole('option', { name: /测试湖/ }).click()
+    await card.getByText('隔离测试水域', { exact: true }).waitFor()
+    await card.getByText(/经度 .*纬度/).waitFor()
+    const confirmWater = card.getByRole('button', { name: '确认这处水域', exact: true })
+    assert.equal(await confirmWater.count(), pick ? 1 : 0)
+    if (pick) assert.ok(await confirmWater.isEnabled())
+    await waterPage.setViewportSize({ width: 320, height: 740 })
+    await waterPage.emulateMedia({ colorScheme: 'dark' })
+    await waterPage.addStyleTag({ content: 'html { font-size: 32px !important; }' })
+    await waterPage.waitForFunction(() => {
+      const card = document.querySelector('.map-selection')?.getBoundingClientRect()
+      const controls = document.querySelector('.mobile-map__controls')?.getBoundingClientRect()
+      return card && controls && card.right <= controls.left + 1 && card.bottom <= innerHeight
+    })
+    await waterPage.screenshot({ path: resolve(output, pick ? 'water-pick-card-320.png' : 'water-browse-card-320.png') })
+    await waterInput.fill('重新搜索')
+    await card.waitFor({ state: 'hidden' })
+    await waterPage.context().close()
+  }
+  pass('choosing a water search result shows a bottom card in browse and pick modes, with confirmation only in pick mode')
+  const longWater = '武汉市蔡甸区后官湖国家湿地公园北岸保护区东侧连通水面'
+  const longAddress = '武汉市蔡甸区后官湖景区南门往东沿湿地公园步道至观景堤岸入口，靠近长江大学武汉校区一侧'
+  async function scrollPlaceDetails(tab, card, text) {
+    const details = card.locator('.map-selection__details')
+    assert.ok(await details.evaluate(el => el.scrollHeight > el.clientHeight + 2), 'long place details use the inner scroll area')
+    await details.focus()
+    await tab.keyboard.press('End')
+    await tab.waitForFunction(() => {
+      const el = document.querySelector('.map-selection__details')
+      return el.scrollTop > 0 && el.scrollTop + el.clientHeight >= el.scrollHeight - 2
+    })
+    assert.ok(await text.evaluate(el => {
+      const details = el.closest('.map-selection__details').getBoundingClientRect()
+      const line = el.getBoundingClientRect()
+      return line.bottom <= details.bottom + 1 && line.bottom > details.top
+    }), 'the final detail can be scrolled into view')
+  }
+  const picker = await setup({ pick: true, waterPick: true, fromSpotForm: true, signedIn: true })
+  await picker.setViewportSize({ width: 320, height: 568 })
+  await picker.addStyleTag({ content: 'html { font-size: 32px !important; }' })
+  await picker.evaluate(name => { mapFixture.waterName = name }, longWater)
+  await picker.locator('input[aria-label="搜索高德地点"]').fill('测试湖')
+  await picker.getByRole('option', { name: /测试湖/ }).click()
+  const pickCard = picker.locator('.map-selection')
+  await pickCard.getByText(longWater, { exact: true }).waitFor()
+  const pickConfirm = pickCard.getByRole('button', { name: '确认这处水域', exact: true })
+  await scrollPlaceDetails(picker, pickCard, pickCard.getByText(/经度 .*纬度/))
+  await picker.screenshot({ path: resolve(output, 'long-water-details-scrolled-320.png') })
+  await pickConfirm.click()
+  await picker.locator('.spot-entry__address').getByText(longWater, { exact: true }).waitFor()
+  await picker.screenshot({ path: resolve(output, 'long-water-name-returned-320.png') })
+  await picker.context().close()
+  const placePage = await setup()
+  await placePage.setViewportSize({ width: 320, height: 568 })
+  await placePage.addStyleTag({ content: 'html { font-size: 32px !important; }' })
+  await placePage.evaluate(address => { mapFixture.placeAddress = address }, longAddress)
+  const placeInput = placePage.locator('input[aria-label="搜索高德地点"]')
+  await placeInput.fill('测试地点')
+  await placePage.waitForFunction(() => mapFixture.pending.测试地点)
+  await placePage.evaluate(() => mapFixture.resolveSearch('测试地点', '测试地点'))
+  await placePage.getByRole('option', { name: /测试地点/ }).click()
+  const placeCard = placePage.locator('.map-selection')
+  await scrollPlaceDetails(placePage, placeCard, placeCard.getByText(`测试城市 · ${longAddress}`, { exact: true }))
+  await placeCard.getByRole('button', { name: '确认这个位置', exact: true }).click()
+  await placePage.getByText('请从填写地点的页面重新打开地图。', { exact: true }).last().waitFor()
+  await placePage.context().close()
+  pass('long names and addresses scroll at 320×568 and 200% text while the fixed action remains reachable, and the form receives the full water name')
   assert.equal(escaped.length, 0)
   assert.deepEqual(errors, [])
   pass('provider requests stay intercepted; fixture evidence is separate from real-map acceptance')

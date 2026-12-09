@@ -10,11 +10,14 @@ import ReportRegionFields from '@/components/ReportRegionFields.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileActionPair from '@mobile-core/components/MobileActionPair.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
+import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileSelect from '@mobile-core/components/MobileSelect.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileDateTimeField from '@mobile-core/components/MobileDateTimeField.vue'
 import MobileMediaUploader from '@mobile-core/components/MobileMediaUploader.vue'
+import { revealControl } from '@mobile-core/form-focus'
 import { preserveMediaPickerPage, resumeMediaPickerPage } from '@mobile-core/media-picker-session'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import ReportRecords from '@/components/ReportRecords.vue'
@@ -36,9 +39,10 @@ import { useDraftOwner } from '@/composables/useDraftOwner'
 import { useMutation } from '@/composables/useMutation'
 import { sessionScope, assertSession } from '@/services/session'
 import { read, write } from '@/services/repository'
-import { canRetryPhoto, uploadPhoto, uploadVideo, resolvePhotos } from '@/services/media'
+import { photoUploadRecovery, uploadPhoto, uploadVideo, resolvePhotos } from '@/services/media'
 import { canLocateReport,locateReport,describeReportLocation, type ReportLocation } from '@/platforms/report-location'
 import { errorText, createId, validCoordinates } from '@/domain/rules'
+import { unknownErrorMessage } from '@/domain/user-errors'
 import { pickMap, consumeSelection } from '@/platforms/map-navigation'
 import { formatMapCoordinates } from '@/domain/map'
 import { regionLabel, type RegionNames } from '@/domain/regions'
@@ -163,7 +167,12 @@ onUnload(() => {
   cancelLocation()
   releaseLocalMedia()
 })
-const { busy, error, run } = useMutation()
+const { busy: saving, error, run } = useMutation()
+const reportRead = useMutation()
+const busy = computed(() => saving.value || reportRead.busy.value)
+const saveError = computed(() => error.value === unknownErrorMessage
+  ? '暂未确认保存结果，已保留当前材料。可再次点击上报。'
+  : error.value)
 const { owner, available, resetting } = useDraftOwner(() => {
   cancelLocation();locationAttempted=false
   currentPosition.value=null;currentRegion.value=null;editing.value=null;initialized=false;prepared=false;edited=false;formVersion++
@@ -172,6 +181,9 @@ const { owner, available, resetting } = useDraftOwner(() => {
   photos.value = []
   pinLookup++;selectedRegion.value=null
   errors.value = {}
+  error.value = ''
+  reportRead.error.value = ''
+  storageNotice.value = ''
   report.value = null
   if (id.value) void loadReport()
   else void prepareDraft()
@@ -280,12 +292,16 @@ defineExpose({reportLocationState:()=>({mounted,prepared,initialized,active:acti
  regionCached:Boolean(currentRegion.value),hasLocationLabel:Boolean(draft.value.location_label?.trim()),
  hasPoint:validCoordinates(draft.value.longitude,draft.value.latitude),ownerReady:available.value,formVersion})})
 async function loadReport() {
-  if (busy.value) return
-  const target=id.value
-  report.value = null
-  await run(async () => {
-    const value=await read<WaterReport>('water_reports', { id: target })
-    if(target===id.value && tab.value==='records' && active.value)report.value=value
+  if (!available.value || !id.value || busy.value) return
+  const target = id.value, scope = sessionScope.value
+  const current = () => target === id.value && tab.value === 'records' && active.value && scope === sessionScope.value
+  await reportRead.run(async () => {
+    try {
+      const value = await read<WaterReport>('water_reports', { id: target })
+      if (current()) report.value = value
+    } catch (failure) {
+      if (current()) throw failure
+    }
   })
 }
 function loadPage(options?:Record<string,string|undefined>){
@@ -313,7 +329,7 @@ watch(
     try {
       uni.setStorageSync(draftKey(), {...draft.value,_edited:edited,...(editing.value?{_baseRevision:editBaseRevision}:{})})
     } catch {
-      error.value = '设备空间不足，文字草稿暂时无法保存'
+      storageNotice.value = '设备空间不足，文字草稿暂时无法保存'
     }
   },
   { deep: true }
@@ -375,14 +391,24 @@ function syncMedia() {
   draft.value.media = photos.value.flatMap((p) => (p.asset ? [p.asset] : []))
   delete errors.value.media
 }
-const uploadRecovery=(error:unknown)=>canRetryPhoto(error)?'retry' as const:'remove' as const
 async function save() {
-  if (!available.value || !auth.requireLogin()) return
+  if (busy.value || !available.value || !auth.requireLogin()) return
   if(editConflict.value){error.value='这份材料已在其他地方更新，请先重新读取最新材料。你的编辑草稿仍保留。';return}
+  error.value = ''
   errors.value = validateWaterReport(draft.value)
   if(photos.value.some(item=>!item.asset))errors.value.media='请等待附件上传完成，失败的附件可重试或移除。'
   if (Object.keys(errors.value).length) {
-    uni.pageScrollTo({ scrollTop: 0, duration: 0 })
+    const fields = errors.value
+    const target = [
+      [fields.category, 'report-kind-group'],
+      [fields.province || fields.city || fields.district, 'report-region-group'],
+      [fields.location_label, 'report-place-group'],
+      [fields.location, 'report-map-group'],
+      [fields.observed_local, 'report-time-group'],
+      [fields.description, 'report-description-group'],
+      [fields.media, 'report-media-group']
+    ].find(([message]) => message)?.[1]
+    if (target) void revealControl(target)
     return
   }
   const scope = sessionScope.value
@@ -392,7 +418,9 @@ async function save() {
     const signature=JSON.stringify(payload)
     if(signature!==submitSignature){submitSignature=signature;submitId=createId()}
     try{
-      report.value = await write<WaterReport>(editing.value?'update_water_report':'save_water_report', editing.value ? updateWaterReportPayload(draft.value,editBaseRevision,submitId) : payload)
+      const savedReport = await write<WaterReport>(editing.value?'update_water_report':'save_water_report', editing.value ? updateWaterReportPayload(draft.value,editBaseRevision,submitId) : payload)
+      assertSession(scope)
+      report.value = savedReport
     }catch(failure){
       if((failure as {code?:string}).code==='EDIT_CONFLICT')editConflict.value=true
       throw failure
@@ -410,10 +438,10 @@ async function save() {
   })
 }
 async function selectTab(value:string){
- if(busy.value||recordsBusy.value||uploader.value?.uploading||uploader.value?.choosing)return
+ if(value===tab.value||busy.value||recordsBusy.value||uploader.value?.uploading||uploader.value?.choosing)return
  if(value==='records' && tab.value==='publish')rememberUnfinishedMedia()
  if(value==='records' && editing.value){await cancelEdit();return}
- tab.value=value;copyOpen.value=false
+ tab.value=value;copyOpen.value=false;error.value='';reportRead.error.value=''
  if(value==='publish' && !editing.value && (id.value || !initialized)){
   id.value='';report.value=null;initialized=false;photos.value=[]
   await prepareDraft()
@@ -421,9 +449,9 @@ async function selectTab(value:string){
  }
  if(value==='records'){report.value=null;id.value='';recordsVersion.value++}
 }
-function viewReport(value:WaterReport){report.value=value;id.value=value.id;tab.value='records';error.value='';uni.pageScrollTo({scrollTop:0,duration:0})}
+function viewReport(value:WaterReport){report.value=value;id.value=value.id;tab.value='records';reportRead.error.value='';uni.pageScrollTo({scrollTop:0,duration:0})}
 watch(()=>report.value?.id,()=>{copied.value='';copyOpen.value=false;agencyPickerOpen.value=false},{flush:'sync'})
-function backToRecords(){report.value=null;id.value='';tab.value='records';recordsVersion.value++}
+function backToRecords(){report.value=null;id.value='';tab.value='records';reportRead.error.value='';recordsVersion.value++}
 async function editReport(value:WaterReport){
  if(tab.value==='publish')rememberUnfinishedMedia()
  editConflict.value=false
@@ -478,12 +506,18 @@ function copyMaterial() {
         </view>
       </view>
       <text v-if="storageNotice" class="notice mobile-stack-item" role="status">{{ storageNotice }}</text>
-      <template v-if="tab==='records' && !report">
+      <view v-if="tab==='records' && id && !report && available" class="stack mobile-stack-item">
+        <MobileLoadError v-if="reportRead.error.value" title="上报材料暂未读取" :message="reportRead.error.value" @retry="loadReport" />
+        <MobileSkeleton v-else label="正在读取上报材料…" />
+        <MobileAction class="secondary mobile-stack-item" @click="backToRecords">返回上报记录</MobileAction>
+      </view>
+      <template v-else-if="tab==='records' && !report">
         <view class="mobile-stack-item">
           <ReportRecords ref="records" :key="`${auth.context}-${recordsVersion}`" @open="viewReport" @edit="editReport" @create="selectTab('publish')" @busy="recordsBusy=$event" />
         </view>
       </template>
       <template v-else-if="tab==='records' && available && report">
+        <MobileLoadError v-if="reportRead.error.value" class="mobile-stack-item" inline title="上报材料暂未更新" :message="reportRead.error.value" @retry="loadReport" />
         <MobileActionPair class="mobile-stack-item">
           <template #leading>
             <MobileAction class="secondary" block @click="backToRecords">返回上报记录</MobileAction>
@@ -540,70 +574,82 @@ function copyMaterial() {
           <MobileAction class="text-action" :disabled="busy || uploader?.uploading || uploader?.choosing" @click="cancelEdit">返回记录，保留编辑草稿</MobileAction>
         </view>
         <view class="panel stack mobile-stack-item">
-          <MobileField field="report-kind" label="疑似问题"
-            ><MobileSelect
-              v-model="draft.category"
-              field="report-kind"
-              label="疑似问题"
-              placeholder="选择疑似问题"
-              :options="reportCategories"
+          <view id="report-kind-group">
+            <MobileField field="report-kind" label="疑似问题" :error="errors.category" required>
+              <MobileSelect
+                v-model="draft.category"
+                field="report-kind"
+                label="疑似问题"
+                placeholder="选择疑似问题"
+                :options="reportCategories"
+                :disabled="busy"
+                @update:model-value="delete errors.category"
+              />
+            </MobileField>
+          </view>
+          <view id="report-region-group" class="mobile-stack-item">
+            <ReportRegionFields
+              v-model:province="draft.province"
+              v-model:city="draft.city"
+              v-model:district="draft.district"
+              :errors="errors"
               :disabled="busy"
-          /></MobileField>
-          <ReportRegionFields
-            v-model:province="draft.province"
-            v-model:city="draft.city"
-            v-model:district="draft.district"
-            :errors="errors"
-            :disabled="busy"
-            :current-region="currentRegion"
-            @located="rememberCurrentLocation"
-            required
-          />
-          <MobileField
-            v-model="draft.location_label"
-            field="report-place"
-            label="具体水域与位置"
-            :maxlength="200"
-            :error="errors.location_label"
-            :disabled="busy"
-            placeholder="水库、湖泊、河段及附近标志物"
-            required
-          />
-          <text v-if="(!coordinatesText && locating) || locationMessage" class="caption" role="status">{{ locating && !coordinatesText ? '正在获取当前位置…' : locationMessage }}</text>
-          <MobileAction class="secondary" block :disabled="busy" @click="selectLocation"
-            >水域地图选点</MobileAction
-          >
-          <text v-if="coordinatesText" class="caption mobile-stack-item--tight" role="status">已选位置：{{ coordinatesText }}</text>
-          <text v-else-if="errors.location" class="error mobile-stack-item--tight" role="alert">{{ errors.location }}</text>
-          <MobileDateTimeField v-model:date="observedDate" v-model:time="observedTime"
-            class="mobile-stack-item"
-            field="report-time" label="事发时间" :error="errors.observed_local"
-            :disabled="busy" disable-future required />
-          <MobileField
-            v-model="draft.description"
-            field="report-description"
-            label="现场情况"
-            multiline
-            :maxlength="2000"
-            show-count
-            :error="errors.description"
-            :disabled="busy"
-            placeholder="描述现场看到的情况"
-            required
-          />
+              :current-region="currentRegion"
+              @located="rememberCurrentLocation"
+              required
+            />
+          </view>
+          <view id="report-place-group" class="mobile-stack-item">
+            <MobileField
+              v-model="draft.location_label"
+              field="report-place"
+              label="具体水域与位置"
+              :maxlength="200"
+              :error="errors.location_label"
+              :disabled="busy"
+              placeholder="水库、湖泊、河段及附近标志物"
+              required
+            />
+          </view>
+          <view id="report-map-group" class="stack stack--tight mobile-stack-item">
+            <text v-if="(!coordinatesText && locating) || locationMessage" class="caption" role="status">{{ locating && !coordinatesText ? '正在获取当前位置…' : locationMessage }}</text>
+            <MobileAction class="secondary" block :disabled="busy" @click="selectLocation">水域地图选点</MobileAction>
+            <text v-if="coordinatesText" class="caption mobile-stack-item--tight" role="status">已选位置：{{ coordinatesText }}</text>
+            <text v-else-if="errors.location" class="error mobile-stack-item--tight" role="alert">{{ errors.location }}</text>
+          </view>
+          <view id="report-time-group" class="mobile-stack-item">
+            <MobileDateTimeField v-model:date="observedDate" v-model:time="observedTime"
+              field="report-time" label="事发时间" :error="errors.observed_local"
+              :disabled="busy" disable-future required />
+          </view>
+          <view id="report-description-group" class="mobile-stack-item">
+            <MobileField
+              v-model="draft.description"
+              field="report-description"
+              label="现场情况"
+              multiline
+              :maxlength="2000"
+              show-count
+              :error="errors.description"
+              :disabled="busy"
+              placeholder="描述现场看到的情况"
+              required
+            />
+          </view>
         </view>
-        <view class="panel stack mobile-stack-item">
+        <view id="report-media-group" class="panel stack mobile-stack-item" tabindex="-1">
           <view class="section-head"><text class="name">现场图片 / 视频</text><text class="caption media-count">{{ photos.length }} / 6</text></view>
           <view class="mobile-stack-item">
-            <MobileMediaUploader ref="uploader" v-model="photos" :scope="auth.context" :active="active" :accept="['image','video']" :limit="6" :max-image-bytes="8*1024*1024" :max-video-bytes="20*1024*1024" :upload-image="uploadPhoto" :upload-video="uploadVideo" :error-text="errorText" :recovery="uploadRecovery" :disabled="busy" upload-label="添加图片 / 视频" @change="syncMedia" />
+            <MobileMediaUploader ref="uploader" v-model="photos" :scope="auth.context" :active="active" :accept="['image','video']" :limit="6" :max-image-bytes="8*1024*1024" :max-video-bytes="20*1024*1024" :upload-image="uploadPhoto" :upload-video="uploadVideo" :error-text="errorText" :recovery="photoUploadRecovery" :disabled="busy" upload-label="添加图片 / 视频" @change="syncMedia" />
           </view>
           <text v-if="errors.media" class="error mobile-stack-item" role="alert">{{ errors.media }}</text>
           <text class="caption mobile-stack-item">最多 6 项，图片每张 8 MB，视频每段 20 MB。</text>
         </view>
         <view class="stack stack--tight mobile-stack-item">
-          <MobileAction class="primary" block aria-haspopup="dialog" aria-describedby="report-submit-help" :disabled="busy || uploader?.uploading || uploader?.choosing || editConflict" @click="save">{{
-            busy ? '正在保存材料…' : '上报'
+          <MobileAction class="primary" block aria-haspopup="dialog" aria-describedby="report-submit-help" :aria-busy="saving" :disabled="busy || uploader?.uploading || uploader?.choosing || editConflict" @click="save">{{
+            saving ? '正在保存材料…' : '上报'
           }}</MobileAction>
+          <text v-if="saveError" class="error mobile-stack-item--tight" role="alert">{{ saveError }}</text>
           <view class="notice report-notice mobile-stack-item--tight" role="note" aria-labelledby="report-submit-title">
             <MobileIcon class="report-notice__icon" name="info" size="1.125rem" color="var(--lake)" />
             <view class="report-notice__copy">
@@ -619,32 +665,25 @@ function copyMaterial() {
       </template>
       <view v-else-if="tab==='publish' && !available" class="stack">
         <view class="panel stack">
-          <text class="name">事发地区</text>
-          <text class="caption">选择事发地，优先显示当地官方渠道。</text>
           <ReportRegionFields
             v-model:province="publicRegion.province"
             v-model:city="publicRegion.city"
             v-model:district="publicRegion.district"
             :current-region="currentRegion"
+            hint="选择事发地，优先显示当地官方渠道。"
             @located="rememberCurrentLocation"
           />
+        </view>
+        <view class="stack stack--tight">
+          <text class="caption">图片、视频和现场记录可私密保存。</text>
+          <MobileAction class="secondary mobile-stack-item--tight" block @click="auth.requireLogin()">登录后保存材料</MobileAction>
         </view>
         <ReportChannels
           :province="publicRegion.province"
           :city="publicRegion.city"
           :district="publicRegion.district"
         />
-        <text class="caption">需要保存图片、视频和现场记录，可登录后私密保存。</text>
-        <MobileAction class="secondary" @click="auth.requireLogin()">手机号登录</MobileAction>
       </view>
-      <text v-if="error" class="error" role="alert">{{ error }}</text>
-      <MobileAction
-        v-if="id && !report && available"
-        class="secondary"
-        :disabled="busy"
-        @click="loadReport"
-        >{{ busy ? '正在读取材料…' : '重新读取材料' }}</MobileAction
-      >
     </view>
     <MobileConfirmDialog v-model="reloadEditOpen" title="使用最新材料？" message="将用最新保存的材料替换当前编辑草稿。若需保留补充内容，请先复制相关文字。" confirm-text="使用最新材料" :destructive="false" @confirm="reloadEdit" />
     <MobileConfirmDialog

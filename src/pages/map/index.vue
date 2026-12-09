@@ -8,6 +8,7 @@ import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MiniWaterMap from './components/MiniWaterMap.vue'
 // #endif
 import WaterMapUnavailable from './components/WaterMapUnavailable.vue'
+import WaterMapSelection from './components/WaterMapSelection.vue'
 import MapZones from '@/components/MapZones.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 // #ifdef H5
@@ -33,7 +34,7 @@ import { useAuthStore } from '@/stores/auth'
 import { appForeground } from '@/services/app-activity'
 import { usePageActivity } from '@mobile-core/page-activity'
 import { returnMapSelection, type SelectedPlace } from '@/platforms/map-navigation'
-import { formatMapCoordinates, placeSelection, waterSelection } from '@/domain/map'
+import { placeSelection, waterSelection } from '@/domain/map'
 import type { EntryLocation } from '@/platforms/entry-location'
 // #ifdef H5
 import { entryPosition } from '@/services/entry-location'
@@ -262,19 +263,20 @@ function editSearch(value: string) {
   interacted()
   dismissSearch()
   searchError.value = ''
-  clearWaterPick()
-  if (placePick.value && selected.value) {
-    selectionVersion++
-    selected.value = null
-    // #ifdef H5
-    if (marker) map?.remove(marker)
-    marker = undefined
-    // #endif
-  }
+  if (placePick.value) clearPlacePick()
+  else clearWaterSelection()
 }
-function clearWaterPick() {
+function clearPlacePick() {
+  selectionVersion++
+  selected.value = null
+  // #ifdef H5
+  if (marker) map?.remove(marker)
+  marker = undefined
+  // #endif
+}
+function clearWaterSelection() {
   pinDragging.value = false
-  if (!waterPick.value) return
+  if (placePick.value) return
   selected.value = null
   // #ifdef H5
   if (locationMarker) map?.remove(locationMarker)
@@ -353,7 +355,7 @@ function mapCreated(instance: MobileMapInstance, sdk: MobileMapSdk) {
   // #endif
 }
 function mapFailed(cause: unknown) {
-  clearWaterPick()
+  clearWaterSelection()
   mapReady.value = false
   locationVersion++
   locating.value = false
@@ -542,7 +544,7 @@ async function choosePlace(id: string) {
   const place = results.value.find((p) => p.id === id)
   if (!place) return
   interacted()
-  clearWaterPick()
+  clearWaterSelection()
   const version = ++searchVersion
   // #ifdef H5
   if (!placePick.value) {
@@ -575,9 +577,12 @@ async function position(initial?: EntryLocation | null) {
   // #ifdef H5
   const instance = map
   if (!instance || !mapReady.value || !pageVisible || locating.value) return
-  if (waterPick.value) {
+  if (pick.value) {
     dismissSearch()
-    clearWaterPick()
+    if (placePick.value) {
+      clearPlacePick()
+      focusedPlace.value = ''
+    } else clearWaterSelection()
   }
   const version = ++locationVersion
   const current = () => !disposed && pageVisible && version === locationVersion && map === instance
@@ -651,7 +656,7 @@ async function focusNearbyWater(
   if (!current()) return
   const previousSelection=selected.value
   if(action==='drag')selected.value=null
-  else clearWaterPick()
+  else if (action !== 'preview') clearWaterSelection()
   const zoom = instance.getZoom()
   const overviewTap = action === 'tap' && zoom < 14
   const maxDistanceM = action === 'tap' || action === 'drag'
@@ -680,11 +685,7 @@ async function focusNearbyWater(
       locationHint.value='附近未识别到水域，已恢复原选点。'
       return
     }
-    if (locationMarker) instance.remove(locationMarker)
-    locationMarker = undefined
-    if (selectedWaterOverlay) instance.remove(selectedWaterOverlay)
-    selectedWaterOverlay = undefined
-    waterAttribution.value = ''
+    clearWaterSelection()
     focusedPlace.value = ''
     if (action === 'location') {
       instance.setCenter(point)
@@ -768,10 +769,8 @@ async function focusNearbyWater(
     const target: MapPoint = [event.lnglat.getLng(), event.lnglat.getLat()]
     if (validCoordinates(...target)) void focusNearbyWater(target, 'drag')
   })
-  if (action !== 'preview') {
-    focusedPlace.value = water.name
-    if (waterPick.value) selected.value = water
-  }
+  selected.value = water
+  if (action !== 'preview') focusedPlace.value = water.name
   locationHint.value = nearby.nameUnavailable ? '水域名称暂时无法读取，可重新点按水面。' :
     !nearby.name && !waterPick.value && action !== 'preview' ? '已选中附近水面。' : ''
   waterAttribution.value = nearby.source === 'amap' ? '' : nearby.source
@@ -779,7 +778,7 @@ async function focusNearbyWater(
 }
 // #endif
 function confirm() {
-  if (!selected.value || pinDragging.value || locating.value || !requestId.value) return
+  if (!pick.value || !selected.value || pinDragging.value || locating.value || !requestId.value) return
   // #ifdef H5
   returnMapSelection(requestId.value, selected.value, message => { locationHint.value = message })
   // #endif
@@ -802,7 +801,7 @@ function confirm() {
     <!-- #ifdef H5 -->
     <view
       class="map-stage"
-      :class="{ 'map-stage--failed': !!error && !loading }"
+      :class="{ 'map-stage--failed': !!error && !loading, 'map-stage--pick': pick, 'map-stage--selected': mapReady && selected && !searchLoading && !results.length }"
       :style="{ '--map-bottom-gap': footerLayout.edge + 'px', '--map-credit-space': footerLayout.creditSpace + 'px', '--map-control-bottom': footerLayout.controls + 'px', '--map-selection-bottom': footerLayout.selection + 'px' }"
     >
       <MobileMap
@@ -823,32 +822,34 @@ function confirm() {
       >
         <template #search>
           <view ref="searchStack" class="map-search-stack">
-            <MobileSearch
-              :key="auth.context"
-              :model-value="focusedPlace || query"
-              name="map-search"
-              label="搜索高德地点"
-              placeholder="城市或水域"
-              action-label=""
-              :live="!focusedPlace"
-              :auto-select-first="!focusedPlace"
-              floating-suggestions
-              suggestion-icon="location-fill"
-              :suggestions="suggestions"
-              :suggestion-status="searchLoading ? '' : searchHint"
-              :loading="loading || searchLoading || locating || locationHint === waterLookupHint"
-              loading-label="正在查找城市或水域"
-              :disabled="!mapReady"
-              @update:model-value="editSearch"
-              @search="search($event)"
-              @select="choosePlace"
-              @preview="previewPlace"
-              @dismiss="dismissSearch"
-            />
-            <WaterMapUnavailable v-if="error && !loading" :message="error" @retry="init" @static-search="openStaticSearch" />
-            <text v-else-if="searchError" class="map-status" role="alert">{{ searchError }}</text>
-            <text v-else-if="locationHint && locationHint !== waterLookupHint" class="map-status" role="status">{{ locationHint }}</text>
-            <text class="map-place-announcement" role="status">{{ focusedPlace }}</text>
+            <WaterMapUnavailable v-if="error && !loading" :message="error" :signed-in="auth.signedIn" @retry="init" @static-search="openStaticSearch" />
+            <template v-else>
+              <MobileSearch
+                :key="auth.context"
+                :model-value="focusedPlace || query"
+                name="map-search"
+                label="搜索高德地点"
+                placeholder="城市或水域"
+                action-label=""
+                :live="!focusedPlace"
+                :auto-select-first="!focusedPlace"
+                floating-suggestions
+                suggestion-icon="location-fill"
+                :suggestions="suggestions"
+                :suggestion-status="searchLoading ? '' : searchHint"
+                :loading="loading || searchLoading || locating || locationHint === waterLookupHint"
+                loading-label="正在查找城市或水域"
+                :disabled="!mapReady"
+                @update:model-value="editSearch"
+                @search="search($event)"
+                @select="choosePlace"
+                @preview="previewPlace"
+                @dismiss="dismissSearch"
+              />
+              <text v-if="searchError" class="map-status" role="alert">{{ searchError }}</text>
+              <text v-else-if="locationHint && locationHint !== waterLookupHint" class="map-status" role="status">{{ locationHint }}</text>
+              <text class="map-place-announcement" role="status">{{ focusedPlace }}</text>
+            </template>
           </view>
         </template>
         <template #controls>
@@ -877,17 +878,10 @@ function confirm() {
             @click="position()"
           ><MobileIcon name="locate" size="22px" /></MobileAction>
         </template>
-        <template v-if="pick && selected && !searchLoading && !results.length" #selection
-          ><view class="map-selection stack stack--tight"
-            ><text class="name" role="status">{{ selected.name }}</text
-            ><text v-if="selected.address && selected.address !== selected.name" class="caption">{{ selected.address }}</text
-            ><text v-if="waterPick || selected.name === '已选位置'" class="caption">{{ formatMapCoordinates(selected.longitude, selected.latitude) }}</text
-            ><text v-if="waterPick" class="caption">拖动标记可微调位置</text
-            ><MobileAction class="primary" :disabled="pinDragging || locating || !requestId" @click="confirm"
-              >{{ waterPick ? '确认这处水域' : '确认这个位置' }}</MobileAction
-            ></view
-          ></template
-        >
+        <template v-if="mapReady && selected && !searchLoading && !results.length" #selection>
+          <WaterMapSelection :selected="selected" :pick="pick" :water-pick="waterPick"
+            :disabled="pinDragging || locating || !requestId" @confirm="confirm" />
+        </template>
       </MobileMap>
       <div ref="waterCredit" v-if="showWaterCredit"
         class="map-water-credit">
@@ -938,6 +932,16 @@ function confirm() {
   inset-inline-start: var(--fishing-page-start);
   inset-inline-end: calc(var(--fishing-page-end) + var(--fishing-target) + var(--fishing-gap-small));
   bottom: var(--map-selection-bottom);
+}
+@media (min-width: 640px) and (max-height: 500px) and (orientation: landscape) {
+  .map-stage--pick.map-stage--selected :deep(.mobile-map__search) {
+    inset-inline-start: auto;
+    width: calc(50% - 56px);
+  }
+  .map-stage--selected :deep(.mobile-map__selection) {
+    inset-inline-end: auto;
+    width: calc(50% - 56px);
+  }
 }
 .map-control {
   width: var(--fishing-target);
@@ -1003,11 +1007,5 @@ function confirm() {
 }
 .map-stage--failed .map-search-stack {
   height: 100%;
-}
-.map-selection {
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--paper);
-  box-shadow: 0 1px 6px #0002;
 }
 </style>

@@ -84,15 +84,17 @@ try{
    const rect=selector=>document.querySelector(selector).getBoundingClientRect()
    const leading=rect('.top-bar__icon--leading')
    const search=rect('.mobile-map__search'),controls=rect('.mobile-map__controls')
-   const stage=rect('.map-stage'),header=rect('.top-bar')
+   const stageNode=document.querySelector('.map-stage')
+   const stage=stageNode.getBoundingClientRect(),header=rect('.top-bar')
+   const bottomGap=parseFloat(getComputedStyle(stageNode).getPropertyValue('--map-bottom-gap'))||0
    const probe=document.createElement('div');probe.style.paddingBottom='var(--mobile-safe-bottom, 0px)';document.querySelector('.map-stage').append(probe)
    const safeBottom=parseFloat(getComputedStyle(probe).paddingBottom);probe.remove()
    return [
     leading.left-search.left, search.right-controls.right,
-    stage.top-header.bottom, stage.bottom+safeBottom-innerHeight
+    stage.top-header.bottom, stage.bottom+safeBottom+bottomGap-innerHeight
    ]
   })
-  assert.ok(edges.every(delta=>Math.abs(delta)<=1),`${name}: header, search, map area and controls share their edges`)
+  assert.ok(edges.every(delta=>Math.abs(delta)<=1),`${name}: header, search, map area and controls share their edges (${edges.join(', ')})`)
   assert.equal(await page.getByText('已定位到北太子湖',{exact:true}).count(),0)
   await capture(`map-${name}`)
  }
@@ -158,7 +160,7 @@ try{
  assert.ok([origin.longitude,origin.latitude].every(value=>Number.isFinite(value)&&Math.abs(value/.02-Math.round(value/.02))<1e-7),'guest search must send coarse coordinates')
  const {items}=await publicList.json();assert.ok(Array.isArray(items))
  for(const spot of items.filter(spot=>spot.precision==='hidden'))assert.ok(spot.latitude==null&&spot.longitude==null&&spot.distance_m==null,'hidden spot exposed coordinates or distance')
- await page.locator('input[aria-label="搜索钓位"]').waitFor()
+ await page.getByRole('textbox',{name:'按水域、城市或鱼种搜索钓位',exact:true}).waitFor()
  await page.locator('.spot-card').first().waitFor()
  assert.equal(await page.getByRole('button',{name:/开启定位|选择我的位置|距离由近到远/}).count(),0)
  await capture(`live-spots-guest-${formFactor}`,true)

@@ -48,6 +48,7 @@ try {
   const views = [['375',375,812,false,16],['320',320,740,false,16],['440',440,956,false,16],['landscape',844,390,false,16],['wide',1280,900,false,16],['dark-large',320,812,true,32]]
   for (const [name,width,height,dark,scale] of views) {
     await page.setViewportSize({ width, height }); await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await setH5TextScale(page, scale)
+    await page.waitForFunction(scheme => document.documentElement.style.colorScheme === scheme, dark ? 'dark' : 'light')
     const measure = await measureRow('feed-city')
     assert.ok(measure.button.height >= 48, `${name}: touch target is at least 48px`)
     assert.notEqual(measure.background, 'rgba(0, 0, 0, 0)', `${name}: city uses the shared compact picker surface`)
@@ -103,16 +104,28 @@ try {
   pass('long city names wrap within the same accessible action at 200% text')
   await page.goto(`${base}/#/pages/map/search`)
   await page.getByRole('heading', { name: '搜索水域', exact: true }).waitFor()
+  await page.getByRole('button', { name: '登录后搜索地点', exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: '选择搜索城市', exact: true }).count(), 0)
+  await page.evaluate(() => localStorage.setItem('dyj.auth.v1', JSON.stringify({
+    type: 'object', data: {
+      access_token: 'isolated-city-picker', refresh_token: 'isolated',
+      expires_at: Date.now() / 1000 + 3600, user: { id: '11111111-1111-4111-8111-111111111111' }
+    }
+  })))
+  await page.reload()
   await page.getByText('全国搜索，可切换城市', { exact: true }).waitFor()
   for (const [name,width,height,dark,scale] of views) {
     await page.setViewportSize({ width, height }); await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await setH5TextScale(page, scale)
+    await page.waitForFunction(scheme => document.documentElement.style.colorScheme === scheme, dark ? 'dark' : 'light')
+    const feedBackground = metrics.find(item => item.name === name).background
+    await page.waitForFunction(color => getComputedStyle(document.getElementById('map-city')).backgroundColor === color, feedBackground)
     const measure = await measureRow('map-city')
     const searchTop = await page.locator('[name="static-map-search"]').evaluate(node => node.closest('.mobile-search-group').getBoundingClientRect().top)
     const searchGap = searchTop - measure.row.bottom
     assert.ok(Math.abs(searchGap - 16) < 1, `${name}: city selector leaves 16px before search`)
     assert.equal(measure.overflow, false, `${name}: map city row fits horizontally`)
     assert.ok(Math.abs(measure.button.x - measure.row.x) < 1 && Math.abs(measure.hint.right - measure.row.right) < 1, `${name}: map selector and hint align to both edges`)
-    assert.equal(measure.background, metrics.find(item => item.name === name).background, `${name}: map and feed share the same selector surface`)
+    assert.equal(measure.background, feedBackground, `${name}: map and feed share the same selector surface`)
     metrics.push({ name: `map-${name}`, ...measure, searchGap })
     await page.screenshot({ path: `${output}/map-${name}.png`, fullPage: true })
   }

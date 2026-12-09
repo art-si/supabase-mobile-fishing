@@ -14,13 +14,14 @@ import { mapFooterLayout, mapWindowBottomInset } from '@mobile-core/map-footer-l
 import MapZones from '@/components/MapZones.vue'
 import NativeWaterMap from './NativeWaterMap.vue'
 import WaterMapUnavailable from './WaterMapUnavailable.vue'
+import WaterMapSelection from './WaterMapSelection.vue'
 import { useAuthStore } from '@/stores/auth'
 import { entryPosition } from '@/services/entry-location'
 import { captureEntryLocation, type EntryLocation } from '@/platforms/entry-location'
 import { searchMapPlaces, searchMapWaterPlaces, lookupMapRegion } from '@/services/amap'
 import { resolveNearbyWater, type NearbyWater } from '@/services/nearby-water'
 import { errorText, validCoordinates } from '@/domain/rules'
-import { formatMapCoordinates, placeSelection, waterSelection, type MapPlace, type SelectedPlace } from '@/domain/map'
+import { placeSelection, waterSelection, type MapPlace, type SelectedPlace } from '@/domain/map'
 import { returnMapSelection } from '@/platforms/map-navigation'
 import { containsWaterPoint, waterTapRadiusM, type MapPoint } from '@/domain/water-geometry'
 import { circleBounds, type Zone, type ZoneBounds } from '@/domain/zones'
@@ -79,6 +80,18 @@ const suggestions = computed(() => places.value.map(place => ({ id: place.id, la
 const waterCredit = computed(() => water.value?.source === 'index' || water.value?.source === 'live' || zones.value.some(zone => !!zone.water_attribution))
 const creditHeight = ref(0)
 const windowBottom = ref(mapWindowBottomInset(uni.getWindowInfo()))
+const windowHeight = ref(uni.getWindowInfo().windowHeight)
+const showSelection = computed(() => mapAvailable.value && !!selected.value && !searching.value && !places.value.length)
+const compactSelection = computed(() => windowHeight.value <= 650)
+const shortLandscape = computed(() => {
+  const width = size.value.width, height = windowHeight.value
+  // #ifdef MP-WEIXIN
+  return height <= 500 && width > height && width >= 500
+  // #endif
+  // #ifndef MP-WEIXIN
+  return height <= 500 && width >= 640
+  // #endif
+})
 const layout = computed(() => {
   let bottom = windowBottom.value
   let start: string | undefined, end: string | undefined
@@ -88,10 +101,24 @@ const layout = computed(() => {
   bottom = Number.parseFloat(systemInsets.value['--mobile-safe-bottom'] || '') || 0
   // #endif
   const footer = mapFooterLayout(bottom, waterCredit.value, creditHeight.value)
+  const sideWidth = showSelection.value && shortLandscape.value
+    ? `${size.value.width / 2 - 56}px` : undefined
+  let searchAside = props.pick && sideWidth
+  // #ifdef MP-WEIXIN
+  searchAside = sideWidth
+  // #endif
   return {
-    search: start && end ? { left: start, right: end, top: '12px' } : undefined,
-    controls: { right: end, bottom: footer.controls + 'px' },
-    selection: { left: start, right: end ? Number.parseFloat(end) + 56 + 'px' : undefined, bottom: footer.canvas + footer.selection + 'px' },
+    search: searchAside
+      ? { left: 'auto', right: end || 'var(--fishing-page-end)', width: sideWidth, top: '12px' }
+      : start && end ? { left: start, right: end, top: '12px' } : undefined,
+    recovery: start && end ? { paddingLeft: start, paddingRight: end, paddingBottom: Math.max(12, bottom) + 'px' } : undefined,
+    controls: {
+      right: end, bottom: footer.controls + 'px',
+      // #ifdef MP-WEIXIN
+      flexDirection: shortLandscape.value ? 'row' as const : undefined,
+      // #endif
+    },
+    selection: { left: start, right: sideWidth ? 'auto' : end ? Number.parseFloat(end) + 56 + 'px' : undefined, width: sideWidth, bottom: footer.canvas + footer.selection + 'px' },
     canvas: { bottom: footer.canvas + 'px' },
     credit: { bottom: footer.edge + 'px' }
   }
@@ -113,6 +140,7 @@ function measure() {
     selector.exec(([frame, canvas, credit]) => {
       if (disposed || !frame || !canvas) return
       const windowInfo = uni.getWindowInfo()
+      windowHeight.value = windowInfo.windowHeight
       const height = Math.max(0, Math.floor(windowInfo.windowHeight - frame.top))
       const nextBottom = mapWindowBottomInset(windowInfo), nextCredit = waterCredit.value ? Math.ceil(credit?.height ?? 0) : 0
       if (height !== frameHeight.value || nextBottom !== windowBottom.value || nextCredit !== creditHeight.value) {
@@ -222,7 +250,7 @@ async function focusDevicePoint(point: EntryLocation) {
   }
   const version = revision + 1
   await selectPoint([point.longitude, point.latitude], 'location')
-  if (current(version) && point.coarse && selected.value && !hint.value) hint.value = '已按大致位置查找附近水域，请核对或点选实际水面。'
+  if (current(version) && point.coarse && selected.value && !hint.value) hint.value = '大致定位，请核对水域。'
 }
 async function initializePosition() {
   const point = entryPosition.value
@@ -259,7 +287,7 @@ function editSearch(value: string) {
 function dismissSearch() { searchRevision++; placePreviewRevision++; places.value = []; searching.value = false; searchHint.value = '' }
 async function search() {
   // A resolved label is a map selection, not a new query from the input watcher.
-  if (focusedPlace.value || !query.value.trim() || !auth.requireLogin()) return
+  if (focusedPlace.value || !query.value.trim() || !auth.signedIn) return
   const version = ++searchRevision
   searching.value = true; searchHint.value = ''; searchIsLandmark.value = false
   try {
@@ -308,7 +336,7 @@ function panMap(point: { longitude: number; latitude: number }) {
   viewportCenter.value = point
 }
 function confirm() {
-  if (!selected.value || pinDragging.value || selecting.value || locating.value || mapBusy.value || !mapAvailable.value || !props.requestId || !auth.signedIn) return
+  if (!props.pick || !selected.value || pinDragging.value || selecting.value || locating.value || mapBusy.value || !mapAvailable.value || !props.requestId || !auth.signedIn) return
   returnMapSelection(props.requestId, selected.value, message => { hint.value = message })
 }
 onMounted(() => {
@@ -342,17 +370,18 @@ watch([entryPosition, () => auth.signedIn], () => { void initializePosition() },
 
 <template>
   <view class="mini-water-map" :style="{ height: frameHeight + 'px' }">
-    <view class="mini-water-map__search" :style="layout.search">
-      <MobileSearch :model-value="focusedPlace || query" name="water-map-search" label="搜索高德地点" placeholder="城市或水域"
+    <view v-if="!surfaceError" class="mini-water-map__search" :style="layout.search">
+      <MobileSearch v-if="auth.signedIn" :model-value="focusedPlace || query" name="water-map-search" label="搜索高德地点" placeholder="城市或水域"
         action-label="" :live="!focusedPlace" :auto-select-first="!focusedPlace" suggestion-icon="location-fill"
         :maxlength="80" :suggestions="suggestions" :suggestion-status="searching ? '' : searchHint"
-        :loading="!surfaceError && (mapBusy || searching || selecting || locating)" :disabled="!!surfaceError"
+        :loading="mapBusy || searching || selecting || locating"
         loading-label="正在查找城市或水域"
         floating-suggestions @update:model-value="editSearch" @search="search" @select="choosePlace" @preview="previewPlace" @dismiss="dismissSearch" />
-      <text v-if="hint && !surfaceError" class="mini-water-map__hint" role="status">{{ hint }}</text>
+      <MobileAction v-else class="secondary" @click="auth.requireLogin()">登录后搜索地点</MobileAction>
+      <text v-if="hint" class="mini-water-map__hint" role="status">{{ hint }}</text>
     </view>
-    <view v-if="surfaceError" class="mini-water-map__recovery">
-      <WaterMapUnavailable :message="surfaceError" :retryable="surface?.canRetry !== false" @retry="surface?.retry()"
+    <view v-else class="mini-water-map__recovery" :style="layout.recovery">
+      <WaterMapUnavailable :message="surfaceError" :signed-in="auth.signedIn" :retryable="surface?.canRetry !== false" @retry="surface?.retry()"
         @static-search="$emit('staticSearch', query)" />
     </view>
     <view class="mini-water-map__canvas" :style="layout.canvas">
@@ -381,12 +410,11 @@ watch([entryPosition, () => auth.signedIn], () => { void initializePosition() },
       </view>
       <MapZones ref="zonePanel" :bounds="bounds" :active="visible" :focus-request="zoneFocus" @overlays="zones = $event" />
     </view>
-    <view v-if="mapAvailable && pick && selected && !searching && !places.length" class="mini-water-map__selection map-selection stack stack--tight" :style="layout.selection">
-      <text class="name" role="status">{{ selected.name }}</text>
-      <text v-if="selected.address && selected.address !== selected.name" class="caption mini-water-map__selection-line">{{ selected.address }}</text>
-      <text v-if="waterPick || selected.name === '已选位置'" class="caption mini-water-map__selection-line">{{ formatMapCoordinates(selected.longitude, selected.latitude) }}</text>
-      <text v-if="waterPick" class="caption mini-water-map__selection-line">{{threeDimensional?'切回 2D 可拖动标记微调位置':'拖动标记可微调位置'}}</text>
-      <MobileAction class="primary mini-water-map__selection-line" :disabled="pinDragging || selecting || locating || mapBusy || !mapAvailable || !requestId" @click="confirm">{{ waterPick ? '确认这处水域' : '确认这个位置' }}</MobileAction>
+    <view v-if="showSelection && selected" class="mini-water-map__selection" :style="layout.selection">
+      <WaterMapSelection :selected="selected" :pick="pick" :water-pick="waterPick" :compact="compactSelection"
+        :drag-hint="threeDimensional ? '切回 2D 可拖动标记微调位置' : undefined"
+        :disabled="pinDragging || selecting || locating || mapBusy || !mapAvailable || !requestId"
+        @confirm="confirm" />
     </view>
     <text v-if="mapAvailable && waterCredit" class="mini-water-map__water-credit" :style="layout.credit">© OpenStreetMap</text>
     <text v-if="!surfaceError" class="mini-water-map__announcement" role="status">{{ status }}</text>
@@ -409,7 +437,7 @@ inset-inline: var(--fishing-page-start) var(--fishing-page-end);
   z-index: 120;
   display: flex;
   flex-direction: column;
-  padding: 58px 4px 12px;
+  padding: 12px var(--fishing-page-end, 12px) 12px var(--fishing-page-start, 12px);
   background: var(--mist);
 }
 .mini-water-map__canvas { position: absolute; left: 0; top: 0; right: 0; overflow: hidden; background: var(--mist); }
@@ -417,7 +445,7 @@ inset-inline: var(--fishing-page-start) var(--fishing-page-end);
 inset-inline-start: var(--fishing-page-start);
 /* #endif */ /* #ifndef APP && VUE3-VAPOR */
 inset-inline-end: calc(var(--fishing-page-end) + var(--fishing-target) + var(--fishing-gap-small));
-/* #endif */ max-width: 420px; padding: 12px; border-radius: 16px; background: var(--paper); box-shadow: 0 1px 6px #0002; }
+/* #endif */ max-width: 420px; }
 .mini-water-map__controls { position: absolute; z-index: 100; right: var(--fishing-page-end); display: flex; flex-direction: column; /* #ifndef APP && VUE3-VAPOR */
 gap: var(--fishing-gap-small);
 /* #endif */ }
@@ -440,7 +468,5 @@ clip-path: inset(50%);
 .mini-water-map__control { margin-top: var(--fishing-gap-small, 8px); }
 .mini-water-map__control--first { margin-top: 0; }
 .mini-water-map__control-label { color: var(--ink); font-size: var(--fishing-text-size); line-height: 1.25; }
-.mini-water-map__selection { display: flex; flex-direction: column; }
-.mini-water-map__selection-line { margin-top: var(--fishing-gap-small, 8px); }
 /* #endif */
 </style>

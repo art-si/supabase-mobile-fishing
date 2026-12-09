@@ -6,6 +6,7 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
+import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import { matchingReportChannels, preferredReportChannels, type ReportChannel } from '@/domain/report-channels'
 import { useAuthStore } from '@/stores/auth'
 import type { WaterReport } from '@/domain/water-report'
@@ -164,7 +165,7 @@ async function source(channel: ReportChannel) {
       <text class="heading">官方举报渠道</text>
       <text v-if="incidentPoint && region.province" class="caption">{{ regionLabel(region) }}</text>
     </view>
-    <text v-if="resolving" class="caption" role="status">正在识别水域辖区…</text>
+    <MobileSkeleton v-if="resolving" label="正在识别水域辖区并查找举报渠道…" />
     <text v-if="!resolving && !channels.length" class="notice"
       >此地区暂无可用的已核验渠道，请查看当地政府公布的联系方式。</text
     >
@@ -183,7 +184,7 @@ async function source(channel: ReportChannel) {
           @click="choose(channel)"
           >{{ entry(channel).label }}</MobileAction
         >
-        <template #action><MobileAction class="secondary" block @click="source(channel)">查看官方来源</MobileAction></template>
+        <template #action><MobileAction class="text-action" block :aria-label="`查看官方来源：${channel.name}`" @click="source(channel)">查看官方来源</MobileAction></template>
       </MobileControlRow>
       <text v-if="reportEntryHelp(channel,reportEntryPlatform)" class="caption mobile-stack-item--tight">{{ reportEntryHelp(channel,reportEntryPlatform) }}</text>
       <MobileControlRow v-if="channel.email" class="mobile-stack-item--tight" :field-basis="136" :action-basis="136" :field-grow="1" :gap="8" stretch>

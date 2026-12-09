@@ -5,6 +5,8 @@ import FishingShell from '@/components/FishingShell.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
+import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
+import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import { useAuthStore } from '@/stores/auth'
 import { socialAccounts, type SocialAccount } from '@/services/discovery'
 import { errorText } from '@/domain/rules'
@@ -18,6 +20,7 @@ const accounts = ref<SocialAccount[]>([])
 const loading = ref(true)
 const busy = ref(false)
 const error = ref('')
+const unlinkError = ref('')
 const notice = ref('')
 const selection = ref<Platform>()
 const confirm = ref(false)
@@ -33,7 +36,7 @@ function reset() {
   loading.value = false
   busy.value = confirm.value = false
   accounts.value = []
-  error.value = notice.value = ''
+  error.value = unlinkError.value = notice.value = ''
   selection.value = undefined
 }
 watch(() => auth.context, reset, { flush: 'sync' })
@@ -116,6 +119,7 @@ async function bind(platform: Platform) {
 }
 
 function askUnlink(platform: Platform) {
+  unlinkError.value = ''
   selection.value = platform
   confirm.value = true
 }
@@ -124,7 +128,7 @@ async function unlink() {
   if (!platform || busy.value) return
   const current = version
   busy.value = true
-  error.value = notice.value = ''
+  unlinkError.value = notice.value = ''
   try {
     await socialAccounts('unlink', { platform })
     if (current === version) {
@@ -132,9 +136,10 @@ async function unlink() {
         ? { ...row, boundAt: null }
         : row)
       notice.value = '已解绑' + platforms[platform] + '。'
+      confirm.value = false
     }
   } catch (failure) {
-    if (current === version) error.value = errorText(failure)
+    if (current === version) unlinkError.value = errorText(failure)
   } finally {
     if (current === version) busy.value = false
   }
@@ -144,9 +149,10 @@ async function unlink() {
 <template>
   <FishingShell title="第三方账号" back narrow>
     <view class="fishing-content account-content">
-      <text v-if="loading" class="caption account-section account-caption" role="status">正在读取账号绑定…</text>
+      <MobileSkeleton v-if="loading && !accounts.length" class="account-section" label="正在读取账号绑定…" />
       <MobileAction v-else-if="!auth.signedIn" class="primary account-section" @click="auth.requireLogin()">登录后管理绑定</MobileAction>
       <template v-else>
+        <MobileLoadingStatus v-if="loading" class="account-section" label="正在更新账号绑定…" />
         <text v-if="!canBind && accounts.some(row => row.available)" class="caption account-section account-caption">绑定请在钓友集网页版完成。</text>
         <view v-if="accounts.length" class="account-list account-section">
           <view v-for="(account, index) in accounts" :class="{ 'account-row--last': index === accounts.length - 1 }" :key="account.platform" class="list-row connection-row account-row">
@@ -166,7 +172,9 @@ async function unlink() {
     </view>
     <MobileConfirmDialog v-model="confirm" :title="'解除' + selectedName + '绑定？'"
       message="解绑后可以重新授权。仍可使用手机号或钓友号登录钓友集。"
-      confirm-text="解绑" @confirm="unlink" />
+      confirm-text="解绑" busy-text="正在解绑…" keep-open-on-confirm :busy="busy" @confirm="unlink">
+      <text v-if="unlinkError" class="error" role="alert">{{ unlinkError }}</text>
+    </MobileConfirmDialog>
   </FishingShell>
 </template>
 

@@ -15,7 +15,7 @@ const env = loadEnv('production', root, 'VITE_')
 const failures = []
 let packageAudit
 try {
-  const files = readBuildFiles(resolve(root, 'dist/build/mp-weixin'))
+  const files = readBuildFiles(resolve(root, process.env.UNI_OUTPUT_DIR || 'dist/build/mp-weixin'))
   const manifest = JSON.parse(readFileSync(resolve(root, 'src/manifest.json'), 'utf8'))
   packageAudit = auditMiniapp(
     files,

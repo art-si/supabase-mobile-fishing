@@ -113,10 +113,10 @@ test('HTTP auth failures retain status/code/retry delay and never expose upstrea
 })
 
 test('HTTP keeps existing business errors and handles malformed error bodies safely', async () => {
-  const business = httpHarness({ statusCode: 403, data: { message: 'NOT_FRIENDS' } })
+  const business = httpHarness({ statusCode: 403, data: { message: 'BLOCKED' } })
   await assert.rejects(business.request('/rest/v1/rpc/fishing_write'), {
-    code: 'NOT_FRIENDS',
-    message: '双方成为好友后才能发送消息'
+    code: 'BLOCKED',
+    message: '暂时无法与这位钓友互动'
   })
   for (const data of [null, 'upstream failure', { message: {}, code: 500 }]) {
     const service = httpHarness({ statusCode: 503, data })
@@ -133,7 +133,7 @@ test('HTTP public errors use exact codes, retain status and do not echo diagnost
   const diagnostics = [
     'Supabase: set Web Key in backend deployment',
     'Unable to read private CONFIG: MAP_NOT_CONFIGURED',
-    'https://private.invalid/?secret=fixture NOT_FRIENDS',
+    'https://private.invalid/?secret=fixture BLOCKED',
     '服务端 SQL 执行错误，连接串 fixture-secret',
     'constructor',
     '__proto__'

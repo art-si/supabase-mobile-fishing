@@ -214,7 +214,11 @@ function confirm() {
 <template>
   <FishingShell :title="waterContext ? '搜索水域' : '选择地点'" back>
     <view class="fishing-content stack">
-      <view :key="auth.context" class="stack">
+      <view v-if="!auth.signedIn" class="stack">
+        <text class="notice">{{ pick ? '登录后可搜索地点，并将选中的位置填回表单。' : '登录后可按城市搜索水域和附近地点。' }}</text>
+        <MobileAction class="primary mobile-stack-item" @click="auth.requireLogin()">登录后搜索地点</MobileAction>
+      </view>
+      <view v-else :key="auth.context" class="stack">
         <FishingCityPicker v-model="city" field="map-city" label="选择搜索城市" placeholder="全国" compact clearable :hint="city ? '仅搜索当前城市' : '全国搜索，可切换城市'" />
         <MobileSearch
           class="mobile-stack-item"
@@ -240,9 +244,6 @@ function confirm() {
         <MobileAction v-if="!selected && (items.length > 3 || hasMore)" class="secondary mobile-stack-item"
           :aria-expanded="allResults" aria-controls="static-map-search-suggestions" @click="allResults = !allResults"
           >{{ allResults ? '收起结果' : '查看全部结果' }}</MobileAction>
-        <MobileAction v-if="!auth.signedIn" class="secondary mobile-stack-item" @click="auth.requireLogin()"
-          >登录后搜索地点</MobileAction
-        >
       </view>
       <MobileLoadError
         v-if="error && (!retryMore || selected)"

@@ -41,23 +41,19 @@ pnpm dev:h5
 | 高德真实天气 | `node scripts/test-weather-live.mjs` | 实际地点→区县→天气；`FISHING_AMAP_CLOUD=1` 使用线上代理，不采集GPS或写业务内容 |
 | 高德代理安全 | `node tests/amap-js-quota.mjs` / `node scripts/check-amap-bundle.mjs` | 配额／权限与构建产物安全码检查；须先完成对应构建 |
 | 会话契约 | `pnpm test:session` | 双标签页账号隔离、草稿恢复／清理、刷新竞态、断网退出；不发送真实短信 |
-| App前后台契约 | `node scripts/test-app-activity.mjs` | 默认5179；可设 `FISHING_H5_URL=http://127.0.0.1:5181` 检查正式构建。Android／iOS桥接、HTTP和WebSocket均隔离，不是真机或远端聊天 |
+| App 前后台与实时刷新 | `pnpm exec tsx --test tests/app-foreground.test.ts tests/page-activity.test.ts tests/live-updates.test.ts` | 隔离前后台、订阅与迟到事件，不是真机验收 |
 | 作者编辑／撤回 | `pnpm test:author` | 原记录编辑、冲突恢复、失败幂等、私人撤回；隔离接口替身 |
-| 共享修改稿契约 | `node scripts/test-comments.mjs --content-updates` | 默认5179，可用 `FISHING_H5_URL` 指向正式预览；本地PostgreSQL支持旧版保留、修改审核、隐私和作者／审核员界面，不写远端 |
-| 共享修改真实 H5 | `pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-content-updates` | 仅确认项目的临时账号／好友内容；须核验本批次临时审核员，结束后精确清理并回读，先读 `docs/content-revisions.md` |
+| 分享范围与旧草稿 | `node scripts/test-spot-publication-ui.mjs --audiences-only` | 用 `FISHING_H5_URL` 指向本机 H5；仅公开／自己选项、旧草稿私密恢复及六种视口截图，外部请求隔离 |
 | 评论回复契约 | `node scripts/test-comments.mjs` | 默认5179，可设 `FISHING_H5_URL` 检查正式预览；HTTP拦截接本地PostgreSQL，回复／分页／删除／弱网／撤权与皮肤验收，不写远端 |
 | 评论回复真实 H5 | `pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-comments` | 临时普通用户在确认项目创建私密动态和评论，验证普通RPC、直接表RLS和真实页面，再撤销会话并清理；不发送短信 |
 | 评论举报契约 | `node scripts/test-comments.mjs --moderation` | 默认5179，可设 `FISHING_H5_URL` 为正式预览；本地PostgreSQL支撑举报／隐藏／恢复、权限回收和三套皮肤，不写远端 |
-| 评论举报真实 H5 | `pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-comment-moderation` | 仅隔离临时账号和好友动态；需要维护者经项目MCP核验本批次临时审核员，结束后按精确ID清理审计并回读。先读 `docs/community-reports.md`，不授予真实用户权限 |
 | 多条渔获契约 | `node scripts/test-trip-catches.mjs` | 默认5179，可设 `FISHING_H5_URL` 为正式预览；44项隔离请求／草稿／布局／皮肤／容量检查，不写远端 |
 | 多条渔获真实 H5 | `pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-trip-catches` | 创建临时真实账号，在确认的项目写入私人日志、验证编辑／RLS／删除后清理；不发送短信、不公开鱼情 |
 | 水域线索 | `pnpm test:water-report` | 照片延迟上传与重试、私密保存、属地渠道、取消拨号、删除与账号隔离；不联系政府 |
 | 官方渠道查询 | `node scripts/test-report-channels.mjs` | 使用已启动的5178 H5；免登录属地筛选、官方别名、辖区隔离、三皮肤与拨号取消；外部请求全部拦截 |
 | 社区举报 | `node scripts/test-content-reports-ui.mjs` | 先构建正式 H5 并启动预览；默认5181，可设 `FISHING_H5_URL`。Auth/API完全拦截，验证举报、处理、结果、照片、撤权与布局，不写线上 |
 | 举报远端权限 | `pwsh -NoProfile -File tests/remote-readonly.ps1 -ReportsOnly` | 仅公开Key检查真实匿名接口/表拒绝，不创建举报或授予审核员 |
-| 图片与卡片聊天 | `node scripts/test-chat-attachments-ui.mjs` | 正式H5预览默认5181，可设 `FISHING_H5_URL`；图片选择、失败重试、好友分享、撤权和布局，API完全隔离 |
-| 聊天远端权限 | `pwsh -NoProfile -File tests/remote-readonly.ps1 -ChatOnly` | 真实匿名消息／附件拒绝检查，不创建账号、图片或消息；规则见 `docs/chat-attachments.md` |
-| 聊天真实 H5 | `pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-chat-attachments` | 有线上写入：隔离账号、图片、仅测试好友可见的卡片样例；真实收发／撤回后清理，不验收短信或审核运营，先读 `docs/setup.md` |
+| 废弃接口清理 | `pwsh -NoProfile -File tests/remote-readonly.ps1 -BackendCleanupOnly` | 验证已删除的表、字段和接口不可访问，不写业务数据 |
 | 远端只读 | `pnpm test:remote` | PowerShell 7；读取真实接口与鉴权检查，不写业务数据 |
 | 缺配置的正式模式 | `pnpm test:h5:unconfigured` | 自动隔离构建无 Key 包，不覆盖 `.env.local`；验证无演示兜底 |
 | 发布门槛 | `pnpm release:check` | 配置、功能和人工验收未完成时应失败 |
@@ -65,7 +61,7 @@ pnpm dev:h5
 真实接口冒烟截图在 `artifacts/h5/`，多尺寸截图在 `artifacts/visual-optimization/`。可用 `PLAYWRIGHT_CHANNEL=bundled` 选择已安装的 Playwright Chromium。
 需登录的跨端布局用例仅针对一次性本地 Supabase（`http://127.0.0.1:54321`）。使用该 URL 和本地公开 key 构建；H5 设置 `H5_BUILD_DIR`、`FISHING_UI_ACCOUNT`、`FISHING_UI_PASSWORD`，小程序设置 `MINIAPP_UI_BUILD_DIR` 并先手动登录本地测试账号。需内容的用例另行准备测试帖子／评论／钓位；不要使用个人凭证或线上数据。
 
-`src/_mobile-core/` 是生成目录，禁止手改；通用控件归属 Pro，钓位／渔获／好友业务归属本仓。
+`src/_mobile-core/` 是生成目录，禁止手改；通用控件归属 Pro，钓位／渔获／关注与拉黑业务归属本仓。
 
 ## 产品与技术方案
 
@@ -102,4 +98,4 @@ Supabase 项目已接通；项目级 MCP 临时不可用时使用已认证且限
 
 微信 AppID 已填写 `wx9f631f76bb1543e0`，主体为个人。已按确认方案实现短信入口与高德地点搜索／静态预览，不启用微信手机号授权或 `web-view`。H5/App 保留完整高德地图。三套皮肤在「我的 → 设置与隐私」切换，明暗随系统。
 
-设计技能已安装在 `.agents/skills/apple-design` 和 `.agents/skills/ui-ux-pro-max`，固定来源与版本见 `skills-lock.json`。详细差异以实施状态文档为准。
+设计技能已安装在 `.agents/skills/apple-design` 和 `.agents/skills/ui-ux-pro-max`，固定来源与版本见 `node_modules/supabase-mobile-pro/skills-lock.json`。详细差异以实施状态文档为准。

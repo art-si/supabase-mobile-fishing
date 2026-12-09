@@ -27,6 +27,17 @@ function harness(globals: Record<string, unknown> = {}) {
   return exports
 }
 const image = harness()
+test('native crop exports join Harmony and Android cache roots as accepted local paths', () => {
+  const filename = 'avatar-crop.png'
+  for (const [root, expected] of [
+    ['unifile://cache/', 'unifile://cache/avatar-crop.png'],
+    ['/data/user/0/app/cache', '/data/user/0/app/cache/avatar-crop.png']
+  ]) {
+    const path = nativeMediaFile.nativeMediaCachePath(root, filename)
+    assert.equal(path, expected)
+    assert.equal(nativeMediaFile.isLocalMediaFile(path), true)
+  }
+})
 test('Harmony and Android picker files use the file manager before reading image metadata', async () => {
   for (const path of ['file://media/Photo/1/test.jpg', 'content://media/picker/1/test.jpg', 'unifile://cache/uni-store/test.jpg']) {
     const calls: string[] = []

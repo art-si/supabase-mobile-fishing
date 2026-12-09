@@ -29,6 +29,32 @@ test('native chooser cancellation resolves empty without a visible error', async
   picker.calls[0].fail({ errMsg: 'chooseMedia:fail cancel' })
   assert.equal((await result).length, 0)
 })
+
+test('Harmony avatar uses the system image picker and reads the selected file size if needed', async () => {
+  const picker = nativePicker(true)
+  const pending = picker.chooseAvatar()
+  const call = picker.calls[0]
+  assert.equal(call.count, 1)
+  assert.equal(call.albumMode, 'system')
+  assert.deepEqual(Array.from(call.sourceType), ['album', 'camera'])
+  assert.deepEqual(Array.from(call.sizeType), ['compressed'])
+  call.success({ tempFilePaths: ['file:///data/storage/el2/base/haps/entry/cache/photo.jpg'] })
+  const [photo] = await pending
+  assert.equal(photo.path, 'file:///data/storage/el2/base/haps/entry/cache/photo.jpg')
+  assert.equal(photo.size, 4321)
+  assert.equal(photo.kind, 'image')
+})
+
+test('Harmony avatar separates native cancellation from permission failure', async () => {
+  const picker = nativePicker(true)
+  const cancelled = picker.chooseAvatar()
+  picker.calls[0].fail({ errCode: 1101001 })
+  assert.equal((await cancelled).length, 0)
+  const denied = picker.chooseAvatar()
+  picker.calls[1].fail({ errCode: 1101005 })
+  await assert.rejects(denied, { code: 'MEDIA_PERMISSION_DENIED' })
+  assert.equal(picker.listeners(), 0)
+})
 test('native permission/provider failure is distinguishable from user cancellation', async () => {
   const picker = nativePicker(), result = picker.choose(2, ['image', 'video'], 'album')
   picker.calls[0].fail({ errMsg: 'chooseMedia:fail authorize denied' })

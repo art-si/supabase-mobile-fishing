@@ -15,7 +15,6 @@ export interface InboxNotification {
     | 'like'
     | 'comment'
     | 'reply'
-    | 'friend_accepted'
     | 'review'
     | 'report_result'
     | 'zone_review'
@@ -25,7 +24,7 @@ export interface InboxNotification {
   available: boolean
   title: string
   preview: string
-  target: { type: 'post' | 'spot' | 'person' | 'reports' | 'zones'; id: string } | null
+  target: { type: 'post' | 'spot' | 'reports' | 'zones'; id: string } | null
 }
 export interface NotificationPage {
   items: InboxNotification[]
@@ -59,8 +58,6 @@ export function notificationUrl(item: InboxNotification): string | null {
       return `/pages/post/detail?id=${target.id}`
     case 'spot':
       return `/pages/spot/detail?id=${target.id}`
-    case 'person':
-      return `/pages/people/detail?id=${target.id}`
     case 'reports':
       return '/pages/content-report/index'
     case 'zones':

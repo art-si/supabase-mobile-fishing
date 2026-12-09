@@ -58,7 +58,7 @@ defineExpose({ open })
     </MobileAction>
     <MobileConfirmDialog v-model="confirm" :title="confirmationTitle" :message="mutation.error.value || prompt"
       :confirm-text="`删除${label}`" :cancel-text="`保留${label}`" destructive keep-open-on-confirm
-      :busy="mutation.busy.value" @confirm="remove" @cancel="close" />
+      busy-text="正在删除…" :busy="mutation.busy.value" @confirm="remove" @cancel="close" />
   </view>
 </template>
 <style scoped>

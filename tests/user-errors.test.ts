@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { errorText, normalizePhone, optionalNumber, validCoordinates } from '../src/domain/rules'
@@ -9,6 +10,7 @@ import * as weatherDomain from '../src/domain/weather'
 import { amapServiceHost } from '../src/platforms/amap-service-host'
 import * as waterPlaces from '../supabase/functions/_shared/water-places'
 import { authErrorMessage } from '../src/domain/auth-errors'
+import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
 
 test('global error copy rejects arbitrary vendor, configuration and storage diagnostics', () => {
   for (const error of [
@@ -95,7 +97,9 @@ test('every auth response copy remains user-readable without upstream text', () 
 
 // Run the real map modules with in-memory boundaries; no SDK, HTTP request or real data.
 function moduleHarness(file: string, dependencies: Record<string, unknown>, globals = {}) {
-  const source = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')
+  const source = readFileSync(file.startsWith('@mobile-core/')
+    ? resolve(resolveMobileProRoot(), 'packages/mobile-core/src', file.slice('@mobile-core/'.length))
+    : new URL(`../src/${file}`, import.meta.url), 'utf8')
   const exports: Record<string, any> = {}
   runInNewContext(
     ts.transpileModule(source, {
@@ -140,7 +144,8 @@ function browserMap(
       '../../supabase/functions/_shared/water-places': waterPlaces,
       '@/domain/rules': { validCoordinates },
       '@capacitor/core': { Capacitor: { isNativePlatform: () => false } },
-      '@mobile-core/location': {}
+      '@mobile-core/location': {},
+      '@mobile-core/browser-sdk': moduleHarness('@mobile-core/browser-sdk.ts', {}, { document: options.document })
     },
     {
       window: {
@@ -178,7 +183,7 @@ test('browser map load and location failures remain actionable and never become 
           removed = true
         }
       }),
-      head: { append: (script: { onerror: () => void }) => script.onerror() }
+      head: { appendChild: (script: { onerror: () => void }) => script.onerror() }
     }
   })
   await assert.rejects(map.loadAmap(), (error: unknown) => {

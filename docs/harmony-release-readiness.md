@@ -1,6 +1,38 @@
-# 鸿蒙发布核对（2026-12-07）
+# 鸿蒙发布核对（2026-12-08）
 
-华为内置浏览器最新回读为 0.1.0（100）、构建 8“正在等待审核”，回读文件为 `app-harmony-default-re-signed-5.app`。尚未验证正式审核通过或上架。下文保留旧构建撤回记录及各轮验收边界；构建 8 的登录和多行提示已在 ARM 云真机复验，地图本轮仍有加载与网络错误，未记为通过。
+## 构建 12 已提交上架申请
+
+- 2026-12-09 08:30（北京时间）恢复内置浏览器连接后，从正式版本页及 `mainIframeView` 的可见详情回读：`0.1.0 正在等待审核`、构建 12、`fishing-0.1.0-release-sdk-re-signed.app`，上架时间仍为「审核通过立即上架」，可见「撤销审核」。尚无审核通过或线上发布结果。旧审核报告页面缺少版本和时间，不能凭其中通用的“审核通过”标题认定本轮通过。
+- 公开隐私政策中的 DCloud 引擎版本已从 HBuilderX 5.34 更正为实际使用的 5.38。单文件提交 `fc19c1e9d68aa31004a1f2daef872248b0c38e7e` 已同步 GitHub 与 Gitee；GitHub Pages 运行 `48096096809` 部署成功，公开地址 `https://art-si.github.io/supabase-mobile-fishing/harmony-privacy.html` 返回 200 且包含 5.38。其余已发布 H5 文件未随本次文案更新改动。
+- 改用本机官方 SDK `D:/HarmonyOS/DevEco Studio/sdk`，完整重编译并云签名。签名包 `fishing-0.1.0-release-sdk-re-signed.app` 为 37,392,255 字节，签名后回读 `apiReleaseType: Release`、`compileSdkVersion: 26.0.0.105`，627 项资源和 135 个字节码视图与 HBuilderX 5.38 导出一致，记录为 `artifacts/harmony-rejection-20261208/harmony-release-sdk-signed-check.json`。
+- 新包已安装到 Mate 70（CLS-AL00、HarmonyOS 7.0.0.105、API 26）。短信和密码页默认未勾选，短信页未勾选时拦截登录。使用已授权审核账号真实登录，从系统相册选择品牌图并旋转 90 度，上传和保存后主页显示新的竖向头像，重新打开资料并加载完成后仍显示同一新头像。证据为同目录 `mate70-release-sdk-sms-blocked.png`、`mate70-release-sdk-password-unchecked.png`、`mate70-release-sdk-rotated.png`、`mate70-release-sdk-saved.png` 和 `mate70-release-sdk-reopened.png`。临时剪贴板已清理，真机已释放。
+- 已绑定华为构建 12，并保存本轮整改说明和约 32 秒的 `fishing-build12-release-sdk-screenshot-evidence.mp4`。附件注明为资料与真机截图汇编，包含实际主体及爱尔兰部署情况、正式 SDK 说明和本轮截图。原始材料为同目录 `fishing-harmony-build12-review-materials.pdf`。
+- 2026-12-08 23:25:10 确认提交后进入预审。23:29 刷新后，后台显示 `0.1.0 正在等待审核`，构建号仍为 12，软件包仍为正式 SDK 签名包。平台明确显示已提交至应用市场审核团队，上架时间为「审核通过立即上架」。此时尚未上架，记录为同目录 `harmony-build12-submission.json`、`harmony-build12-submitted-status.png` 和 `harmony-build12-observations.jsonl`。
+
+## 构建 11 的补充审核材料
+
+- 已制作两页 `artifacts/harmony-rejection-20261208/fishing-harmony-build11-review-materials.pdf`，逐页渲染检查完成。内容包含登录与头像修复、Mate 70 验收截图、签名包摘要、Supabase 爱尔兰主区域和中国大陆个人运营主体。说明请求华为单独核对本应用的 APP 核准方式。
+- 已将相同内容制作为约 32 秒的 `fishing-build11-real-device-screenshot-evidence.mp4`，标题明确为「审核资料与真机截图汇编」，并解码检查了画面。该文件用于华为允许的 MP4 自测附件栏。
+- 窗口连接恢复后重新填写并保存 232 字审核说明，原文保存在同目录 `harmony-build11-review-note.txt`。MP4 自测文件已上传，页面回读文件名，再次保存后显示「保存成功」。
+- 正式提交时补充了应用升级关系。可关联的已上架安卓列表只有时光记事，因此钓友集按「安卓版未上架」填写。平台随后因 Beta API 拦截构建 11，未进入正式审核。
+- 构建 11 包内实际 `apiReleaseType` 为 `Beta1`，`compileSdkVersion` 为 `26.0.0.23`，来自离线 SDK `sdk-appdeps1130`。本机 DevEco 正式 SDK 的版本为 `26.0.0.105`、类型为 `Release`，已切换实际 SDK 路径并清理重编译原生工程。后续包新增正式 SDK 元数据校验，脚本为同目录 `verify-release-sdk-package.ps1`。
+
+## 构建 8 驳回及修复
+
+- 华为 AppGallery Connect 钓友集（`com.diaoyouji.fishing`）版本 0.1.0 显示「待修改」。12 月 8 日 17:46 的报告要求取消登录页默认勾选并纠正 APP 核准信息，同时建议修复头像更换和采用标准隐私政策托管。审核头像录屏使用 Mate 70（HarmonyOS 7，API 26）。原录像中头像未更新，未显示足以定位运行时原因的错误。
+- 登录页默认不勾选。密码登录以及短信发送、提交都要求用户主动勾选。密码和短信隔离回归共 16 项通过。共享 Pro `48067a7bdd5949890e120ecdad1a34d429e9b5b6` 在鸿蒙改用系统图片选择器，为裁剪器提供本地图片。选图、取消、权限错误和过期回调的相关检查 26 项通过，应用单元测试 485 项通过。H5、微信独立编译及 HBuilderX 5.34 发行资源导出通过。
+- 华为现有版本曾选择「您的APP服务器不在中国大陆」，后台未显示已填写的原生 APP 核准编号。按「钓友集」进行工信部 APP 公开查询时页面显示暂无数据。历史记录中的微信小程序备案对应微信应用，未查到本鸿蒙 APP 办结的记录。华为免填条件见 [APP 核准指引](https://developer.huawei.com/consumer/cn/doc/app/50130/)。
+- DevEco release 打包通过。未签名候选 `artifacts/harmony-rejection-20261208/fhavatar1208-default-unsigned.app` 为 ARM64、0.1.0（100），包内 135 个 Vapor 字节码视图和 627 项发行资源与 HBuilderX 导出核对一致。校验记录为 `artifacts/harmony-rejection-20261208/harmony-unsigned-check.json`。
+- 用户已确认信任本次打包工程。DevEco 显示 `fhavatar1208-default-re-signed.app uploaded`，签名包为 37,390,829 字节。签名后再次核对 627 项发行资源，记录为 `artifacts/harmony-rejection-20261208/harmony-signed-check.json`。用已有优惠额度在 Mate 70（HarmonyOS 7.0.0.105、API 26）安装成功，自动启动和从桌面重新启动均停在白屏。没有进入登录或资料页，已释放本轮真机。
+- 白屏包的 HBuilderX 资源编译器为 5.34，离线工程复用了 5.38 基座。导出提示要求编译器与基座配套。已使用同一份应用源码和 Pro 固定版本，改用 HBuilderX 5.38 重新导出，产物清单回读编译规则版本 2。导出记录为 `artifacts/harmony-rejection-20261208/harmony-export-5.38.log`，后续验收以重新签名的配套包为准。尚未重新提交审核。
+- 配套候选 `fishing-0.1.0-hbuilder538-re-signed.app` 完成华为云签名及入库。签名包内 135 个字节码视图和 627 项发行资源已核对，记录为 `artifacts/harmony-rejection-20261208/harmony-signed-5.38-check.json`。第二轮同规格 Mate 70 安装后正常显示首页，从「我的」进入登录，短信和密码页均显示未勾选。短信页未勾选点登录会在协议行显示提示，主动勾选后提示消失，输入项校验仍保留。原图为同目录 `mate70-sms-consent-unchecked.png` 和 `mate70-password-consent-unchecked.png`。
+- 已通过华为云调试推送钓友集品牌图片用于相册验收，证据位于 `mate70-gallery-fixture.png`。PGlite 本机数据库检查 926 项通过，覆盖保存、替换、权限和清理。首次验证隐私勾选后已停止该次云真机。后续一轮用授权的审核账号完成真实密码登录，并在「我的 → 编辑资料」从系统相册选图进入裁剪。旧包的默认预览没有铺满方框，确认后报「图片处理未完成」；没有保存测试资料。裁剪问题原图为 `mate70-avatar-crop-initial.png`。
+- 共享 Pro `16d25a05183e3af9d3a0d1f1ff0d842aad8035aa` 已按鸿蒙画布实际像素绘制，并修复裁剪缓存路径中的多余斜杠。钓友集已安装固定依赖，类型检查、20 项选图及图像处理测试和 486 项应用单元测试通过。H5 与微信候选均重新构建通过，H5 的 224 项产物与上一候选逐字节一致。
+- 该候选以配套的 HBuilderX 5.38 资源在 `fhavatar1208` 打包，DevEco 显示 `fishing-0.1.0-avatar-final-re-signed.app uploaded`。签名包为 ARM64、0.1.0（100），627 项发行资源和 135 个字节码视图已核对，校验报告为 `harmony-avatar-final-signed-check.json`。华为后台显示构建 11、合法性「已达标」，已将它选入 0.1.0 待修改版本并回读「保存成功」。草稿智能预检已通过，当前版本显示「准备提交」，上架自检回读为「检测中」。待核准资料确认后再提交正式审核。
+- 构建 11 于 21:38 安装在 Mate 70（CLS-AL00、HarmonyOS 7.0.0.105、API 26）。首次隐私提示正常显示，短信和密码页协议均默认未选。短信页未勾选点登录显示拦截提示，主动勾选后用审核专用账号完成真实密码登录。在系统相册选取钓友集品牌图片，默认 100% 裁剪图完整铺满方框，确认使用后成功上传。点击「保存资料」返回「我的」显示新头像，重新打开编辑资料并加载完成后仍显示同一头像。原图为同目录 `mate70-avatar-final-crop.png`、`mate70-avatar-final-saved.png`、`mate70-avatar-final-reopened.png`。仅更新该测试账号的头像，已清理临时剪贴板并释放云真机。
+- 同账号的时光记事 `com.shiguang.timeline.notes` 1.0.12 已上架版本确实勾选「您的APP服务器不在中国大陆」。该版审核备注记载已提供《境外服务器部署声明》，并通过客服企业微信申诉成功。华为账号回读为已认证个人、所在地在中国大陆。钓友集 Supabase 生产平台回读为 `eu-west-1`（爱尔兰）；钓友集已驳回版本的审核备注也已写明该地区。已按钓友集真实部署情况拟定可作单独沟通材料的说明草稿 `artifacts/harmony-rejection-20261208/overseas-deployment-statement-draft.md`，本应用的核准项仍需华为单独确认。
+
+以下是 12 月 7 日及之前的构建和验收记录。构建 8 的登录和多行提示当时已在 ARM 云真机复验，地图加载与网络错误仍待核实。
 
 ## 界面与地图验收
 

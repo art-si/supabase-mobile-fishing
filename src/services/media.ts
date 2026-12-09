@@ -125,6 +125,18 @@ export function canRetryPhoto(error: unknown): boolean {
   ].includes(String(code))
 }
 
+export function photoUploadRecovery(error: unknown): 'retry' | 'remove' {
+  return canRetryPhoto(error) ? 'retry' : 'remove'
+}
+
+export function photoUploadRecoveryWithLogin(error: unknown): 'login' | 'retry' | 'remove' {
+  if (error && typeof error === 'object' && (
+    ('status' in error && error.status === 401) ||
+    ('code' in error && ['NOT_AUTHENTICATED', 'AUTH_REQUIRED', 'SESSION_EXPIRED'].includes(String(error.code)))
+  )) return 'login'
+  return photoUploadRecovery(error)
+}
+
 export function photoUploadError(status: number, response: unknown): ApiError {
   const code = response && typeof response === 'object' && 'error' in response ? response.error : ''
   const publicCode =
@@ -230,23 +242,31 @@ export async function uploadPhoto(filePath: string, options: UploadOptions = {})
 }
 export async function resolvePhotos(posts: { media: Media[] }[]) {
   const scope = sessionScope.value
-  const signatures = new Map<string, Promise<string | undefined>>()
+  const signatures = new Map<string, Promise<{ url: string; expiresAt: number } | undefined>>()
   await Promise.all(
     posts.flatMap((p) =>
       p.media.map(async (asset) => {
         try {
           let signature = signatures.get(asset.path)
           if (!signature) {
+            const expiresIn = asset.kind === 'video' ? 300 : 60
+            const expiresAt = Date.now() + expiresIn * 1000
             signature = sessionRequest<{ signedURL: string }>(
               `/storage/v1/object/sign/fishing-media/${asset.path.split('/').map(encodeURIComponent).join('/')}`,
-              { method: 'POST', data: { expiresIn: asset.kind === 'video' ? 300 : 60 } },
+              { method: 'POST', data: { expiresIn } },
               false
-            ).then(result => `${config.supabaseUrl}/storage/v1${result.signedURL}`).catch(() => undefined)
+            ).then(result => result.signedURL ? {
+              url: `${config.supabaseUrl}/storage/v1${result.signedURL}`,
+              expiresAt
+            } : undefined).catch(() => undefined)
             signatures.set(asset.path, signature)
           }
-          asset.url = await signature
+          const signed = await signature
+          asset.url = signed?.url
+          asset.urlExpiresAt = signed?.expiresAt
         } catch {
           asset.url = undefined
+          asset.urlExpiresAt = undefined
         }
       })
     )

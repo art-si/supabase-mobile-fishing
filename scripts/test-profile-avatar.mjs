@@ -17,6 +17,7 @@ const profile = { id: owner, nickname: '头像验收', city: '苏州', method: '
 const avatar = { id: avatarId, path: `${owner}/${avatarId}.jpg`, width: 512, height: 512, kind: 'image', size: 1000 }
 const checks = [], errors = [], escaped = [], updates = [], uploads = [], cropLayouts = []
 let failSave = true
+let uploadFailure = 0
 let delayedProfileRead, refreshReadStarted
 const pass = (name) => { checks.push(name); console.log('PASS', name) }
 await context.addInitScript(({ owner }) => {
@@ -46,6 +47,7 @@ await context.route('**/*', async route => {
   }
   if (url.pathname === '/functions/v1/media-upload') {
     uploads.push(req.postDataBuffer())
+    if (uploadFailure) return reply({}, uploadFailure)
     return reply(avatar)
   }
   if (url.pathname.startsWith('/storage/v1/object/sign/fishing-media/') && req.method() === 'POST') return reply({ signedURL: `/object/sign/fishing-media/${avatar.path}?token=isolated` })
@@ -190,6 +192,37 @@ try {
   assert.equal(updates[1].avatar_id, avatarId)
   pass('保存失败保留候选头像，重试复用已上传图片并与资料统一提交')
   await page.getByRole('button',{name:'编辑钓友资料',exact:true}).click()
+  await page.getByRole('button', { name: '恢复默认头像', exact: true }).waitFor()
+  await bio.fill(draftBio)
+  const openCrop = async (label) => {
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: label, exact: true }).click()
+    await (await chooser).setFiles(resolve('assets/brand/fish-symbol.png'))
+    await page.getByRole('dialog', { name: '调整头像', exact: true }).waitFor()
+  }
+  uploadFailure = 415
+  await openCrop('更换头像')
+  await page.getByRole('button', { name: '使用头像', exact: true }).click()
+  await page.getByRole('button', { name: '重新选择照片', exact: true }).waitFor()
+  assert.equal(await page.getByRole('button', { name: '重试上传', exact: true }).count(), 0)
+  assert.ok(await page.getByRole('button', { name: '恢复默认头像', exact: true }).isVisible())
+  assert.equal(await bio.inputValue(), draftBio)
+  assert.equal(uploads.length, 2)
+  await page.screenshot({ path: resolve(out, 'upload-reselect.png'), fullPage: true })
+  uploadFailure = 503
+  await openCrop('重新选择照片')
+  await page.getByRole('button', { name: '使用头像', exact: true }).click()
+  const retryUpload = page.getByRole('button', { name: '重试上传', exact: true })
+  await retryUpload.waitFor()
+  assert.equal(uploads.length, 3)
+  uploadFailure = 0
+  await retryUpload.click()
+  await retryUpload.waitFor({ state: 'detached' })
+  await page.getByRole('button', { name: '更换头像', exact: true }).click({ trial: true })
+  assert.equal(uploads.length, 4)
+  assert.equal(updates.length, 2)
+  assert.equal(await bio.inputValue(), draftBio)
+  pass('头像格式失败引导重新选图，暂时失败重试同一张，保留原头像与资料草稿')
   await page.getByRole('button',{name:'恢复默认头像',exact:true}).click()
   await page.getByRole('button',{name:'返回上一页',exact:true}).click()
   const discard=page.getByRole('alertdialog',{name:'放弃这次修改？',exact:true})
@@ -203,7 +236,7 @@ try {
   await page.getByRole('dialog',{name:'调整头像',exact:true}).waitFor()
   await page.getByText('取消',{exact:true}).click()
   await page.getByRole('dialog',{name:'调整头像',exact:true}).waitFor({state:'hidden'})
-  assert.equal(uploads.length,1)
+  assert.equal(uploads.length,4)
   pass('恢复默认只修改草稿；返回可继续编辑，取消裁切不上传')
   const nickname=page.locator('input[aria-label="昵称"]')
   await nickname.fill('   ')

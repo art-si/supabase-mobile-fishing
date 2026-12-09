@@ -23,8 +23,18 @@ const css = [], nativeStyles = [], nativeTemplates = [], nativeWrites = [], erro
 const require = createRequire(import.meta.url)
 const compiler = require(resolve('node_modules/.pnpm/@dcloudio+uni-mp-compiler@3_cfc7dde158b5167038cb537ac70bff8a/node_modules/@dcloudio/uni-mp-compiler/dist/index.js'))
 function platform(source, name) {
- const enabled=[true]
- return source.split('\n').filter(line=>{const d=line.match(/^\s*(?:\/\/|\/\*|<!--)\s*#(ifdef|ifndef|endif)(?:\s+([\w-]+))?/);if(!d)return enabled.at(-1);if(d[1]==='endif')enabled.pop();else enabled.push(enabled.at(-1)&&(d[1]==='ifdef'?d[2]===name:d[2]!==name));return false}).join('\n')
+ const enabled = [true]
+ return source.split('\n').filter(line => {
+  const directive = line.match(/^\s*(?:\/\/|\/\*|<!--)\s*#(ifdef|ifndef|endif)(?:\s+(.+?))?\s*(?:\*\/|-->)?\s*$/)
+  if (!directive) return enabled.at(-1)
+  const [, kind, expression] = directive
+  if (kind === 'endif') enabled.pop()
+  else {
+   const matches = expression.split('||').some(condition => condition.split('&&').every(target => target.trim() === name))
+   enabled.push(enabled.at(-1) && (kind === 'ifdef' ? matches : !matches))
+  }
+  return false
+ }).join('\n')
 }
 const targets = ['MobileEvidence', 'MobileMediaUploader', 'MobileCommentComposer', 'MobileMediaTray']
 for (const name of targets) {
@@ -73,7 +83,7 @@ css.push(sass.compileString(await readFile(`${core}/styles/icons.scss`,'utf8')+'
 css.push(sass.compileString('@use "actions"; @include actions.apply("tms");',{loadPaths:[`${core}/styles`]}).css)
 const bundle=await build({configFile:false,logLevel:'error',resolve:{alias:{vue:import.meta.resolve('vue/dist/vue.esm-bundler.js').replace('file:///','')}},
  define:{'process.env.NODE_ENV':JSON.stringify('production'),__VUE_OPTIONS_API__:true,__VUE_PROD_DEVTOOLS__:false,__VUE_PROD_HYDRATION_MISMATCH_DETAILS__:false},
- plugins:[{name:'isolated-upload-source',async transform(source,id){
+ plugins:[{name:'isolated-upload-source',enforce:'pre',async transform(source,id){
   if(/\/(?:MobileImagePreview|MobileVideoViewer|MobileBottomSheet)\.vue$/.test(id))return `import {h,watch} from 'vue';export default {props:['modelValue'],setup(p,{expose}){expose({open(){window.fixture.previews++}});watch(()=>p.modelValue,v=>{if(v)window.fixture.previews++});return()=>null}}`
   if(id.startsWith(core)&&id.endsWith('.ts'))return ts.transpileModule(platform(source,'H5'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
   if(!id.endsWith('.vue'))return
@@ -112,7 +122,10 @@ try {
    assert.ok(geometry.toolbar.y>=geometry.viewport.bottom+7,'toolbar must remain below the full attachment tray')
    assert.ok(geometry.toolbar.y>=geometry.attachments.bottom-.1)
    assert.ok(forms[0].tile.y>=geometry.heading.bottom+11)
-   if(count<9)assert.ok(geometry.add.y>=Math.max(...forms.map(i=>i.tile.bottom))+11)
+   if(count<9) {
+    assert.ok(geometry.add.y>=Math.max(...forms.map(i=>i.tile.bottom))+11)
+    assert.ok(geometry.add.height>=48,'the form attachment entry must expose the full touch target')
+   }
    else assert.equal(geometry.add,null,'full form must not offer an unusable add button')
    const offsets=geometry.items.map(i=>`${Math.round(i.mark.y-i.preview.y)}:${Math.round(i.preview.right-i.mark.right)}`);assert.equal(new Set(offsets).size,1)
    await page.screenshot({path:resolve(output,`layout-${size}-${count}.png`),fullPage:true});checks.push({size,count,geometry})

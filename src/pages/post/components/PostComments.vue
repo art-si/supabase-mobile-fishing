@@ -12,7 +12,7 @@ import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import type { MediaUploadEntry } from '@mobile-core/media-upload'
 import DiscussionComment from '@/components/DiscussionComment.vue'
 import DiscussionLikes from '@/components/DiscussionLikes.vue'
-import { canRetryPhoto, uploadPhoto, uploadVideo } from '@/services/media'
+import { photoUploadRecovery, uploadPhoto, uploadVideo } from '@/services/media'
 import { canUseCamera, chooseCommentMedia } from '@/platforms/comment-camera'
 import { preserveMediaPickerPage } from '@mobile-core/media-picker-session'
 import { revealControl, usePageKeyboardAvoidance } from '@mobile-core/form-focus'
@@ -22,7 +22,7 @@ import { getCapsuleClearance } from '@mobile-core/system-insets'
 import { useAuthStore } from '@/stores/auth'
 import { read, write } from '@/services/repository'
 import { createId, errorText } from '@/domain/rules'
-import { commentAttempt, mergeComments, type CommentAttempt } from '@/domain/comments'
+import { commentAttempt, commentPlaceholder, mergeComments, type CommentAttempt } from '@/domain/comments'
 import type { Comment, CommentPage } from '@/domain/models'
 import { ApiError } from '@/services/http'
 import ContentReportAction from '@/components/ContentReportAction.vue'
@@ -61,7 +61,6 @@ const showCamera=computed(()=>canUseCamera())
 let selection={start:0,end:0}
 const incompleteMedia=computed(()=>media.value.some(item=>!item.asset))
 const hasContent=computed(()=>Boolean(body.value.trim()||media.value.length))
-const uploadRecovery=(failure:unknown)=>canRetryPhoto(failure)?'retry' as const:'remove' as const
 function clearMedia(){media.value.forEach(item=>item.release?.());media.value=[]}
 const busy = ref(false),
   loading = ref(false),
@@ -423,10 +422,10 @@ async function reload() {
         :adjust-position="false"
         @keyboard="moveAboveKeyboard"
         :maxlength="500"
-        :placeholder="reply ? `回复 ${reply.author.nickname}…` : '分享有用的经验，友善交流'"
+        :placeholder="reply ? `回复 ${reply.author.nickname}…` : commentPlaceholder"
       />
       <template #attachments>
-        <MobileMediaUploader v-if="auth.signedIn" ref="uploader" v-model="media" :scope="`${auth.context}:${post}`" :poster-scope="auth.context" :active="active" :accept="['image','video']" :limit="6" :upload-image="uploadPhoto" :upload-video="uploadVideo" :media-picker="chooseCommentMedia" :error-text="errorText" :recovery="uploadRecovery" :disabled="busy || !active" hide-add-button compact @change="error=''" />
+        <MobileMediaUploader v-if="auth.signedIn" ref="uploader" v-model="media" :scope="`${auth.context}:${post}`" :poster-scope="auth.context" :active="active" :accept="['image','video']" :limit="6" :upload-image="uploadPhoto" :upload-video="uploadVideo" :media-picker="chooseCommentMedia" :error-text="errorText" :recovery="photoUploadRecovery" :disabled="busy || !active" hide-add-button compact @change="error=''" />
       </template>
     </MobileCommentComposer>
     </view>
@@ -443,7 +442,7 @@ async function reload() {
       title="删除这条评论？"
       message="删除后无法恢复，其他回复中的原文引用也会隐藏。"
       confirm-text="删除评论"
-      keep-open-on-confirm
+      keep-open-on-confirm busy-text="正在删除…"
       :busy="busy"
       @confirm="remove"
       @after-close="!deleting && revealControl('comment', { nativeScope })"

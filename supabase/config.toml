@@ -445,6 +445,3 @@ verify_jwt = true
 
 [functions.social-accounts]
 verify_jwt = true
-
-[functions.water-fence-draft]
-verify_jwt = true

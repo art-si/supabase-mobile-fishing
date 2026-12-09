@@ -35,7 +35,7 @@ async function setup({denied=false,guest=false}={}){
     if(url.pathname.endsWith('fishing_read')){
       const body=req.postDataJSON()||{}
       if(body.action==='feed'){feeds.push(body.payload);return reply({items:[],next:null})}
-      if(body.action==='profile')return reply({profile:{id:owner,nickname:'城市验收',city:'苏州',method:'台钓',bio:'原有简介',handle:'fixture'},posts:[],following:false,friend:false,blocked:false})
+      if(body.action==='profile')return reply({profile:{id:owner,nickname:'城市验收',city:'苏州',method:'台钓',bio:'原有简介',handle:'fixture'},posts:[],following:false,blocked:false})
       return reply({items:[],next:null})
     }
     if(url.pathname.endsWith('fishing_write')){writes.push(req.postDataJSON());return reply({message:'SERVICE_UNAVAILABLE'},503)}

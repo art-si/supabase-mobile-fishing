@@ -27,6 +27,7 @@ import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import {
   audienceOptions,
+  draftAudience,
   audienceLabels,
   freshDraft,
   createId,
@@ -35,7 +36,7 @@ import {
 } from '@/domain/rules'
 import { useAuthStore } from '@/stores/auth'
 import { useMutation } from '@/composables/useMutation'
-import { canRetryPhoto, uploadPhoto, resolvePhotos, uploadVideo } from '@/services/media'
+import { photoUploadRecoveryWithLogin, uploadPhoto, resolvePhotos, uploadVideo } from '@/services/media'
 import {
   fishSpeciesOptions,
   fishingMethodOptions,
@@ -58,17 +59,6 @@ let scrollBodyId: string | undefined
 scrollBodyId = 'fishing-compose-scroll'
 // #endif
 const pageVisible = ref(true)
-function uploadRecovery(error: unknown): 'login' | 'retry' | 'remove' {
-  if (
-    error &&
-    typeof error === 'object' &&
-    (('status' in error && error.status === 401) ||
-      ('code' in error &&
-        ['NOT_AUTHENTICATED', 'AUTH_REQUIRED', 'SESSION_EXPIRED'].includes(String(error.code))))
-  )
-    return 'login'
-  return canRetryPhoto(error) ? 'retry' : 'remove'
-}
 function uploadLogin() {
   if (!editor.editing.value) {
     photos.value = leaveDraftForUploadLogin(owner.value, draft.value.id, sessionScope.value, photos.value)
@@ -237,7 +227,7 @@ function restore() {
     const value = uni.getStorageSync(draftKey.value)
     if (value?.id) {
       const { detailsExpanded, ...stored } = value
-      draft.value = stored
+      draft.value = { ...stored, audience: draftAudience(stored.audience) }
       detailsOpen.value = detailsExpanded === true
       restored.value = true
       photos.value = value.media.map(fromAsset)
@@ -409,7 +399,10 @@ async function submit() {
           editFields(mode.value === 'trip' ? 'trip' : 'post', draft.value)
         )
     saved.value = true
-    if (!editor.editing.value) uni.removeStorageSync(draftKey.value)
+    if (!editor.editing.value) {
+      try { uni.removeStorageSync(draftKey.value) } catch { /* The server has confirmed the save. */ }
+    }
+    uni.showToast({ title: editor.editing.value ? '已保存修改' : mode.value === 'trip' ? '已保存日志' : '鱼情已保存', icon: 'none' })
     if (mode.value === 'trip') uni.redirectTo({ url: '/pages/mine/library?type=trips' })
     else if (editor.editing.value) uni.redirectTo({ url: `/pages/post/detail?id=${result.id}` })
     else uni.reLaunch({ url: '/pages/home/index?tab=feed' })
@@ -541,7 +534,7 @@ async function confirmBack() {
               :hint="
                 errors.body ? '' : mode === 'trip'
                   ? '可留空，先记下日期和标题也可以。'
-                  : '文字、图片或视频，至少提供一项。'
+                  : '文字、图片或视频至少一项。'
               "
               no-bottom-space
             />
@@ -562,7 +555,7 @@ async function confirmBack() {
               :upload-image="uploadPhoto"
               :upload-video="uploadVideo"
               :error-text="errorText"
-              :recovery="uploadRecovery"
+              :recovery="photoUploadRecoveryWithLogin"
               :disabled="busy || !auth.signedIn"
               upload-label="添加图片 / 视频"
               add-button-variant="solid"
@@ -570,7 +563,7 @@ async function confirmBack() {
               @login="uploadLogin"
             />
             <text v-if="errors.media" class="error compose-media__feedback" role="alert">{{ errors.media }}</text>
-            <text class="caption compose-media__caption compose-media__feedback">照片和视频可混合添加，最多 9 项。</text>
+            <text class="caption compose-media__caption compose-media__feedback">可混合添加图片和视频。</text>
           </view>
           <MobileComboField
             v-if="mode === 'post' && draft.kind === 'experience'"
@@ -745,7 +738,7 @@ async function confirmBack() {
                 label="分享范围"
                 placeholder="选择分享范围"
                 :disabled="busy"
-                :options="audienceOptions(draft.audience)" /></MobileField
+                :options="audienceOptions" /></MobileField
             ><MobileField
               field="post-location"
               label="所在位置"

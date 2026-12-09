@@ -81,12 +81,15 @@ async function submit() {
     try {
       await write(action, pending)
     } catch (e) {
-      if (current === generation && e instanceof ApiError && e.code === 'EDIT_CONFLICT')
+      if (current === generation && e instanceof ApiError && e.code === 'EDIT_CONFLICT') {
         conflict.value = true
+        confirm.value = false
+      }
       throw e
     }
     if (current !== generation) return
     pending = undefined
+    confirm.value = false
     uni.showToast({
       title: action === 'discard_content_update' ? '已取消这次修改' : '已改为仅自己可见',
       icon: 'none'
@@ -126,7 +129,7 @@ async function submit() {
         <text class="content-owner-actions__label">{{ compact ? '撤回' : '撤回分享' }}</text></MobileAction
       >
     </view>
-    <text v-if="mutation.error.value" class="error" role="alert">{{ mutation.error.value }}</text>
+    <text v-if="mutation.error.value && !confirm" class="error" role="alert">{{ mutation.error.value }}</text>
     <MobileAction v-if="conflict" class="secondary" @click="emit('changed')"
       >重新读取记录</MobileAction
     >
@@ -143,8 +146,11 @@ async function submit() {
       :confirm-text="operation === 'discard_content_update' ? '取消这次修改' : '撤回分享'"
       :cancel-text="operation === 'discard_content_update' ? '保留修改' : '继续分享'"
       :destructive="operation === 'discard_content_update'"
+      busy-text="正在处理…" keep-open-on-confirm :busy="mutation.busy.value"
       @confirm="submit"
-    />
+    >
+      <text v-if="mutation.error.value" class="error" role="alert">{{ mutation.error.value }}</text>
+    </MobileConfirmDialog>
   </view>
 </template>
 <style scoped>

@@ -87,10 +87,6 @@ export async function notificationsFlow({
   }
   await rows().filter({ hasText: replyBody }).waitFor()
   check(true, 'H5 receives live reply event without copied post or comment snapshots')
-  check(
-    (await response.json()).items.some((x) => x.kind === 'friend_accepted'),
-    'Friend acceptance and comment replies share the interaction section'
-  )
   const notice = (await ok('a', 'notifications', 'page')).items.find((x) => x.kind === 'reply')
   check(
     (await rpc('outsider', 'notifications', 'open', { id: notice.id })).status === 400,

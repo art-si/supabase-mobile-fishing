@@ -87,8 +87,8 @@ export async function notificationChecks({ db, as, rpc, read, write, check, reje
     'like event projects current actor and post'
   )
   check(
-    (await read(owner, 'social')).notifications.interaction === 1,
-    'social summary exposes inbox unread separately from conversations'
+    (await call(owner, 'summary')).interaction === 1,
+    'notification summary exposes interaction unread counts'
   )
   await write(peer, 'reaction', { id: post, kind: 'like', enabled: true })
   check((await page(owner)).items.length === 1, 'idempotent like does not create duplicate events')
@@ -207,20 +207,6 @@ export async function notificationChecks({ db, as, rpc, read, write, check, reje
     !(await call(owner, 'open', { id: rootNotice.id })).available &&
       !(await call(peer, 'open', { id: replyNotice.id })).available,
     'deleted comment and deleted quote cannot leak through inbox'
-  )
-
-  await write(owner, 'friend_request', { id: peer, note: '通知测试' })
-  const request = (await read(peer, 'social')).requests[0]
-  await write(peer, 'friend_respond', { id: request.id, accept: true })
-  const friend = (await page(owner)).items.find((n) => n.kind === 'friend_accepted')
-  check(
-    friend?.available && friend.target.id === peer,
-    'accepted friend request sends an interaction notification'
-  )
-  await write(owner, 'unfriend', { id: peer })
-  check(
-    !(await call(owner, 'open', { id: friend.id })).available,
-    'unfriend revokes previous friend notification target'
   )
 
   const report = await as(other, () =>

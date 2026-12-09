@@ -126,6 +126,7 @@ async function act() {
     if (current !== version) return
     confirm.value = false
     target.value = null
+    uni.showToast({ title: review.value ? '已保存处理结果' : '已撤回标记', icon: 'none' })
     busy.value = false
     await load()
   } catch (e) {
@@ -134,6 +135,7 @@ async function act() {
       stale.value = ['REVIEW_CONFLICT', 'INVALID_TRANSITION', 'FORBIDDEN'].includes(
         (e as { code?: string }).code || ''
       )
+      if (!review.value && stale.value) confirm.value = false
     }
   } finally {
     if (current === version) busy.value = false
@@ -281,7 +283,7 @@ function changeStatus() {
           :can-load-more="!!next && !loading && !error && !busy" :finished="!next && !loading && !error"
           :count="items.length" loading-label="正在加载更多标记…"
           error-title="更多标记暂未加载" @more="load(true)" />
-        <text v-if="!review && feedback" class="error" role="alert">{{ feedback }}</text>
+        <MobileLoadError v-if="!review && stale && feedback" inline title="标记状态已变化" :message="feedback" @retry="load()" />
       </template>
     </view>
     <MobileConfirmDialog
@@ -290,8 +292,10 @@ function changeStatus() {
       title="撤回这条标记？"
       message="其他人将无法继续读取这个圈选提醒，你仍可在自己的记录中查看。"
       confirm-text="撤回标记"
-      :busy="busy"
+      busy-text="正在撤回…" keep-open-on-confirm :busy="busy"
       @confirm="act"
-    />
+    >
+      <text v-if="feedback" class="error" role="alert">{{ feedback }}</text>
+    </MobileConfirmDialog>
   </FishingShell>
 </template>

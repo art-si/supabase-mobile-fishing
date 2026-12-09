@@ -3,14 +3,14 @@ import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 
 defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } })
-withDefaults(defineProps<{ message: string; retryable?: boolean }>(), { retryable: true })
+withDefaults(defineProps<{ message: string; signedIn: boolean; retryable?: boolean }>(), { retryable: true })
 defineEmits<{ retry: []; staticSearch: [] }>()
 </script>
 
 <template>
   <view class="map-unavailable">
     <MobileEmptyState class="map-unavailable__content" icon="location" title="地图暂时未能加载"
-      :description="message" announce="alert" show-actions>
+      :description="signedIn ? message : message + ' 地点搜索需要登录。'" announce="alert" show-actions>
       <MobileAction class="primary map-unavailable__retry" @click="$emit('staticSearch')">搜索水域或地点</MobileAction>
       <MobileAction v-if="retryable" class="text-action" @click="$emit('retry')">重新加载地图</MobileAction>
     </MobileEmptyState>

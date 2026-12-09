@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { onHide, onLoad, onReachBottom, onShow } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
+import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import PostCard from '@/components/PostCard.vue'
 import ContentReviewStatus from '@/components/ContentReviewStatus.vue'
 import ContentOwnerActions from '@/components/ContentOwnerActions.vue'
@@ -10,6 +11,7 @@ import ContentDeleteAction from '@/components/ContentDeleteAction.vue'
 import ContentReportAction from '@/components/ContentReportAction.vue'
 import PostComments from './components/PostComments.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
+import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import { useResource } from '@/composables/useResource'
 import { preserveMediaPickerPage, resumeMediaPickerPage } from '@mobile-core/media-picker-session'
@@ -19,6 +21,7 @@ import { useLoginAction } from '@/composables/useLoginAction'
 import { useAuthStore } from '@/stores/auth'
 import { read, write } from '@/services/repository'
 import { onContentDeleted } from '@/services/content-deletion'
+import { returnToHomeTab } from '@/services/primary-navigation'
 import type { Post, Comment } from '@/domain/models'
 const id = ref(''),
   auth = useAuthStore()
@@ -26,7 +29,7 @@ const commentList = ref<InstanceType<typeof PostComments>>()
 onReachBottom(() => commentList.value?.reachBottom())
 type PostDetail = { post: Post; comments: Comment[]; comments_next?: string | null }
 const { data, loading, error, load, invalidate } = useResource(
-  () => read<PostDetail>('post', { id: id.value }),
+  () => id.value ? read<PostDetail>('post', { id: id.value }) : Promise.resolve(null),
   null as PostDetail | null
 )
 const mutation = useMutation()
@@ -36,7 +39,7 @@ onContentDeleted(value => {
 function deleted() {
   uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/home/index' }) })
 }
-useListRefresh(load, () => !mutation.busy.value && commentList.value?.canRefresh() !== false)
+useListRefresh(load, () => !!id.value && !mutation.busy.value && commentList.value?.canRefresh() !== false)
 onHide(() => {
   // #ifdef H5
   if (document.visibilityState === 'hidden' && preserveMediaPickerPage()) return
@@ -55,8 +58,8 @@ watch(
   { flush: 'sync' }
 )
 onLoad((options) => {
-  id.value = options?.id || ''
-  void load()
+  id.value = options?.id?.trim() || ''
+  if (id.value) void load()
 })
 onShow(() => {
   if (resumeMediaPickerPage()) return
@@ -117,13 +120,16 @@ function showComments() {
 <template>
   <FishingShell title="鱼情详情" back>
     <view class="fishing-content stack">
-      <MobileSkeleton v-if="loading && !data" label="正在读取这份鱼情…" />
+      <FishingEmptyState v-if="!id" icon="document" title="鱼情链接不完整" show-actions>
+        <MobileAction class="secondary" @click="returnToHomeTab('feed')">返回钓友圈</MobileAction>
+      </FishingEmptyState>
+      <MobileSkeleton v-else-if="loading && !data" label="正在读取这份鱼情…" />
       <MobileLoadError
-        v-if="error"
+        v-else-if="error"
         :message="error"
         @retry="load"
       />
-      <template v-if="data && !error">
+      <template v-else-if="data">
         <ContentReviewStatus
           v-if="data.post.status === 'hidden'"
           :id="data.post.id"

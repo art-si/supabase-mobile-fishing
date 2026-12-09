@@ -37,13 +37,13 @@ GitHub Pages 的 `docs` 打包、正式环境变量、仓库设置和独立高�
 
 客户端只接真实接口，没有离线业务库或体验身份；旧体验数据不会上传，也不会并入真实账号。自动化的隔离回包仅用于测试，不进入发行包。
 
-游客可浏览；鱼情、私人日志与钓位草稿只在登录后编辑，只按真实账号隔离存储，不把访客草稿自动归入新账号。会话过期时隐藏私人内容、保留原账号草稿，登录同一账号后恢复。换账号立即清空页面旧内容并读取新账号数据；旧网络回包、上传、私信发送、地图选点不能回填新账号页面。
+游客可浏览；鱼情、私人日志与钓位草稿只在登录后编辑，只按真实账号隔离存储，不把访客草稿自动归入新账号。会话过期时隐藏私人内容、保留原账号草稿，登录同一账号后恢复。换账号立即清空页面旧内容并读取新账号数据；旧网络回包、上传、地图选点不能回填新账号页面。
 
 主动退出需确认清除本机当前账号的未提交草稿（包括遗留访客草稿和临时选点），不会删除远端已保存内容、另一账号草稿或皮肤设置。本机退出先完成，再请求 Supabase `logout?scope=local`；断网或存储失败有明确提示。另一个 H5 标签页同步登录变化；再次登录同一账号不能恢复已明确清除的内存草稿。
 
 访问 JWT 在退出后仍可能有效到过期，并不等于所有已签发令牌立即失效；见 [Supabase 退出语义](https://supabase.com/docs/guides/auth/signout)。H5／小程序仍使用平台本机存储，应使用受信任设备；原生已有 SecureStorage 代码接入，Keychain／Keystore 的真实读写、锁屏、重启和重装仍待真机验收。跨标签页或桥接替身测试不等同于跨设备或真机测试。
 
-`pnpm test:session` 会隔离构建并拦截所有外部请求，用两个浏览器页面覆盖账号切换、过期、刷新竞态、私信延迟、退出取消／失败、清理边界与资料恢复；测试号码和令牌是 fixture，不发送真实短信，不创建线上账号。
+`pnpm test:session` 会隔离构建并拦截所有外部请求，用两个浏览器页面覆盖账号切换、过期、刷新竞态、退出取消／失败、清理边界与资料恢复；测试号码和令牌是 fixture，不发送真实短信，不创建线上账号。
 
 ### 最小内容审核入口
 
@@ -135,7 +135,6 @@ Windows PowerShell 7、本机已登录 Supabase CLI 且可访问指定项目时�
 
 ```powershell
 pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite core
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite social
 pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite report
 pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite orientation
 ```
@@ -146,8 +145,6 @@ pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite orientation
 
 ```powershell
 pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-media
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-social
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-chat-attachments
 pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-report
 pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-report-manual
 pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-large-photo
@@ -156,7 +153,6 @@ pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-zones
 
 H5 子进程只接收临时普通用户会话和合成测试图片，不接收管理员凭证。测试会主动断网检查恢复行为；截图仅含合成内容，网络记录省略请求头、请求体和签名URL参数。浏览器异常只输出失败阶段，避免错误堆栈泄露令牌。浏览器结束后父脚本撤销会话并清理，故障时仍按下方规则处理。不要将此流程当成手机号登录验收或正式用户数据操作入口。
 
-`h5-chat-attachments` 验证两个独立浏览器上下文之间的图片上传／下载、断网后原位重试、幂等、陌生人拒绝、鱼情／钓位卡片分享、作者撤回后旧标题消失及拉黑后的历史图片规则。为测试已发布卡片，父进程会创建两条 `friends` 范围的待审样例，先验证待审不能分享，再以管理员权限**只修改这两条精确记录的状态**；执行前回读作者的本次运行标记与邮箱，并限制记录ID、作者、原状态与可见范围，之后回读。没有新增审核员，不公开内容，这段只是测试前置，不能证明真实审核流程通过。样例随临时作者删除级联清理；业务调用、卡片撤回、Storage签名全部使用普通临时用户权限。线上结果与限制见[图片与内容卡片聊天](chat-attachments.md)。
 
 `h5-report-manual` 单独验证不使用地图的手填地点流程，明确要求空坐标，不替代 `h5-report` 的真实高德选点检查。测试已在取消删除后等待确认框关闭，避免关闭动画期间同名按钮造成假失败。旧fixture业务测试仍有短信UI入口，短信任务改变交互时需另行对齐，不能通过忽略协议或关闭风控让业务测试通过。
 
@@ -191,20 +187,16 @@ pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite photo-guard
 
 ## 原生与发布（设备验收）
 
-实时消息已接入本人私有频道；实现、托管验收、隔离账号清理和小程序WSS配置要求见[实时聊天与已读回执](realtime.md)。真实双账号脚本为 `pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-realtime`，不是短信登录或真机验收。
+站内通知使用本人私有频道触发重新读取，权限与前后台规则见[站内通知与实时刷新](realtime.md)。
 
 Android 需要 SDK／Android Studio／签名，iOS 需要 Mac/Xcode／开发者账户／签名。Android 禁用全量应用备份，避免私人草稿进入不受控备份；声明的定位和照片用途仅对应用户主动操作。
 
 2026-11-20 本机检查：JDK 21 已有，常用路径及环境变量未找到 Android SDK／Android Studio；现有 Gradle 8.14.3 wrapper 获取发行包时连接超时，尚未到 APK 编译阶段。没有自动接受 SDK 许可、生成签名或修改系统代理。请安装或提供实际 SDK 路径后再进行设备验收。
 
-App 已把 Capacitor `appStateChange` 与 Uni 前后台状态合并，聊天、消息列表和好友页据此暂停实时连接／轮询，返回时补拉；没有后台保活、系统推送或新增界面元素。行为规则和证据边界见 [Realtime 的前后台状态节](realtime.md#app-前后台状态衔接2026-11-20)。复现隔离测试：
+App 将 Capacitor 与 Uni 前后台状态合并，后台暂停实时连接和当前页面刷新，前台恢复时重新读取。实现测试见 `tests/app-foreground.test.ts`、`tests/page-activity.test.ts` 和 `tests/live-updates.test.ts`。
 
 ```powershell
-# 需已有 H5 开发服务，默认5179。所有服务请求和原生桥接均使用隔离替身。
-node scripts/test-app-activity.mjs
-# 也可对已构建、启动预览的正式网页产物运行。
-$env:FISHING_H5_URL = 'http://127.0.0.1:5181'
-node scripts/test-app-activity.mjs
+pnpm exec tsx --test tests/app-foreground.test.ts tests/page-activity.test.ts tests/live-updates.test.ts
 ```
 
 安全登录存储、运营商认证、图片方向、地图、系统返回、键盘、安全区、断网恢复和账号切换须真机验收。`pnpm release:check` 应在未完成时失败；人工验收标记不能为了通过脚本而随意设为 1。

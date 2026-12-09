@@ -69,7 +69,7 @@ UI UX Pro Max 查询 `text reflow compact labels`，命中 Chip Collection Reflo
 
 ## 项目 skills
 
-从 `supabase-mobile-note` 的 `858be04d9eac4d3d73abc76995a4197547d5608b` 复制以下 7 个 skills，来源文件 SHA256、路径与导入日期已写入 `skills-lock.json`：
+从 `supabase-mobile-note` 的 `858be04d9eac4d3d73abc76995a4197547d5608b` 复制以下 7 个 skills，来源文件 SHA256、路径与导入日期已写入 `node_modules/supabase-mobile-pro/skills-lock.json`：
 
 - `ponytail`、`ponytail-review`、`ponytail-audit`：复用与简化，以及按需的复杂度审查。
 - `project-code-quality`、`professional-ui-quality`、`web-design-guidelines`：已改为钓友集的模块归属、系统字体、48px 触区和 H5 基准。

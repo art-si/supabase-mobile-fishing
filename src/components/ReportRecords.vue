@@ -6,6 +6,7 @@ import MobileActionPair from '@mobile-core/components/MobileActionPair.vue'
 
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
+import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import FishingPhotos from './FishingPhotos.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
@@ -14,6 +15,7 @@ import { useMutation } from '@/composables/useMutation'
 import { useAuthStore } from '@/stores/auth'
 import { read, write } from '@/services/repository'
 import { reportCategories, localReportTime, type WaterReport } from '@/domain/water-report'
+import { unknownErrorMessage } from '@/domain/user-errors'
 import type { Page } from '@/domain/models'
 
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
@@ -47,22 +49,31 @@ async function refresh() {
 }
 defineExpose({ refresh, reachBottom: () => { if (!more.error.value) void loadMore() } })
 onMounted(()=>void load())
-watch(()=>auth.context,()=>{confirm.value=false;target.value=null;more.error.value=''})
+watch(()=>auth.context,()=>{confirm.value=false;target.value=null;more.error.value='';mutation.error.value='';storageNotice.value=''})
 watch(mutation.busy,value=>emit('busy',value))
 onHide(()=>{confirm.value=false;target.value=null})
 onBeforeUnmount(()=>{confirm.value=false;target.value=null;emit('busy',false)})
-function askRemove(report:WaterReport){target.value=report;confirm.value=true}
+function askRemove(report:WaterReport){mutation.error.value='';target.value=report;confirm.value=true}
 async function remove(){
  const selected=target.value
- const owner=auth.userId
+ const owner=auth.userId, scope=auth.context
  if(!selected)return
  await mutation.run(async()=>{
-  await write('delete_water_report',{id:selected.id})
+  try {
+   await write('delete_water_report',{id:selected.id})
+  } catch (failure) {
+   if (scope === auth.context && confirm.value) throw failure
+   return
+  }
+  if (scope !== auth.context) return
+  data.value = { ...data.value, items: data.value.items.filter(item => item.id !== selected.id) }
+  storageNotice.value = ''
   try{
    uni.removeStorageSync(`dyj.live.draft.${owner}.water-report.edit.${selected.id}`)
   }catch{storageNotice.value='这份材料已删除，本机遗留草稿未能清理，不会恢复云端记录。'}
   target.value=null
-  await load()
+  confirm.value=false
+  uni.showToast({ title:'已删除上报材料', icon:'none' })
  })
 }
 </script>
@@ -74,8 +85,9 @@ async function remove(){
       <MobileAction class="primary" @click="auth.requireLogin()">手机号登录</MobileAction>
     </template>
     <template v-else>
-      <MobileLoadError v-if="error" :message="error" @retry="load" />
+      <MobileLoadError v-if="error" title="上报记录暂未更新" :message="error" @retry="refresh" />
       <MobileSkeleton v-if="loading && !data.items.length" label="正在读取上报记录…" />
+      <MobileLoadingStatus v-else-if="loading" label="正在更新上报记录…" />
       <view v-for="item in data.items" :key="item.id" class="panel stack report-records__item mobile-stack-item">
         <MobileAction class="report-records__content" aria-label="查看详情" :disabled="mutation.busy.value" @click="emit('open',item)">
           <text class="name report-records__line">{{ reportCategories.find(category=>category.id===item.category)?.name }}</text>
@@ -102,10 +114,12 @@ async function remove(){
         :finished="!data.next && !loading && !error" :count="data.items.length"
         loading-label="正在加载更多上报记录…" @more="loadMore" />
       <text v-if="data.items.length" class="caption">删除不会撤回已通过外部渠道发送的材料。</text>
-      <text v-if="mutation.error.value" class="error" role="alert">{{ mutation.error.value }}</text>
       <text v-if="storageNotice" class="notice" role="status">{{ storageNotice }}</text>
     </template>
-    <MobileConfirmDialog v-model="confirm" title="删除这份材料？" message="将删除应用内的文字、位置和附件访问权限，无法恢复。已发送给官方的材料或下载副本不会删除。" confirm-text="删除材料" @confirm="remove" />
+    <MobileConfirmDialog v-model="confirm" title="删除这份材料？" message="将删除应用内的文字、位置和附件访问权限，无法恢复。已发送给官方的材料或下载副本不会删除。" confirm-text="删除材料"
+      busy-text="正在删除…" keep-open-on-confirm :busy="mutation.busy.value" @confirm="remove">
+      <text v-if="mutation.error.value" class="error" role="alert">{{ mutation.error.value === unknownErrorMessage ? '暂未确认删除结果，可再次尝试。' : mutation.error.value }}</text>
+    </MobileConfirmDialog>
   </view>
 </template>
 <style scoped>

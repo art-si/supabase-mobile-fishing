@@ -9,8 +9,16 @@ import {
   freshDraft,
   freshSpot,
   validateDraft,
-  validDate
+  validDate,
+  audienceOptions,
+  draftAudience
 } from '../src/domain/rules'
+test('sharing offers current audiences and restores unknown draft scopes privately', () => {
+  assert.deepEqual(audienceOptions.map(option => option.id), ['public', 'private'])
+  assert.equal(draftAudience('public'), 'public')
+  for (const value of ['private', 'friends', '', null, undefined, {}])
+    assert.equal(draftAudience(value), 'private')
+})
 test('phone normalization and invalid input', () => {
   assert.equal(normalizePhone('138 0013 8000'), '+8613800138000')
   assert.equal(normalizePhone('+86 13800138000'), '+8613800138000')

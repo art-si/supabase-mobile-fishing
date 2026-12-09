@@ -51,7 +51,7 @@ Art 提取地点和可核对的标签证据。禁钓信息和证据不足的条�
 - 全国在线识别按位置读取水面、河道中心线和水域名称图层。河道可以用沿线名称标注，湖泊和水库的名称可以位于同一水体的其他图块。系统也在选中的水面或河线上核对高德的自然水域地名，以匹配底图上的当地称呼。点中已绘制水域且各来源都没有名称时显示「未命名水域」，名称服务暂时不可用时显示「水域名称待确认」。无几何数据时可选用查询范围内高德收录的水域地名坐标。[OpenMapTiles 图层定义](https://openmaptiles.org/docs/schema/) · [OpenFreeMap](https://openfreemap.org/)
 - H5 按需读取矢量图块。微信小程序通过已登录的 `amap` 函数查询当前点的岸线和地名，沿用高德静态地图。两端均可复用已有的岸线索引，高德底图使用 GCJ-02，开放地图原始数据使用 WGS84。仓库的武汉局部分片含墨水湖及凤凰湖，保留来源和 ODbL 署名。[Overture 水域数据](https://docs.overturemaps.org/examples/overture-tiles/) · [墨水湖](https://www.openstreetmap.org/relation/6358285) · [凤凰湖](https://www.openstreetmap.org/way/879986063) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
 - 地图随视口自动加载已核实的政府禁钓边界。联网检索已配置时，登录后的武汉覆盖范围会自动查当地政府公告。只有公告明确全水域禁钓、起止日期均可核实且当前有效，才会按已收录的岸线绘制「公告线索」。部分水域需有可核实的官方边界。
-- 将已公开且共享精确位置的钓位设为禁钓后，地图自动在上报点附近生成约 120 米提醒范围。匹配到已收录的岸线时按水面裁切，否则标记为范围待核实。详情可回到原钓位。可钓、私密、好友、隐藏和模糊位置不生成公开围栏。状态修改和删除会随地图下次读取更新。
+- 将已公开且共享精确位置的钓位设为禁钓后，地图自动在上报点附近生成约 120 米提醒范围。匹配到已收录的岸线时按水面裁切，否则标记为范围待核实。详情可回到原钓位。可钓、私密、隐藏和模糊位置不生成公开围栏。状态修改和删除会随地图下次读取更新。
 
 ### 刷新岸线数据
 
@@ -70,7 +70,7 @@ python scripts/build-water-index.py artifacts/china-latest.osm.pbf artifacts/tai
 
 ## 服务配置
 
-钓友集的 `spot-discovery` 和 `water-fence-draft` 先校验登录和业务限制，再调用 Art 的 `ai-service`。所有模型任务跟随 Art 平台租户「业务助手」的供应商、模型、备用模型和生成配置。钓友集负责原文依据、可见性和围栏范围校验。
+钓友集的 `spot-discovery` 先校验登录和业务限制，再调用 Art 的 `ai-service`。所有模型任务跟随 Art 平台租户「业务助手」的供应商、模型、备用模型和生成配置。钓友集负责原文依据、可见性和围栏范围校验。
 
 - 钓友集项目 `jupuypvmgjpnpntfetqv` 的 Vault 保存 `art-ai/fishing-client-token`，由服务端读取。Art 项目 `ckbftoopuyophiebamwy` 的 Vault 在 `art-ai-caller/fishing` 中登记该凭证的 SHA-256 指纹。
 - 公开钓位采集由 `spot-source-sync` 定时读取免费官方 RSS 与地方栏目。`spot-discovery` 的公开目录读取不会触发媒体搜索或模型调用。保留的 Brave 适配器仅供以后取得服务端搜索凭证与留存权限后启用，本轮保持关闭。 [Brave Search API](https://api-dashboard.search.brave.com/api-reference/web/search/get)

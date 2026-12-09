@@ -49,7 +49,7 @@ export async function liveH5Smoke({ page, go, overflow, screenshot, pass, visual
       await page.evaluate(() => window.scrollTo(0, 0))
       pass('public attachment downloads from signed Storage URL')
     }
-  } else await page.getByText('还没有这片水域的故事', { exact: true }).waitFor()
+  } else await page.getByText('暂无鱼情分享', { exact: true }).waitFor()
   pass(`live feed matches the public API (${items.length} records)`)
   const sizes = visual ? [
     ['320', 320, 740], ['375', 375, 812], ['440', 440, 956],

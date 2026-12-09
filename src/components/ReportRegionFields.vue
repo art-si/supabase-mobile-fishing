@@ -8,7 +8,7 @@ import { districtOptions,regionId,regionNames,regionLabel,type RegionNames } fro
 import { canLocateReport, locateReport, type ReportLocation } from '@/platforms/report-location'
 import { useAuthStore } from '@/stores/auth'
 defineOptions({ options:{styleIsolation:'apply-shared'} })
-const props=withDefaults(defineProps<{province:string;city:string;district:string;currentRegion?:RegionNames|null;required?:boolean;disabled?:boolean;errors?:Record<string,string>}>(),{required:false,errors:()=>({})})
+const props=withDefaults(defineProps<{province:string;city:string;district:string;currentRegion?:RegionNames|null;required?:boolean;disabled?:boolean;errors?:Record<string,string>;hint?:string}>(),{required:false,errors:()=>({})})
 const emit=defineEmits<{'update:province':[value:string];'update:city':[value:string];'update:district':[value:string];located:[value:ReportLocation]}>()
 const auth=useAuthStore(), locatedRegion=ref<RegionNames|null>(null), locationFailed=ref(false)
 let request=0
@@ -43,7 +43,7 @@ const selected=computed({get:()=>regionId(props),set:(id:string)=>{
 }})
 </script>
 <template>
- <MobileField field="report-region" label="事发地区" :required="required" :error="errors.province || errors.city || errors.district">
+ <MobileField field="report-region" label="事发地区" :required="required" :error="errors.province || errors.city || errors.district" :hint="hint">
   <MobileCityPicker v-model="selected" :cities="cityOptions" :districts="districtOptions" depth="district" :allow-partial="!required" :current-label="regionLabel(props)" label="选择事发地区" field="report-region" placeholder="选择省、市、区县" :disabled="disabled" :locate="canLocateReport || locatedRegion ? locateCurrentRegion : undefined" locate-label="当前位置" :located-label="locatedLabel" />
  </MobileField>
 </template>

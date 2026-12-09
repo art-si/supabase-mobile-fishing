@@ -14,7 +14,7 @@ defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = withDefaults(defineProps<{
   item: { author: DiscussionPerson | null; created_at: string; body: string; media?: Media[];
     reply_to_id?: string | null; reply_to?: { author: DiscussionPerson | null } | null }
-  replyLabel: string; mediaLabel: string; disabled?: boolean; canReply?: boolean; management?: boolean
+  replyLabel: string; mediaLabel: string; disabled?: boolean; canReply?: boolean; management?: boolean; inactive?: boolean
 }>(), { management: undefined })
 defineEmits<{ reply: [] }>()
 const message = computed(() => {
@@ -45,7 +45,7 @@ const nativeInk = computed(() => {
         </text>
       </MobileAction>
       <text v-else-if="item.body" class="discussion-comment__text" :style="nativeInk">{{ message }}</text>
-      <FishingPhotos v-if="item.media?.length" :media="item.media" :label="mediaLabel" compact />
+      <FishingPhotos v-if="item.media?.length" :media="item.media" :label="mediaLabel" :inactive="inactive" compact />
       <slot />
     </view>
   </view>

@@ -4,7 +4,7 @@ export function privateStorageKey(key: string, userId: string) {
   return (
     key.startsWith(`dyj.live.draft.${userId}.`) ||
     key.startsWith(`dyj.live.draft.guest.`) ||
-    key.startsWith(`dyj.live.chat.${userId}.`) ||
+    key.startsWith(`dyj.live.chat.${userId}.`) || // Erase private data left by installed older versions.
     key === `dyj.live.spot-draft.${userId}` ||
     key === `dyj.live.spot-draft.guest` ||
     key.startsWith('dyj.map.selection.')

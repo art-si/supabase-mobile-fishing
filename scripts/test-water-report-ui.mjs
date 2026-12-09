@@ -9,7 +9,12 @@ assert.ok(['127.0.0.1','localhost'].includes(new URL(base).hostname))
 await mkdir(output,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true})
 const checks=[],errors=[],writes=[],uploads=[],escaped=[]
+const reportDate = '2026-11-19T00:00:00.000Z'
+const isolateRecord = draft => ({ ...draft, observed_at: reportDate, created_at: reportDate, status: 'saved', crs: 'GCJ-02', revision: 1 })
 async function open(mode='success',saved,fromHome=false){
+ let savedReports = mode === 'record-feedback' ? [isolateRecord({ ...saved, id:'33333333-3333-4333-8333-333333333333', location_label:'保留的水域记录' })] : []
+ let saveAttempts = 0, deleteAttempts = 0
+ const saveResponse = Promise.withResolvers(), deleteResponse = Promise.withResolvers()
  const context=await browser.newContext({viewport:{width:375,height:812},locale:'zh-CN',timezoneId:'Asia/Shanghai',reducedMotion:'reduce'})
  await context.addInitScript(({owner,mode,saved})=>{
   if(mode!=='guest')localStorage.setItem('dyj.auth.v1',JSON.stringify({type:'object',data:{access_token:'water-report-ui-contract',refresh_token:'fixture',expires_at:Date.now()/1000+3600,user:{id:owner}}}))
@@ -45,8 +50,33 @@ async function open(mode='success',saved,fromHome=false){
    const asset={id,path:`${owner}/${id}.${kind==='video'?'mp4':'jpg'}`,kind,width:kind==='video'?960:64,height:kind==='video'?540:64,duration:kind==='video'?5:undefined,size:1000}
    uploads.push(asset);return reply(asset)
   }
-  if(url.pathname.endsWith('fishing_read'))return reply({items:[],next:null})
-  if(url.pathname.endsWith('fishing_write')){writes.push(request.postDataJSON());return reply({})}
+  if(url.pathname.endsWith('fishing_read'))return reply({items:savedReports,next:null})
+  if(url.pathname.endsWith('fishing_write')){
+   const operation = request.postDataJSON()
+   writes.push(operation)
+   if (mode === 'record-feedback' && operation.action === 'save_water_report') {
+    if (++saveAttempts === 1) {
+     await saveResponse.promise
+     return reply({ code: 'FIXTURE_WRITE_FAILURE' }, 500)
+    }
+    const record = isolateRecord(saved)
+    savedReports = [record, ...savedReports]
+    return reply(record)
+   }
+   if (mode === 'record-feedback' && operation.action === 'update_water_report') {
+    const record = { ...isolateRecord(saved), description: operation.payload.description, revision: 2 }
+    savedReports = savedReports.map(item=>item.id===record.id ? record : item)
+    return reply(record)
+   }
+   if (mode === 'record-feedback' && operation.action === 'delete_water_report') {
+    if (++deleteAttempts === 1) {
+     await deleteResponse.promise
+     return reply({ code: 'FIXTURE_WRITE_FAILURE' }, 500)
+    }
+    savedReports = savedReports.filter(record => record.id !== operation.payload.id)
+   }
+   return reply({})
+  }
   return reply({items:[]})
  })
  const page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message))
@@ -58,7 +88,7 @@ async function open(mode='success',saved,fromHome=false){
   assert.equal(await page.getByRole('link',{name:'举报',exact:true}).getAttribute('aria-current'),'page')
  }
  await page.locator('#report-region').waitFor()
- return{context,page}
+ return{context,page,finishSave:saveResponse.resolve,finishDelete:deleteResponse.resolve}
 }
 async function chooseDistrict(page,name){
  await page.locator('#report-region').click()
@@ -105,6 +135,9 @@ try{
  await page.getByRole('textbox',{name:'现场情况'}).fill('测试保存必须有水域坐标')
  await page.getByRole('button',{name:'上报',exact:true}).click()
  await page.getByText('请选择事发水域，获取经纬度',{exact:true}).waitFor()
+ await page.waitForFunction(() => document.getElementById('report-map-group').contains(document.activeElement))
+ assert.equal(await page.getByRole('textbox',{name:'现场情况'}).inputValue(),'测试保存必须有水域坐标')
+ await page.screenshot({path:`${output}/report-invalid-location.png`})
  assert.equal(writes.length,0)
  assert.equal(await page.getByRole('dialog',{name:'选择举报机构'}).count(),0)
  async function chooseWater(name,longitude,latitude){
@@ -277,7 +310,55 @@ try{
  assert.ok(!(await page.locator('#report-time-time').innerText()).includes('08:00') || now.slice(11)==='08:00')
  await session.context.close()
  checks.push('an empty auto-saved draft refreshes old region, location and time on re-entry')
- assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);assert.deepEqual(escaped,[])
+ assert.deepEqual(writes,[])
+ session = await open('record-feedback', { ...saved, longitude: 113.02, latitude: 28.1 })
+ page = session.page
+ const reportSubmit = page.getByRole('button',{name:'上报',exact:true})
+ await reportSubmit.click()
+ const savingButton = page.getByRole('button',{name:'正在保存材料…',exact:true})
+ await savingButton.waitFor()
+ assert.ok(await savingButton.isDisabled())
+ session.finishSave()
+ const saveFailure = page.getByText('服务暂时不可用，请稍后重试',{exact:true})
+ await saveFailure.waitFor()
+ assert.ok(await saveFailure.evaluate(node=>node.closest('[role="alert"]')?.previousElementSibling?.textContent?.includes('上报')))
+ assert.equal(await page.getByRole('textbox',{name:'现场情况'}).inputValue(),saved.description)
+ await page.getByRole('button',{name:'我的上报记录',exact:true}).click()
+ await page.getByText('保留的水域记录',{exact:true}).waitFor()
+ assert.equal(await saveFailure.count(),0)
+ await page.getByRole('button',{name:'发布上报',exact:true}).click()
+ await page.getByRole('button',{name:'上报',exact:true}).click()
+ await page.getByRole('button',{name:'返回上报记录',exact:true}).waitFor()
+ await page.keyboard.press('Escape')
+ await page.getByRole('button',{name:'返回上报记录',exact:true}).click()
+ const row = page.locator('.report-records__item').filter({hasText:saved.location_label})
+ await row.getByRole('button',{name:'编辑材料',exact:true}).click()
+ await page.getByRole('textbox',{name:'现场情况'}).fill('复核后补充的现场情况')
+ await reportSubmit.click()
+ await page.getByText('复核后补充的现场情况',{exact:true}).waitFor()
+ await page.keyboard.press('Escape')
+ await page.getByRole('button',{name:'返回上报记录',exact:true}).click()
+ await row.getByText('复核后补充的现场情况',{exact:true}).waitFor()
+ await row.getByRole('button',{name:'删除材料',exact:true}).click()
+ const deleteDialog=page.getByRole('alertdialog',{name:'删除这份材料？'})
+ await deleteDialog.getByRole('button',{name:'删除材料',exact:true}).click()
+ const deletingButton = deleteDialog.getByRole('button',{name:'正在删除…',exact:true})
+ await deletingButton.waitFor()
+ assert.ok(await deletingButton.isDisabled())
+ assert.equal(await row.count(),1)
+ session.finishDelete()
+ await deleteDialog.getByText('服务暂时不可用，请稍后重试',{exact:true}).waitFor()
+ assert.equal(await row.count(),1)
+ await deleteDialog.getByRole('button',{name:'删除材料',exact:true}).click()
+ await row.waitFor({state:'detached'})
+ await deleteDialog.waitFor({state:'hidden'})
+ await page.getByText('保留的水域记录',{exact:true}).waitFor()
+ await page.screenshot({path:`${output}/record-after-delete.png`})
+ assert.deepEqual(writes.map(write=>write.action),['save_water_report','save_water_report','update_water_report','delete_water_report','delete_water_report'])
+ assert.equal(writes[0].payload.id,writes[1].payload.id)
+ await session.context.close()
+ checks.push('report save failure is local to the form, the draft can be retried, the edited item is visible in the list, and delete can be retried')
+ assert.deepEqual(errors,[]);assert.deepEqual(escaped,[])
  await writeFile(`${output}/result.json`,JSON.stringify({passed:true,checks,errors,uploads:uploads.length,writes:writes.length,boundary:'Isolated GPS/API fixtures; actual browser photo/video decoding and interactions. No real GPS, cloud upload, report write, delivery or phone call.'},null,2))
  console.log(JSON.stringify({checks,errors},null,2))
 }finally{await browser.close()}

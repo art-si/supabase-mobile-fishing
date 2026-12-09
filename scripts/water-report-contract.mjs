@@ -94,7 +94,7 @@ export async function waterReportContract({
         return reply({ items: uid === owner && record ? [record] : [] })
       }
       if (body.action === 'profile')
-        return reply({ profile, posts: [], friend: false, following: false, blocked: false })
+        return reply({ profile, posts: [], following: false, blocked: false })
       if (['feed', 'spots'].includes(body.action)) return reply({ items: [], next: null })
       return reply({ message: 'NOT_FOUND' }, 404)
     }
@@ -128,7 +128,7 @@ export async function waterReportContract({
   await visible('中国渔政举报受理平台')
   assert.equal(await page.locator('input[aria-label="现场情况"]').count(), 0)
   pass('guest can find sourced nationwide channels without starting a private report')
-  await button('手机号登录').click()
+  await button('登录后保存材料').click()
   await fill('手机号码', '13800138000')
   const loginConsent = page.getByRole('checkbox', { name: '同意用户协议与隐私说明' })
   if ((await loginConsent.getAttribute('aria-checked')) !== 'true') await loginConsent.click()
@@ -171,8 +171,8 @@ export async function waterReportContract({
   await button('上报').click()
   await visible('到官方渠道完成上报')
   const agencies=page.getByRole('dialog',{name:'选择举报机构',exact:true})
-  await agencies.getByRole('button',{name:/中国渔政举报受理平台.*010-59191110/}).waitFor()
   await agencies.getByRole('button',{name:/阳新县涉渔举报.*0714-3503111/}).waitFor()
+  assert.equal(await agencies.getByRole('button',{name:/中国渔政举报受理平台/}).count(),0)
   await agencies.getByRole('button',{name:'关闭机构选择',exact:true}).click()
   await agencies.waitFor({state:'hidden'})
   assert.equal(uploads,3)

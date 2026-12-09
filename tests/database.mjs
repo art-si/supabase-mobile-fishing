@@ -8,9 +8,7 @@ import { zoneChecks } from './zones.mjs'
 import { zoneFeedbackChecks } from './zone-feedback.mjs'
 import { mapSpotChecks } from './map-spots.mjs'
 import { contentReportChecks } from './content-reports.mjs'
-import { chatAttachmentChecks } from './chat-attachments.mjs'
 import { accountLoginLimitChecks } from './account-login-limits.mjs'
-import { realtimeChecks } from './realtime.mjs'
 import { tripCatchChecks } from './trip-catches.mjs'
 import { commentChecks } from './comments.mjs'
 import { commentModerationChecks } from './comment-moderation.mjs'
@@ -27,11 +25,13 @@ import { spotPublicationChecks } from './spot-publication.mjs'
 import { spotFishingChecks } from './spot-fishing.mjs'
 import { spotDistanceChecks } from './spot-distance.mjs'
 import { spotDiscussionMediaChecks } from './spot-discussion-media.mjs'
+import { backendCleanupChecks } from './backend-cleanup.mjs'
 let publicationMigration, spotPublicationMigration, spotFishingMigration, communityPublicationMigration
 let discoveryMigration, automaticFencesMigration
 let spotProhibitionMigration
 let retireChatMigration, spotCommunityMigration, spotDiscussionMigration, spotReplyMigration
 let discussionLikesMigration
+let backendCleanupMigration
 const db = new PGlite()
 const alice = '11111111-1111-4111-8111-111111111111',
   bob = '22222222-2222-4222-8222-222222222222',
@@ -78,6 +78,10 @@ for (const file of (await readdir(new URL('../supabase/migrations/', import.meta
   // Function upgrades compare the previous definition with LF line breaks.
   const migration = (await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'))
     .replace(/\r\n/g, '\n')
+  if (file.endsWith('_fishing_remove_retired_backend.sql')) {
+    backendCleanupMigration = migration
+    continue
+  }
   if (file.endsWith('_fishing_spot_prohibition_guard.sql')) {
     spotProhibitionMigration = migration
     continue
@@ -301,52 +305,6 @@ try {
   )
   await write(alice, 'save_trip', { ...base, id: trip })
   check((await read(bob, 'library', {})).trips.length === 0, 'trip is owner-only')
-  await rejects(
-    () => write(alice, 'conversation', { id: bob }),
-    /NOT_FRIENDS/,
-    'non-friends cannot create a conversation'
-  )
-  await write(alice, 'friend_request', { id: bob, note: '交流鱼情' })
-  await write(bob, 'friend_request', { id: alice, note: '你好' })
-  const requests = (await read(bob, 'social', {})).requests
-  check(requests.length === 1, 'crossed friend requests share a single pending pair')
-  await rejects(
-    () => write(eve, 'friend_respond', { id: requests[0].id, accept: true }),
-    /FORBIDDEN/,
-    'third party cannot accept a friend request'
-  )
-  await write(bob, 'friend_respond', { id: requests[0].id, accept: true })
-  const conversation = await write(alice, 'conversation', { id: bob })
-  check(
-    conversation === (await write(bob, 'conversation', { id: alice })),
-    'two users get the same canonical conversation'
-  )
-  const msg = {
-    conversation_id: conversation,
-    client_id: 'd1111111-1111-4111-8111-111111111111',
-    body: '明天去水边吗？'
-  }
-  const first = await write(alice, 'send_message', msg),
-    duplicate = await write(alice, 'send_message', msg)
-  check(
-    first.id === duplicate.id && first.sequence === 1,
-    'retry keeps the same message and sequence'
-  )
-  await rejects(
-    () => read(eve, 'messages', { id: conversation }),
-    /FORBIDDEN/,
-    'nonmember cannot read message RPC'
-  )
-  check(
-    (await as(eve, () => db.query('select * from public.messages'))).rows.length === 0,
-    'nonmember cannot bypass message RLS'
-  )
-  await write(bob, 'read_conversation', { id: conversation, sequence: 9999 })
-  await write(bob, 'read_conversation', { id: conversation, sequence: 0 })
-  check(
-    (await read(bob, 'social', {})).conversations[0].unread === 0,
-    'read cursor is monotone and clamped to persisted sequence'
-  )
   await write(alice, 'save_spot', {
     id: spot,
     name: '私人草窝',
@@ -399,25 +357,12 @@ try {
     'public parent authorizes private-bucket media read'
   )
   await write(alice, 'block', { id: bob, enabled: true })
-  await rejects(
-    () => write(bob, 'send_message', { ...msg, client_id: 'd2222222-2222-4222-8222-222222222222' }),
-    /NOT_FRIENDS/,
-    'blocking immediately stops new messages'
-  )
-  check(
-    (await read(bob, 'messages', { id: conversation })).length === 1,
-    'existing members retain authorized history after block'
-  )
   check(
     (await as(bob, () => db.query('select * from storage.objects'))).rows.length === 0,
     'block also revokes new media access'
   )
   check((await read(bob, 'feed', {})).items.length === 0, 'block removes author content from feed')
   await write(alice, 'block', { id: bob, enabled: false })
-  check(
-    (await read(alice, 'social', {})).friends.length === 0,
-    'unblocking does not silently restore friendship'
-  )
   await write(alice, 'delete_content', { id: shared.id, type: 'post' })
   check(
     (await read(null, 'feed', {})).items.length === 0,
@@ -431,26 +376,6 @@ try {
     "select tablename from pg_tables where schemaname='public' and not rowsecurity"
   )
   check(exposed.rows.length === 0, 'all public business tables enable RLS')
-  await db.query(
-    "insert into public.messages(conversation_id,sender_id,client_id,sequence,body) select $1::uuid,$2::uuid,gen_random_uuid(),n,'history' from generate_series(2,106)n",
-    [conversation, alice]
-  )
-  await db.query('update public.conversations set next_sequence=106 where id=$1', [conversation])
-  const recent = await read(bob, 'messages', { id: conversation })
-  check(
-    recent.length === 100 && recent[0].sequence === 7 && recent.at(-1).sequence === 106,
-    'initial conversation loads the latest page, not the oldest page'
-  )
-  const older = await read(bob, 'messages', { id: conversation, before: 7 })
-  check(
-    older.length === 6 && older[0].sequence === 1 && older.at(-1).sequence === 6,
-    'older message pages preserve stable sequence order'
-  )
-  const incremental = await read(bob, 'messages', { id: conversation, after: 104 })
-  check(
-    incremental.length === 2 && incremental[0].sequence === 105,
-    'foreground catch-up returns only newer messages'
-  )
   await db.query(
     'insert into public.media_assets(owner_id,path,width,height,trip_id) values($1,$2,100,100,$3)',
     [alice, `${alice}/trip.jpg`, trip]
@@ -512,6 +437,8 @@ try {
     'expired map quota is cleaned and recovers'
   )
   await moderationChecks({ db, as, rpc, read, write, check, rejects, alice, bob, eve, base })
+  // Stage historical privacy/review migrations against legacy records, then apply
+  // retirement and verify the current schema in backendCleanupChecks below.
   await contentReportChecks({ db, as, rpc, read, write, check, rejects, alice, bob, eve, base })
   await authorChecks({ db, as, read, write, check, rejects, alice, bob, eve, base })
   await compositionChecks({ db, as, read, write, check, rejects, alice, bob, eve, base })
@@ -523,8 +450,6 @@ try {
   await zoneChecks({ db, as, check, rejects, alice, bob, eve })
   await zoneFeedbackChecks({ db, as, check, rejects, alice })
   await mapSpotChecks({ db, as, check, rejects, alice, bob })
-  await chatAttachmentChecks({ db, as, read, write, check, rejects, alice, bob, eve, base })
-  await realtimeChecks({ db, as, read, write, check, rejects, alice, bob, eve })
   await notificationChecks({ db, as, rpc, read, write, check, rejects, base })
   await contentUpdateChecks({ db, as, rpc, read, write, check, rejects, base })
   await catchMeasurementChecks({ db, as, rpc, read, write, check, rejects, base })
@@ -541,23 +466,7 @@ try {
   await db.exec(discoveryMigration)
   await spotDistanceChecks({ db, read, check, rejects })
   await profileAvatarChecks({ db, as, read, write, check, rejects, base })
-  const archivedMedia = (await db.query(
-    'select id, owner_id, path from public.media_assets where message_id is not null limit 1'
-  )).rows[0]
-  const existingRows = (await db.query('select count(*)::int as count from public.messages')).rows[0].count
-  check(Boolean(retireChatMigration) && existingRows > 0 && !!archivedMedia, 'chat retirement starts with stored history')
   await db.exec(retireChatMigration)
-  for (const action of ['people', 'social', 'messages', 'message_content'])
-    await rejects(() => read(alice, action), /INVALID_INPUT/, `retired read ${action} is denied`)
-  for (const action of ['friend_request', 'friend_respond', 'unfriend', 'conversation', 'send_message', 'read_conversation'])
-    await rejects(() => write(alice, action, { id: bob }), /INVALID_INPUT/, `retired action ${action} is denied`)
-  for (const table of ['messages', 'conversations', 'conversation_members', 'friend_requests', 'friendships'])
-    await rejects(() => as(alice, () => db.query(`select 1 from public.${table} limit 1`)), /permission denied/, `retired table ${table} is private`)
-  check((await db.query('select count(*)::int as count from public.messages')).rows[0].count === existingRows,
-    'retirement preserves existing message rows')
-  check((await as(archivedMedia.owner_id, () => db.query('select 1 from storage.objects where name=$1', [archivedMedia.path]))).rows.length === 0,
-    'existing chat media cannot be signed through Storage as the former uploader')
-  check(Array.isArray((await read(alice, 'water_reports')).items), 'private water reports remain readable')
   // This upgrade uses the spot status column and fence functions installed by the staged checks above.
   await db.exec(spotCommunityMigration)
   await db.exec(spotDiscussionMigration)
@@ -607,6 +516,7 @@ try {
   await db.exec(spotProhibitionMigration)
   check(typeof (await db.query("select (public.fishing_spot_creation_check(114.3,30.5)->>'blocked')::boolean as blocked")).rows[0].blocked === 'boolean',
     'current prohibition guard installs after the historical publication checks')
+  await backendCleanupChecks({ db, as, read, write, check, rejects, alice, bob, base, migration: backendCleanupMigration })
   console.log(
     `\n${assertions} database checks passed (PGlite PostgreSQL; not a hosted Supabase integration test).`
   )

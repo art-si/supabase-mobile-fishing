@@ -8,7 +8,7 @@ const reportOnly = args.includes('--report-only')
 const baseline = args.includes('--baseline')
 const directory = args.includes('--x')
   ? JSON.parse(readFileSync(resolve(applicationRoot, 'dist/uni-app-x/mp-weixin-last-build.json'), 'utf8')).directory
-  : resolve(applicationRoot, 'dist/build/mp-weixin')
+  : resolve(applicationRoot, process.env.UNI_OUTPUT_DIR || 'dist/build/mp-weixin')
 const source = JSON.parse(readFileSync(resolve(applicationRoot, 'src/pages.json'), 'utf8'))
 const result = auditMiniapp(readBuildFiles(directory), source)
 const artifacts = resolve(applicationRoot, 'artifacts/miniapp-package')

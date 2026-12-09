@@ -39,6 +39,11 @@ const post = { id: randomUUID(), author: owner, title: '东岸鱼情', body: '�
   like_count:postLikers.length, comment_count:3, liked:true, saved:false, location_label:'' }
 let nextReads = 0, uploads = 0
 let failLikes = false
+let photoSignatures = 0, denyPhotoSignature = false
+let heldPhotoSignature
+const expiredPhotoTokens = new Set()
+const expireFirstPhotoToken = new Set()
+const photoTokens = new Map()
 const submissions = []
 const browser = await chromium.launch({ channel: 'chrome' })
 let page
@@ -62,8 +67,20 @@ try {
       return route.fulfill({ json: uploaded })
     }
     if (path.includes('/storage/v1/object/sign/')) {
-      if (route.request().method() === 'POST') return route.fulfill({ json: { signedURL: '/object/sign/fishing-media/' + uploaded.path + '?token=fixture' } })
-      return route.fulfill({ body: photoBytes, contentType: 'image/webp' })
+      if (route.request().method() === 'POST') {
+        if (heldPhotoSignature) {
+          const hold = heldPhotoSignature
+          heldPhotoSignature = undefined
+          await hold
+        }
+        if (denyPhotoSignature) return route.fulfill({ status: 403, json: { message: 'fixture denied' } })
+        const token = 'fixture-' + ++photoSignatures
+        photoTokens.set(path, token)
+        if (expireFirstPhotoToken.delete(path)) expiredPhotoTokens.add(token)
+        return route.fulfill({ json: { signedURL: path.slice('/storage/v1'.length) + '?token=' + token } })
+      }
+      if (expiredPhotoTokens.has(url.searchParams.get('token'))) return route.fulfill({ status: 403 })
+      return route.fulfill({ body: photoBytes, contentType: 'image/webp', headers: { 'cache-control': 'no-store' } })
     }
     if (path.endsWith('/fishing_read')) {
       const {action,payload}=route.request().postDataJSON()
@@ -214,8 +231,29 @@ try {
   assert.equal(submissions[1].reply_to_id, first.id)
   assert.deepEqual(submissions[1].media,[{id:uploaded.id}])
   const preview = sheet.getByRole('button', { name: '评论图片，查看大图，第1项' })
+  await preview.waitFor()
+  const initialSignatures = photoSignatures
   await preview.click()
   const viewer = page.getByRole('dialog', { name: '预览评论图片' })
+  const fullPhoto = viewer.getByRole('img', { name: '第 1 张评论图片' })
+  await fullPhoto.waitFor()
+  assert.equal(photoSignatures, initialSignatures, 'a fresh thumbnail URL is reused')
+  const initialUrl = await fullPhoto.getAttribute('src')
+  await viewer.getByRole('button', { name: '关闭预览' }).click()
+  await viewer.waitFor({ state: 'hidden' })
+  assert.equal(await preview.evaluate(el => document.activeElement === el), true, 'focus returns to the image')
+  expiredPhotoTokens.add(new URL(initialUrl).searchParams.get('token'))
+  await page.clock.setFixedTime(new Date(Date.now() + 65000))
+  denyPhotoSignature = true
+  await preview.click()
+  await sheet.getByRole('alert').filter({ hasText: '图片预览失败，再次点击图片重试。' }).waitFor()
+  assert.equal(await viewer.isVisible(), false, 'a denied signature stays in the comment sheet')
+  denyPhotoSignature = false
+  await preview.click()
+  await fullPhoto.waitFor()
+  assert.equal(photoSignatures, initialSignatures + 1, 'preview refreshes the expired URL on retry')
+  assert.notEqual(await fullPhoto.getAttribute('src'), initialUrl)
+  await page.screenshot({path:output+'/preview-refreshed.png'})
   await viewer.getByRole('button', { name: '关闭预览' }).click()
   await viewer.waitFor({ state: 'hidden' })
   await page.screenshot({path:output+'/sent.png'})
@@ -224,6 +262,99 @@ try {
   assert.equal(nextReads,1)
   await sheet.getByRole('button', { name: '关闭钓位评论' }).click()
   await sheet.waitFor({ state:'hidden' })
+  const reopeningSignature = page.waitForResponse(reply => reply.url().includes('/storage/v1/object/sign/') && reply.request().method() === 'POST')
+  await page.getByRole('button', { name: '查看评论：' + spot.name }).click()
+  await reopeningSignature
+  await preview.waitFor()
+  await page.clock.setFixedTime(new Date((await page.evaluate(() => Date.now())) + 65000))
+  const response = Promise.withResolvers()
+  heldPhotoSignature = response.promise
+  const signing = page.waitForRequest(req => req.url().includes('/storage/v1/object/sign/') && req.method() === 'POST')
+  await preview.click()
+  const pendingSignature = await signing
+  await sheet.getByRole('status').filter({ hasText: '正在打开图片…' }).waitFor()
+  await sheet.getByRole('button', { name: '关闭钓位评论' }).click()
+  await sheet.waitFor({ state:'hidden' })
+  await page.getByRole('button', { name: '查看评论：' + spot.name }).click()
+  await sheet.waitFor()
+  const lateSignature = page.waitForResponse(reply => reply.request() === pendingSignature)
+  response.resolve()
+  await lateSignature
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  assert.equal(await viewer.isVisible(), false, 'a late signature cannot reopen a preview after the sheet was closed')
+  await sheet.getByRole('button', { name: '关闭钓位评论' }).click()
+  await sheet.waitFor({ state:'hidden' })
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await setH5TextScale(page, 24)
+  const fishingGallery = rows[2]
+  fishingGallery.media = Array.from({ length: 3 }, () => {
+    const id = randomUUID()
+    return { ...uploaded, id, path: owner.id + '/' + id + '.jpg' }
+  })
+  const secondPhotoPath = '/storage/v1/object/sign/fishing-media/' + fishingGallery.media[1].path
+  const thirdPhotoPath = '/storage/v1/object/sign/fishing-media/' + fishingGallery.media[2].path
+  expireFirstPhotoToken.add(secondPhotoPath)
+  expireFirstPhotoToken.add(thirdPhotoPath)
+  await page.getByRole('button', { name: '查看评论：' + spot.name }).click()
+  const galleryRow = sheet.locator('.discussion-comment').filter({ hasText: fishingGallery.body })
+  await galleryRow.getByRole('button', { name: '评论图片，查看大图，第1项' }).click()
+  await fullPhoto.waitFor()
+  const firstGalleryUrl = await fullPhoto.getAttribute('src')
+  const expiredSecond = photoTokens.get(secondPhotoPath)
+  const expiredThird = photoTokens.get(thirdPhotoPath)
+  assert.ok(expiredSecond && expiredThird)
+  await page.clock.setFixedTime(new Date((await page.evaluate(() => Date.now())) + 65000))
+  await viewer.getByRole('button', { name: '下一张' }).click()
+  await viewer.getByRole('alert').filter({ hasText: '图片加载失败' }).waitFor()
+  const signaturesBeforeSlideRetry = photoSignatures
+  const retrySlide = viewer.getByRole('button', { name: '重试加载' })
+  await page.screenshot({ path: output + '/preview-slide-expired-dark-320.png' })
+  denyPhotoSignature = true
+  const denied = page.waitForResponse(reply => new URL(reply.url()).pathname === secondPhotoPath && reply.status() === 403)
+  await retrySlide.click()
+  await denied
+  await viewer.getByRole('alert').filter({ hasText: '图片加载失败' }).waitFor()
+  await page.waitForFunction(() => document.activeElement?.textContent?.trim() === '重试加载')
+  assert.equal(await viewer.isVisible(), true)
+  denyPhotoSignature = false
+  const releaseSlide = Promise.withResolvers()
+  heldPhotoSignature = releaseSlide.promise
+  const secondRetry = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === secondPhotoPath)
+  await retrySlide.click()
+  const pendingSecond = await secondRetry
+  await viewer.getByRole('status').filter({ hasText: '正在重新加载…' }).waitFor()
+  assert.equal(await retrySlide.isDisabled(), true)
+  await page.screenshot({ path: output + '/preview-slide-refreshing-dark-320.png' })
+  await viewer.getByRole('button', { name: '下一张' }).click()
+  await viewer.getByRole('alert').filter({ hasText: '图片加载失败' }).waitFor()
+  assert.equal(await retrySlide.isEnabled(), true, 'a previous slide does not block retry on the current slide')
+  await retrySlide.click()
+  const thirdImage = viewer.getByRole('img', { name: '第 3 张评论图片' })
+  await thirdImage.waitFor()
+  await page.waitForFunction(() => document.activeElement?.classList.contains('mobile-image-viewer__stage'))
+  assert.equal(photoSignatures, signaturesBeforeSlideRetry + 1, 'only the current slide is signed again')
+  assert.notEqual(photoTokens.get(thirdPhotoPath), expiredThird)
+  const lateSecond = page.waitForResponse(reply => reply.request() === pendingSecond)
+  releaseSlide.resolve()
+  await lateSecond
+  assert.equal(await thirdImage.isVisible(), true, 'a late signature does not change the current slide')
+  await page.screenshot({ path: output + '/preview-slide-recovered-dark-320.png' })
+  await viewer.getByRole('button', { name: '上一张' }).click()
+  await viewer.getByRole('alert').filter({ hasText: '图片加载失败' }).waitFor()
+  await retrySlide.click()
+  const secondImage = viewer.getByRole('img', { name: '第 2 张评论图片' })
+  await secondImage.waitFor()
+  assert.notEqual(photoTokens.get(secondPhotoPath), expiredSecond)
+  await viewer.getByRole('button', { name: '上一张' }).click()
+  await fullPhoto.waitFor()
+  assert.equal(await fullPhoto.getAttribute('src'), firstGalleryUrl, 'the previous slide keeps its source')
+  await viewer.getByRole('button', { name: '关闭预览' }).click()
+  await sheet.getByRole('button', { name: '关闭钓位评论' }).click()
+  await sheet.waitFor({ state:'hidden' })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.emulateMedia({ colorScheme: 'light' })
+  await setH5TextScale(page, 16)
   failLikes=true
   await page.goto(base+'/#/pages/post/detail?id='+post.id)
   const feed=page.locator('#comments')
@@ -284,7 +415,7 @@ try {
     assert.ok(positions.every(row => row.aligned), label + ' medal alignment ' + JSON.stringify(positions.find(row => !row.aligned)))
     await page.screenshot({path:output+'/ranking-'+label+'.png'})
   }
-  console.log('PASS H5 discussion, photos, replies, paging, focus visibility across seven composer viewports, and leading rank medals')
+  console.log('PASS H5 discussion, photo link expiry and retry, replies, paging, focus visibility across seven composer viewports, and leading rank medals')
 } catch (error) {
   if (page) {
     await page.screenshot({ path: output + '/failure.png' })

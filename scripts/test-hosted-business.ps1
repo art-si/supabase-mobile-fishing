@@ -2,7 +2,7 @@
 # Admin credentials stay in this PowerShell process; business requests use real user tokens.
 # The ignored journal records only exact test identities, never credentials or private bodies.
 [CmdletBinding()]
-param([ValidateSet('h5-amap','avatar','spot-discussion','h5-spot-photos','video','all','core','private-core','social','report','orientation','photo-capacity','photo-guard','h5-large-photo','h5-media','h5-social','h5-chat-attachments','h5-realtime','h5-zones','h5-trip-catches','h5-comments','h5-comment-moderation','h5-notifications','h5-composition','h5-content-updates','h5-report','h5-report-manual')][string]$Suite='all', [string]$CleanupRun, [switch]$SessionsRevoked)
+param([ValidateSet('h5-amap','avatar','spot-discussion','video','all','core','private-core','report','orientation','photo-capacity','photo-guard','h5-large-photo','h5-media','h5-zones','h5-trip-catches','h5-comments','h5-composition','h5-report','h5-report-manual')][string]$Suite='all', [string]$CleanupRun, [switch]$SessionsRevoked)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $fishingRoot = Split-Path -Parent $PSScriptRoot
@@ -64,7 +64,6 @@ if ($CleanupRun) {
   $previous=Get-Content -LiteralPath $journalPath -Raw | ConvertFrom-Json
   if ($previous.project -ne $projectRef -or $previous.run -ne $runId -or $previous.state -ne 'cleanup-required') { throw 'Journal is not a pending cleanup for this project/run' }
   if ($previous.suite) { $Suite=$previous.suite }
-  if ($previous.fixture) { $commentFixture=$previous.fixture }
   $accounts=@($previous.identities | ForEach-Object {
     if ($_.label -notin @('a','b','outsider') -or $_.email -ne "dyj-accept-$runId-$($_.label)@example.invalid") { throw 'Unexpected journal identity' }
     @{label=$_.label;email=$_.email;id=$_.id;cleaned=$_.cleaned;password=$null;token=$null}
@@ -76,10 +75,6 @@ function Save-Journal([string]$State) {
   $journal=@{ project=$projectRef; run=$runId; suite=$Suite; state=$State; checked=@($checks.ToArray()); identities=@($accounts | ForEach-Object {
       @{ label=$_.label; email=$_.email; id=$_.id; cleaned=$_.cleaned }
     }) }
-  if ($Suite -in @('h5-spot-photos','h5-comment-moderation','h5-notifications','h5-content-updates') -and $commentFixture) {
-    $journal.fixture=@{post=$commentFixture.post;root=$commentFixture.root;reply=$commentFixture.reply;spot=$commentFixture.spot}
-    $journal.needs_audit_readback=$true
-  }
   $journal | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $journalPath -Encoding utf8
 }
 function Check([bool]$Condition, [string]$Label) {
@@ -198,21 +193,6 @@ function New-CapacityPhoto([int]$Width, [int]$Height) {
 function Sign-Photo($Account, [string]$Path) {
   return Call-Api POST "/storage/v1/object/sign/fishing-media/$Path" @{expiresIn=60} $Account.token
 }
-function Publish-IsolatedCardFixture($Account, [ValidateSet('posts','fishing_spots')][string]$Table, [string]$Id) {
-  # Fixture setup only, not moderation acceptance. Do not grant anyone a moderator
-  # role or publish to the public audience. Both owner and exact row are checked.
-  if ($Suite -notin @('h5-chat-attachments','h5-comment-moderation','h5-notifications','h5-content-updates') -or ($Suite -in @('h5-comment-moderation','h5-notifications','h5-content-updates') -and $Table -ne 'posts') -or $Id -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') { throw 'Invalid card fixture scope' }
-  $owner=Require-Ok (Call-Api GET "/auth/v1/admin/users/$($Account.id)" -Admin) 'card fixture ownership'
-  if ($owner.email -ne $Account.email -or $owner.app_metadata.fishing_acceptance_run -ne $runId) { throw 'Card fixture ownership mismatch' }
-  $target="/rest/v1/$($Table)?id=eq.$Id&author_id=eq.$($Account.id)&audience=eq.friends"
-  $before=@(Require-Ok (Call-Api GET ($target+'&select=id,status,audience') -Admin) 'card fixture read')
-  if ($before.Count -ne 1 -or $before[0].status -ne 'pending') { throw 'Card fixture is not the expected pending friends-only row' }
-  $null=Require-Ok (Call-Api PATCH ($target+'&status=eq.pending') @{status='published'} -Admin) 'card fixture status setup'
-  $after=@(Require-Ok (Call-Api GET ($target+'&select=id,status,audience') -Admin) 'card fixture status readback')
-  Check ($after.Count -eq 1 -and $after[0].status -eq 'published' -and $after[0].audience -eq 'friends') "isolated friends-only $Table card fixture prepared"
-}
-Save-Journal 'planned'
-$failure = $null
 try {
   if ($CleanupRun) { throw 'RECOVERY_ONLY_PREVIOUS_RUN_INCOMPLETE' }
   foreach ($account in $accounts) {
@@ -336,7 +316,7 @@ try {
       Check ($download.status -eq 200 -and $download.bytes[0] -eq 255 -and $download.bytes[1] -eq 216) "hosted $($width)x$height JPEG is actually stored and downloadable"
     }
   }
-  if ($Suite -in @('h5-amap','h5-spot-photos','h5-large-photo','h5-media','h5-social','h5-chat-attachments','h5-realtime','h5-zones','h5-trip-catches','h5-comments','h5-comment-moderation','h5-notifications','h5-composition','h5-content-updates','h5-report','h5-report-manual')) {
+  if ($Suite -in @('h5-amap','h5-large-photo','h5-media','h5-zones','h5-trip-catches','h5-comments','h5-composition','h5-report','h5-report-manual')) {
     if ($Suite -eq 'h5-amap') {
       # Reuse the same proxy-aware transport as hosted acceptance. Playwright's
       # standalone APIRequestContext does not inherit the browser's Windows proxy.
@@ -348,68 +328,6 @@ try {
       Check (@($riverNames.items | Where-Object { $_.name -eq '东荆河' -and $_.flowing }).Count -gt 0) 'Real AMap water lookup returns the on-map river name'
       $pinPreview = Require-Ok (Call-Api POST '/functions/v1/amap' @{action='preview';longitude=114.151786;latitude=30.445221;hideMarker=$true} $a.token) 'map image for a prohibition pin'
       Check ($pinPreview.precision -eq 'exact' -and $pinPreview.width -eq 640 -and $pinPreview.image -match '^data:image/') 'The hosted map returns an exact base image for the shared pin'
-    }
-    $conversationId=$null
-    $cardFixtures=$null
-    if ($Suite -in @('h5-spot-photos','h5-social','h5-chat-attachments','h5-realtime','h5-comment-moderation','h5-notifications','h5-content-updates')) {
-      $null=Success $b write update_profile @{nickname='界面验收钓友B';city='苏州';bio='临时测试账号';method='台钓'}
-      $null=Success $a write friend_request @{id=$b.id;note='临时界面验收'}
-      $social=Success $b read social
-      $invitation=@($social.requests | Where-Object { $_.sender.id -eq $a.id })
-      if ($invitation.Count -ne 1) { throw 'Isolated friendship setup failed' }
-      $null=Success $b write friend_respond @{id=$invitation[0].id;accept=$true}
-      $conversationId=Success $a write conversation @{id=$b.id}
-    }
-    if ($Suite -in @('h5-comment-moderation','h5-notifications','h5-content-updates')) {
-      $postId=[guid]::NewGuid().ToString(); $rootComment=[guid]::NewGuid().ToString(); $replyComment=[guid]::NewGuid().ToString()
-      $postPayload=$base.Clone(); $postPayload.id=$postId; $postPayload.title='评论举报隔离验收'; $postPayload.audience='friends'
-      $null=Success $a write save_post $postPayload
-      Publish-IsolatedCardFixture $a posts $postId
-      $commentBody='隔离验收：需要核实的评论内容。'; $replyBody='隔离验收：保留的正常回复。'
-      $null=Success $a write comment @{id=$rootComment;post_id=$postId;body=$commentBody}
-      $null=Success $b write comment @{id=$replyComment;post_id=$postId;body=$replyBody;reply_to_id=$rootComment}
-      $commentFixture=@{post=$postId;root=$rootComment;reply=$replyComment;body=$commentBody;replyBody=$replyBody}
-      if ($Suite -eq 'h5-content-updates') { $commentFixture.spot=[guid]::NewGuid().ToString() }
-      Save-Journal 'awaiting-review-fixture'
-      # No production grant endpoint is added for acceptance. A project maintainer must
-      # verify this exact server-marked temporary actor before granting via project MCP.
-      # Auth-user deletion below cascades this membership. Audit rows need exact-ID readback.
-      Write-Host "WAIT isolated review fixture: run=$runId; temporaryUser=$($outsider.id)"
-      $ready=$false
-      for($attempt=0;$attempt -lt 45;$attempt++) {
-        if ((Success $outsider moderation access).allowed) { $ready=$true; break }
-        Start-Sleep -Milliseconds 2000
-      }
-      if (!$ready) { throw 'Temporary reviewer fixture was not prepared; exact-user cleanup follows' }
-      Check $true 'isolated temporary reviewer capability verified through real session'
-    }
-    if ($Suite -eq 'h5-spot-photos') {
-      $commentFixture=@{spot=[guid]::NewGuid().ToString()}
-      Save-Journal 'awaiting-review-fixture'
-      Write-Host "WAIT isolated review fixture: run=$runId; temporaryUser=$($outsider.id)"
-      $ready=$false
-      for($attempt=0; $attempt -lt 45; $attempt++) {
-        if ((Success $outsider moderation access).allowed) { $ready=$true; break }
-        Start-Sleep -Milliseconds 2000
-      }
-      if (!$ready) { throw 'Temporary reviewer fixture was not prepared; exact-user cleanup follows' }
-      Check $true 'isolated temporary reviewer capability verified through real session'
-    }
-    if ($Suite -eq 'h5-chat-attachments') {
-      $postId=[guid]::NewGuid().ToString()
-      $spotId=[guid]::NewGuid().ToString()
-      $postTitle='隔离验收鱼情（随后清理）'
-      $spotTitle='隔离验收水域（非真实钓位）'
-      $postPayload=$base.Clone()
-      $postPayload.id=$postId; $postPayload.title=$postTitle; $postPayload.audience='friends'
-      $null=Success $a write save_post $postPayload
-      $null=Success $a write save_spot @{id=$spotId;name=$spotTitle;city='苏州';water_type='其他';species='';description='隔离自动验收，非真实钓位';fee_note='未核实';observed_on=(Get-Date -Format 'yyyy-MM-dd');audience='friends';precision='area';longitude=120.51234;latitude=31.25678;access_note='隔离测试到达说明，不应出现在卡片'}
-      foreach($fixture in @(@{type='post';id=$postId},@{type='spot';id=$spotId})) {
-        Denied $a write send_message @{conversation_id=$conversationId;client_id=[guid]::NewGuid().ToString();kind=$fixture.type;reference_id=$fixture.id} 'CHAT_CONTENT_UNAVAILABLE' "pending $($fixture.type) cannot be shared in real chat"
-      }
-      Publish-IsolatedCardFixture $a posts $postId
-      Publish-IsolatedCardFixture $a fishing_spots $spotId
-      $cardFixtures=@{post=@{id=$postId;title=$postTitle};spot=@{id=$spotId;title=$spotTitle}}
     }
     $browserTest=[Diagnostics.Process]::new()
     $browserTest.StartInfo.FileName=(Get-Command node -CommandType Application | Select-Object -First 1).Source
@@ -429,9 +347,7 @@ try {
       $null=$browserTest.Start()
       $browserOut=$browserTest.StandardOutput.ReadToEndAsync()
       $browserErr=$browserTest.StandardError.ReadToEndAsync()
-      $browserInput=@{run=$runId;suite=$Suite;accounts=@($accounts | ForEach-Object { @{label=$_.label;session=$_.session} });conversation=$conversationId;photo=[Convert]::ToBase64String((New-Photo $false))}
-      if ($cardFixtures) { $browserInput.cards=$cardFixtures }
-      if ($commentFixture) { $browserInput.commentFixture=$commentFixture }
+      $browserInput=@{run=$runId;suite=$Suite;accounts=@($accounts | ForEach-Object { @{label=$_.label;session=$_.session} });photo=[Convert]::ToBase64String((New-Photo $false))}
       if ($Suite -eq 'h5-large-photo') {
         $largePhoto=New-CapacityPhoto 4000 3000
         Check ($largePhoto.Length -lt 8*1024*1024) '12MP textured source fits the original file byte limit'
@@ -478,34 +394,6 @@ try {
     Check ($saved.status -eq 'pending') 'shared post requires moderation'
     Denied $null read post @{id=$pending.id} 'NOT_FOUND' 'pending post is hidden from anonymous visitors'
   }
-  }
-  if ($Suite -in @('all','social')) {
-  Denied $a write conversation @{id=$b.id} 'NOT_FRIENDS' 'chat cannot start before friendship'
-  $null = Success $a write friend_request @{id=$b.id;note='系统验收'}
-  $social = Success $b read social
-  $request = @($social.requests | Where-Object { $_.sender.id -eq $a.id })
-  Check ($request.Count -eq 1) 'friend request arrives at intended recipient'
-  Denied $outsider write friend_respond @{id=$request[0].id;accept=$true} 'FORBIDDEN' 'third party cannot accept friendship'
-  $null = Success $b write friend_respond @{id=$request[0].id;accept=$true}
-  $conversation = Success $a write conversation @{id=$b.id}
-  Check ($conversation -eq (Success $b write conversation @{id=$a.id})) 'friends share one canonical conversation'
-  $message = @{conversation_id=$conversation;client_id=[guid]::NewGuid().ToString();body='系统验收消息，仅临时账号可见'}
-  $first = Success $a write send_message $message
-  $again = Success $a write send_message $message
-  Check ($first.id -eq $again.id -and $first.sequence -eq 1) 'message retry creates exactly one message'
-  $history = Success $b read messages @{id=$conversation}
-  Check (@($history).Count -eq 1 -and $history[0].body -eq $message.body) 'recipient reads persisted chat history'
-  Denied $outsider read messages @{id=$conversation} 'FORBIDDEN' 'nonmember cannot read conversation RPC'
-  $rows = Require-Ok (Call-Api GET "/rest/v1/messages?conversation_id=eq.$conversation&select=id" -Token $outsider.token) 'message table check'
-  Check (@($rows).Count -eq 0) 'nonmember cannot bypass chat RLS with REST'
-  $null = Success $b write read_conversation @{id=$conversation;sequence=9999}
-  $social = Success $b read social
-  Check ($social.conversations[0].unread -eq 0) 'read cursor clears unread count'
-  $null = Success $a write block @{id=$b.id;enabled=$true}
-  $message.client_id=[guid]::NewGuid().ToString()
-  Denied $b write send_message $message 'NOT_FRIENDS' 'blocking immediately stops new chat messages'
-  $history = Success $b read messages @{id=$conversation}
-  Check (@($history).Count -eq 1) 'existing participant retains chat history after block'
   }
   if ($Suite -in @('all','report')) {
   $reportPhoto = Upload $a (New-Photo $false) 'image/png'
@@ -611,8 +499,4 @@ try {
 if ($remaining.Count) { throw "Cleanup incomplete. Use exact identities in $journalPath; do not delete unrelated data." }
 if ($failure -and !$CleanupRun) { throw $failure }
 if ($CleanupRun) { Write-Host 'Recovery cleanup complete; the interrupted acceptance run did not pass.'; exit 0 }
-if ($Suite -in @('h5-spot-photos','h5-comment-moderation','h5-notifications','h5-content-updates')) {
-  Write-Host "Hosted business acceptance passed: $($checks.Count) checks; temporary accounts removed; exact moderator/audit cleanup readback still required. Journal: $journalPath"
-} else {
-  Write-Host "Hosted business acceptance passed: $($checks.Count) checks; temporary data removed. Journal: $journalPath"
-}
+Write-Host "Hosted business acceptance passed: $($checks.Count) checks; temporary data removed. Journal: $journalPath"

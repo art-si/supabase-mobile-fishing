@@ -8,19 +8,14 @@ import { commentsFlow } from './comments-flow.mjs'
 import { commentModerationFlow } from './comment-moderation-flow.mjs'
 import { notificationsFlow } from './notifications-flow.mjs'
 import { compositionFlow } from './composition-flow.mjs'
-import { contentUpdatesFlow } from './content-updates-flow.mjs'
 import { randomUUID } from 'node:crypto'
 const moderationSuite = process.argv.includes('--moderation')
 const notificationSuite = process.argv.includes('--notifications')
 const compositionSuite = process.argv.includes('--composition')
-const updatesSuite = process.argv.includes('--content-updates')
-const photoSuite = compositionSuite || updatesSuite
 const base = process.env.FISHING_H5_URL || 'http://127.0.0.1:5179',
   project = 'https://jupuypvmgjpnpntfetqv.supabase.co'
 const out = resolve(
-  updatesSuite
-    ? 'artifacts/content-updates'
-    : compositionSuite
+  compositionSuite
       ? 'artifacts/composition'
       : notificationSuite
         ? 'artifacts/notifications'
@@ -57,11 +52,11 @@ const data = {
     }
   }))
 }
-if (photoSuite)
+if (compositionSuite)
   data.photo = (await readFile('src/static/web/brand/logo-horizontal.png')).toString('base64')
 for (const actor of data.accounts)
   await db.query('insert into auth.users(id) values($1)', [actor.session.user.id])
-if (moderationSuite || notificationSuite || updatesSuite) {
+if (moderationSuite || notificationSuite) {
   const [a, b, moderator] = data.accounts.map((x) => x.session.user.id)
   const call = async (user, action, payload) => {
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [user])
@@ -73,17 +68,13 @@ if (moderationSuite || notificationSuite || updatesSuite) {
     ).rows[0].result
   }
   await db.query('insert into fishing_private.moderators(user_id) values($1)', [moderator])
-  await call(a, 'friend_request', { id: b, note: '隔离测试' })
-  const request = (await db.query('select id from public.friend_requests where sender_id=$1', [a]))
-    .rows[0]
-  await call(b, 'friend_respond', { id: request.id, accept: true })
   const post = randomUUID(),
     root = randomUUID(),
     reply = randomUUID()
   await call(a, 'save_post', {
     id: post,
     title: '评论举报隔离验收',
-    body: '仅测试好友可见，不是真实鱼情。',
+    body: '仅本机隔离接口使用，不是真实鱼情。',
     kind: 'catch',
     species: '',
     method: '',
@@ -91,7 +82,7 @@ if (moderationSuite || notificationSuite || updatesSuite) {
     count: '0',
     weight: '',
     occurred_on: '2026-11-19',
-    audience: 'friends',
+    audience: 'public',
     media: []
   })
   await db.query("update public.posts set status='published' where id=$1", [post])
@@ -166,7 +157,6 @@ const routeRequest = async (route) => {
   if (
     !moderationSuite &&
     !notificationSuite &&
-    !updatesSuite &&
     url.pathname.endsWith('/fishing_moderation')
   )
     return reply({ allowed: false })
@@ -188,7 +178,7 @@ const routeRequest = async (route) => {
       await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
         actor?.session.user.id || ''
       ])
-      if (photoSuite && url.pathname === '/functions/v1/media-upload') {
+      if (compositionSuite && url.pathname === '/functions/v1/media-upload') {
         if (!actor) return await reply({ error: 'AUTH_REQUIRED' }, 401)
         // Isolated metadata/upload stand-in, never a claim of image processing or hosted storage.
         const id = randomUUID(),
@@ -200,7 +190,7 @@ const routeRequest = async (route) => {
         return await reply(asset)
       }
       await db.exec(`set role ${actor ? 'authenticated' : 'anon'}`)
-      if (photoSuite && url.pathname.startsWith('/storage/v1/object/sign/fishing-media/')) {
+      if (compositionSuite && url.pathname.startsWith('/storage/v1/object/sign/fishing-media/')) {
         const path = decodeURIComponent(url.pathname.split('/fishing-media/')[1])
         if (request.method() === 'POST') {
           const found = await db.query('select id from public.media_assets where path=$1', [path])
@@ -297,22 +287,7 @@ const fits = async (label) =>
     label
   )
 try {
-  if (updatesSuite) {
-    await contentUpdatesFlow({
-      page,
-      data,
-      project,
-      button,
-      field,
-      go,
-      replyFor,
-      shot,
-      check,
-      accountPage,
-      setPhase: (v) => (phase = v),
-      offline: async (v) => (fixtureOffline = v)
-    })
-  } else if (compositionSuite) {
+  if (compositionSuite) {
     await compositionFlow({
       page,
       data,

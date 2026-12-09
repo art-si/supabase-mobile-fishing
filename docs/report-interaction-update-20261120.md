@@ -15,7 +15,7 @@
 
 ## 公共视觉修复
 
-Pro `styles/actions.scss` 提供 `.mobile-action-group`：同一组按钮共享字号、列宽、触区与垂直居中，窄屏或大字按可用空间纵排。钓友集 `.text-action` 修复文字停在按钮上沿的问题。新公共类已应用于上报渠道、上报记录、发布管理、旧日志、好友操作、静态地图、围栏操作及通知动作；聊天输入行等不同结构保留自己的布局。钓友列表和主页中多余的 `>` 文本已删除。
+Pro `styles/actions.scss` 提供 `.mobile-action-group`：同一组按钮共享字号、列宽、触区与垂直居中，窄屏或大字按可用空间纵排。钓友集 `.text-action` 修复文字停在按钮上沿的问题。新公共类已应用于上报渠道、上报记录、发布管理、旧日志、关注与拉黑操作、静态地图、围栏操作及通知动作；聊天输入行等不同结构保留自己的布局。钓友列表和主页中多余的 `>` 文本已删除。
 
 Apple `buttons.md › Style` 使用同尺寸、以样式表达层级；`entering-data.md › Best practices` 用于自动默认值；`collections.md › Best practices` 用于简单等宽缩略网格。UI UX查询 `consistent button size touch target` 命中 Touch Target Size、Font Size Scale，沿用现有48px移动触区和字号，不添加新颜色、装饰或动效。
 

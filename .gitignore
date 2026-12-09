@@ -24,3 +24,6 @@ ios/App/Pods/
 *.p12
 *.mobileprovision
 .DS_Store
+
+# Linked from the pinned Pro package
+/.agents/skills/

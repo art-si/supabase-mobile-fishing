@@ -344,8 +344,8 @@ defineExpose({ refresh, reachBottom })
         :key="auth.context"
         v-model="query"
         name="spot-search"
-        label="搜索钓位"
-        placeholder="搜水域、城市或鱼种"
+        label="按水域、城市或鱼种搜索钓位"
+        placeholder="水域/城市/鱼种"
         action-label=""
         live
         @search="search"
@@ -354,6 +354,7 @@ defineExpose({ refresh, reachBottom })
         v-model="type"
         class="mobile-stack-item"
         label="水域类型"
+        single-row
         :options="[
           { value: '', label: '全部' },
           { value: '自然水域', label: '自然水域' },

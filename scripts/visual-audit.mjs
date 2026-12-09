@@ -12,6 +12,8 @@ const variants = [
   reportTab,
   home + '?tab=mine',
   '/pages/post/compose?mode=trip',
+  '/pages/post/detail?source=share',
+  '/pages/spot/detail?source=share',
   '/pages/settings/legal?type=terms',
   '/pages/mine/library?type=saved',
   '/pages/map/search?pick=1&requestId=visual-audit',
@@ -38,6 +40,8 @@ const redirects = {
 }
 
 const guestStates = {
+  '/pages/post/detail?source=share': '鱼情链接不完整',
+  '/pages/spot/detail?source=share': '钓位链接不完整',
   '/pages/moderation/index': '仅审核员可访问',
   '/pages/moderation/detail?update=1': '缺少审核记录',
   '/pages/content-report/index': '登录后查看举报进度',
@@ -45,6 +49,11 @@ const guestStates = {
   '/pages/content-report/detail': '缺少举报编号',
   '/pages/map/marks': '登录后查看自己提交的禁钓提醒。',
   '/pages/map/marks?review=1': '请登录已获审核权限的账号。'
+}
+
+const shareRecovery = {
+  '/pages/post/detail?source=share': { action: '返回钓友圈', tab: '钓友圈' },
+  '/pages/spot/detail?source=share': { action: '返回找钓位', tab: '找钓位' }
 }
 
 const viewports = [
@@ -113,6 +122,12 @@ export async function routeLayoutAudit({ page, go, overflow, screenshot }, profi
       await overflow('visual ' + name + ' ' + viewport[0])
       await screenshot(file, viewport[0] === '375' || viewport[0] === '320-dark-200')
       results.push({ requested, destination: new URL(page.url()).hash.slice(1), profile: viewport[0], file })
+    }
+    const recovery = shareRecovery[route]
+    if (recovery) {
+      await shell.getByRole('button', { name: recovery.action, exact: true }).click()
+      const activeTab = page.getByRole('link', { name: recovery.tab, exact: true }).and(page.locator('[aria-current="page"]'))
+      await activeTab.waitFor({ state: 'visible' })
     }
   }
   return { registered: routes.length, variants: variants.length, results }

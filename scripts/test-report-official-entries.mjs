@@ -19,15 +19,21 @@ await context.routeWebSocket(/supabase\.co/,socket=>socket.close())
 await context.route('**/*',route=>{const url=new URL(route.request().url());if(url.origin===base||!url.protocol.startsWith('http'))return route.continue();escaped.push(url.origin+url.pathname);return route.abort()})
 const page=await context.newPage();page.setDefaultTimeout(25000);page.on('pageerror',e=>errors.push(e.message))
 const card=name=>page.locator('.panel').filter({has:page.getByText(name,{exact:true})})
+async function chooseProvince(name) {
+ await page.locator('#report-region').click()
+ const picker=page.getByRole('dialog',{name:'选择事发地区',exact:true})
+ await picker.getByRole('button',{name,exact:true}).click()
+ await picker.getByRole('button',{name:`只选择${name}`,exact:true}).click()
+ await picker.waitFor({state:'hidden'})
+}
 try{
  await page.goto(base+'/#/pages/water-report/index',{waitUntil:'domcontentloaded'})
- await page.locator('#report-region').click()
- const picker=page.getByRole('dialog',{name:'选择事发地区',exact:true});await picker.waitFor()
- await picker.getByRole('button',{name:'江苏省',exact:true}).click();await picker.getByRole('button',{name:'只选择江苏省',exact:true}).click();await picker.waitFor({state:'hidden'})
+ await chooseProvince('江苏省')
  const mini=card('江苏长江禁渔随手拍');await mini.waitFor()
  assert.match(await mini.innerText(),/微信小程序/)
  await mini.getByRole('button',{name:'复制小程序名称：江苏长江禁渔随手拍',exact:true}).click()
  await page.getByText(/^小程序名称已复制/).waitFor();assert.deepEqual(await page.evaluate(()=>window.copiedNames),['江苏长江禁渔随手拍'])
+ await chooseProvince('吉林省')
  const officialAccount=card('中国渔政微信公众号')
  assert.match(await officialAccount.innerText(),/微信公众号/);assert.doesNotMatch(await officialAccount.innerText(),/微信小程序/)
  await officialAccount.getByRole('button',{name:'复制公众号名称：中国渔政微信公众号',exact:true}).click()
@@ -35,7 +41,13 @@ try{
  checks.push('province-specific official mini program is separate from national official account; exact names copied with honest WeChat navigation guidance')
  const website=card('12309中国检察网');await website.getByRole('button',{name:'打开官方网页：12309中国检察网',exact:true}).click()
  await page.getByText(/^已请求打开官方网页/).waitFor();assert.deepEqual(await page.evaluate(()=>window.openedUrls),['https://www.12309.gov.cn/'])
+ await website.getByRole('button',{name:'查看官方来源：12309中国检察网',exact:true}).click()
+ assert.deepEqual(await page.evaluate(()=>window.openedUrls),[
+  'https://www.12309.gov.cn/',
+  'https://www.spp.gov.cn/spp/zdgz/201909/t20190917_431888.shtml'
+ ])
  checks.push('official public-interest website opens the published URL only; no private data in URL and no external submission')
+ await chooseProvince('江苏省')
  for(const[name,width,height,dark,size]of[['375',375,812,false,16],['320',320,740,false,16],['440',440,956,false,16],['landscape',812,375,false,16],['wide',1280,800,false,16],['dark-large',320,740,true,24]]){
   await page.setViewportSize({width,height});await page.emulateMedia({colorScheme:dark?'dark':'light'});await setH5TextScale(page,size);await mini.scrollIntoViewIfNeeded()
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))

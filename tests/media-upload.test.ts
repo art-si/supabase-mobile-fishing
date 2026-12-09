@@ -214,9 +214,14 @@ test('photo errors distinguish size, format, auth, quota and service failures wi
     assert.equal(error.code, code)
     assert.equal(userErrorText(error), serviceErrorMessage(code))
     assert.doesNotMatch(userErrorText(error), /private|diagnostic|Supabase/)
-    assert.equal(
-      m.api.canRetryPhoto(error),
-      !['IMAGE_INPUT_TOO_LARGE', 'IMAGE_DIMENSIONS_TOO_LARGE', 'IMAGE_UNSUPPORTED'].includes(code)
-    )
+    const retryable = !['IMAGE_INPUT_TOO_LARGE', 'IMAGE_DIMENSIONS_TOO_LARGE', 'IMAGE_UNSUPPORTED'].includes(code)
+    const recovery = retryable ? 'retry' : 'remove'
+    assert.equal(m.api.canRetryPhoto(error), retryable)
+    assert.equal(m.api.photoUploadRecovery(error), recovery)
+    assert.equal(m.api.photoUploadRecoveryWithLogin(error), status === 401 ? 'login' : recovery)
+  }
+  for (const code of ['AUTH_REQUIRED', 'SESSION_EXPIRED']) {
+    assert.equal(m.api.photoUploadRecoveryWithLogin({ code }), 'login')
+    assert.equal(m.api.photoUploadRecovery({ code }), 'retry')
   }
 })

@@ -1,4 +1,4 @@
-param([switch]$ReportsOnly, [switch]$ChatOnly)
+param([switch]$ReportsOnly, [switch]$BackendCleanupOnly)
 $ErrorActionPreference = 'Stop'
 $fishingRoot = Split-Path -Parent $PSScriptRoot
 $fishingEnv = @{}
@@ -18,6 +18,9 @@ function Invoke-FishingProbe($Path, $Body, $Bearer) {
     TimeoutSec = 20
     SkipHttpErrorCheck = $true
   }
+  $probeUri = [uri]$params.Uri
+  $proxyUri = [Net.WebRequest]::GetSystemWebProxy().GetProxy($probeUri)
+  if ($proxyUri -ne $probeUri) { $params.Proxy = $proxyUri.AbsoluteUri }
   if ($null -ne $Body) {
     $params.Method = 'POST'
     $params.Body = $Body | ConvertTo-Json -Compress -Depth 5
@@ -26,23 +29,31 @@ function Invoke-FishingProbe($Path, $Body, $Bearer) {
   if ($Bearer) { $params.Headers.Authorization = "Bearer $Bearer" }
   Invoke-WebRequest @params
 }
-if ($ChatOnly) {
-  foreach ($chatAction in @('messages','message_content')) {
+if ($BackendCleanupOnly) {
+  foreach ($chatAction in @('people','social','messages','message_content')) {
     $reply = Invoke-FishingProbe '/rest/v1/rpc/fishing_read' @{action=$chatAction;payload=@{id='00000000-0000-0000-0000-000000000000';ids=@()}} $null
     $failure = $reply.Content | ConvertFrom-Json
-    if ($reply.StatusCode -ne 400 -or $failure.message -ne 'NOT_AUTHENTICATED') { throw 'Anonymous chat projection was not rejected' }
-    Write-Output "PASS anonymous $chatAction denied"
+    if ($reply.StatusCode -ne 400 -or $failure.message -ne 'INVALID_INPUT') { throw 'Retired chat action still exists' }
+    Write-Output "PASS retired $chatAction action is unavailable"
   }
   $reply = Invoke-FishingProbe '/rest/v1/rpc/fishing_write' @{action='send_message';payload=@{}} $null
   if ($reply.StatusCode -notin @(401,403) -or ($reply.Content | ConvertFrom-Json).code -ne '42501') { throw 'Anonymous chat write permission gate failed' }
   Write-Output 'PASS anonymous chat write denied by database grant'
-  $reply = Invoke-FishingProbe '/rest/v1/messages?select=id&limit=1' $null $null
-  if ($reply.StatusCode -notin @(401,403)) { throw 'Anonymous raw messages were not rejected' }
-  Write-Output 'PASS anonymous raw message read denied'
-  $reply = Invoke-FishingProbe '/rest/v1/media_assets?select=id&message_id=not.is.null&limit=1' $null $null
-  if ($reply.StatusCode -ne 200 -or @(($reply.Content | ConvertFrom-Json)).Count -ne 0) { throw 'Anonymous chat media RLS failed' }
-  Write-Output 'PASS anonymous chat media projection is empty'
-  Write-Output 'Chat permission checks passed. No Auth, SMS, message or object writes.'
+  foreach ($table in @('messages','conversations','conversation_members','friend_requests','friendships')) {
+    $reply = Invoke-FishingProbe "/rest/v1/${table}?select=*&limit=0" $null $null
+    if ($reply.StatusCode -ne 404 -or ($reply.Content | ConvertFrom-Json).code -ne 'PGRST205') { throw "Retired table still exists: $table" }
+    Write-Output "PASS retired table $table is absent from the API"
+  }
+  $reply = Invoke-FishingProbe '/rest/v1/media_assets?select=message_id&limit=0' $null $null
+  if ($reply.StatusCode -ne 400 -or ($reply.Content | ConvertFrom-Json).code -ne '42703') { throw 'Retired media column still exists' }
+  Write-Output 'PASS retired media message_id column is absent'
+  $reply = Invoke-FishingProbe '/rest/v1/rpc/fishing_publish_spot_leads' @{cards=@()} $null
+  if ($reply.StatusCode -ne 404 -or ($reply.Content | ConvertFrom-Json).code -ne 'PGRST202') { throw 'Retired source import RPC still exists' }
+  Write-Output 'PASS replaced source import RPC is absent'
+  $reply = Invoke-FishingProbe '/functions/v1/water-fence-draft' @{} $null
+  if ($reply.StatusCode -ne 404) { throw 'Retired water fence draft function still exists' }
+  Write-Output 'PASS unused water fence draft Edge Function is absent'
+  Write-Output 'Backend cleanup checks passed. No Auth, SMS, message or object writes.'
   exit 0
 }
 if ($ReportsOnly) {
@@ -90,7 +101,7 @@ $settings = Invoke-FishingProbe '/auth/v1/settings' $null $null
 if ($settings.StatusCode -ne 200) { throw 'Auth settings unavailable' }
 $phone = ($settings.Content | ConvertFrom-Json).external.phone
 Write-Output "INFO hosted phone provider enabled: $phone (this does not verify SMS delivery)"
-foreach ($path in @('/rest/v1/spot_locations?select=spot_id&limit=1', '/rest/v1/messages?select=id&limit=1', '/rest/v1/water_reports?select=id&limit=1', '/rest/v1/fishing_zone_reports?select=id&limit=1')) {
+foreach ($path in @('/rest/v1/spot_locations?select=spot_id&limit=1', '/rest/v1/water_reports?select=id&limit=1', '/rest/v1/fishing_zone_reports?select=id&limit=1')) {
   $reply = Invoke-FishingProbe $path $null $null
   if ($reply.StatusCode -notin @(401,403)) { throw "Private read not rejected: $path ($($reply.StatusCode))" }
   Write-Output "PASS anonymous private-table read rejected ($($reply.StatusCode))"

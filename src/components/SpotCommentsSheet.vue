@@ -21,8 +21,8 @@ import { useAppearanceStore } from '@/stores/appearance'
 import { useLoginAction } from '@/composables/useLoginAction'
 import { useListEnd } from '@/composables/useListEnd'
 import { errorText, createId } from '@/domain/rules'
-import { commentAttempt, type CommentAttempt } from '@/domain/comments'
-import { canRetryPhoto, uploadPhoto } from '@/services/media'
+import { commentAttempt, commentPlaceholder, type CommentAttempt } from '@/domain/comments'
+import { photoUploadRecovery, uploadPhoto } from '@/services/media'
 import { canUseCamera, chooseCommentCamera } from '@/platforms/comment-camera'
 import { analyseSpotComments, deleteSpotComment, saveSpotComment, spotComments,
   type SpotCommunitySummary, type SpotDiscussion } from '@/services/spot-community'
@@ -55,7 +55,6 @@ const reply = ref<SpotDiscussion>()
 const media = ref<MediaUploadEntry[]>([])
 const uploader = ref<InstanceType<typeof MobileMediaUploader>>()
 const showCamera = canUseCamera()
-const uploadRecovery = (cause: unknown) => canRetryPhoto(cause) ? 'retry' as const : 'remove' as const
 const canSend = computed(() => !!(draft.value.trim() || media.value.length)
   && !uploader.value?.choosing && media.value.every(item => item.asset))
 const keyboardHeight = ref(0)
@@ -312,7 +311,7 @@ async function remove() {
       <MobileLoadError v-if="error" inline :message="error" title="评论暂时无法更新" @retry="load()" />
       <MobileSkeleton v-if="loading && !items.length" label="正在读取评论…" bare />
       <text v-else-if="!items.length && !error" class="muted">还没有评论，聊聊你的经验。</text>
-      <DiscussionComment v-for="item in items" :key="item.id" :item="item" can-reply :disabled="busy" :management="item.own"
+      <DiscussionComment v-for="item in items" :key="item.id" :item="item" can-reply :disabled="busy" :inactive="!open" :management="item.own"
         :reply-label="`回复${item.author?.nickname || '钓友'}的评论`" media-label="评论图片" @reply="selectReply(item)">
         <template #management>
           <MobileAction v-if="item.own" class="text-action" :disabled="busy || loading"
@@ -326,8 +325,7 @@ async function remove() {
       <view v-if="next" class="spot-discussion__end" aria-hidden="true" />
       <!-- #endif -->
       <MobileListFooter :loading="loading && !refreshing && (!!items.length || !!next)" :error="pageError"
-        :can-load-more="!!next && !refreshing && !busy && !error" :finished="!next && !loading && !error"
-        :count="items.length" :total="total" loading-label="正在加载更多评论…"
+        :can-load-more="!!next && !refreshing && !busy && !error" loading-label="正在加载更多评论…"
         error-title="更多评论暂未加载" @more="load(true)" />
     </view>
     <template #footer>
@@ -346,11 +344,11 @@ async function remove() {
           </template>
           <MobileField v-model="draft" :field="field" :label="reply ? '回复 ' + (reply.author?.nickname || '钓友') : '写一条评论'" multiline :focus="focus"
             plain :adjust-position="false" @keyboard="keyboardHeight = $event"
-            :maxlength="500" :disabled="busy" :placeholder="reply ? '写回复…' : '分享有用的经验，友善交流'" />
+            :maxlength="500" :disabled="busy" :placeholder="reply ? '写回复…' : commentPlaceholder" />
           <template #attachments>
             <MobileMediaUploader v-if="auth.signedIn" ref="uploader" v-model="media" :scope="`${auth.context}:${target}`" :active="open"
               :accept="['image']" :limit="6" :upload-image="uploadPhoto" :camera-picker="chooseCommentCamera"
-              :error-text="errorText" :recovery="uploadRecovery" :disabled="busy" compact hide-add-button
+              :error-text="errorText" :recovery="photoUploadRecovery" :disabled="busy" compact hide-add-button
               @change="actionError = ''" />
           </template>
         </MobileCommentComposer>
@@ -361,7 +359,7 @@ async function remove() {
     <template #overlay>
       <MobileEmojiPicker v-model="emojiOpen" :trigger-id="emojiTrigger" @select="insertEmoji" />
       <MobileConfirmDialog v-model="confirmOpen" title="删除这条评论？" message="删除后无法恢复。"
-        confirm-text="删除评论" keep-open-on-confirm :busy="busy" @confirm="remove">
+        confirm-text="删除评论" busy-text="正在删除…" keep-open-on-confirm :busy="busy" @confirm="remove">
         <text v-if="actionError" class="error" role="alert">{{ actionError }}</text>
       </MobileConfirmDialog>
     </template>
@@ -419,7 +417,9 @@ flex-shrink: 1;
 }
 .spot-discussion__reply { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .spot-discussion__composer {
+  /* #ifndef MP-WEIXIN */
   --mobile-comment-input-height: clamp(46px, calc(var(--mobile-sheet-viewport-height, 100vh) * .11), 84px);
+  /* #endif */
   box-sizing: border-box;
   padding: 2px;
   /* #ifndef APP && VUE3-VAPOR */

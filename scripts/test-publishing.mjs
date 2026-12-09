@@ -231,7 +231,7 @@ await context.route('**/*', async (route) => {
     if (body.action === 'post') return reply({ post, comments: [] })
     if (body.action === 'feed')
       return reply({ items: post && p.filter === 'recommended' ? [post] : [], next: null })
-    if (body.action === 'spots' || body.action === 'people') return reply({ items: [], next: null })
+    if (body.action === 'spots') return reply({ items: [], next: null })
     if (body.action === 'library') return reply({ posts: [], trips: [], spots: [] })
     return reply([])
   }

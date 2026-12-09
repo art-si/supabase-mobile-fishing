@@ -1,4 +1,4 @@
-export type Audience = 'public' | 'friends' | 'private'
+export type Audience = 'public' | 'private'
 export type Precision = 'exact' | 'area' | 'hidden'
 export type ContentStatus = 'pending' | 'published' | 'rejected' | 'hidden' | 'deleted'
 /** Author-only metadata; proposed fields are returned only by edit_content. */
@@ -22,6 +22,7 @@ export interface Media {
   width: number
   height: number
   url?: string
+  urlExpiresAt?: number
   kind?: 'image' | 'video'
   duration?: number
   size?: number
@@ -128,48 +129,6 @@ export interface Trip {
   catch_records?: CatchRecord[]
   created_at: string
   media?: Media[]
-}
-export interface FriendRequest {
-  id: string
-  sender: Profile
-  recipient: Profile
-  note: string
-  status: string
-  created_at: string
-}
-export interface Conversation {
-  id: string
-  peer: Profile
-  last_message: string
-  last_at: string
-  unread: number
-  can_send: boolean
-  /** Null/absent when peer reading activity must not be disclosed. */
-  peer_read_sequence?: number | null
-}
-export interface Message {
-  id: string
-  conversation_id: string
-  sender_id: string
-  client_id: string
-  sequence: number
-  body: string
-  created_at: string
-  kind?: 'text' | 'image' | 'video' | 'sticker' | 'post' | 'spot'
-  media?: Media[]
-  card?: { id: string; type: 'post' | 'spot'; title: string; detail: string } | null
-  /** In-memory UI state only; never sent to the database. */
-  localMediaPath?: string
-  mediaSignedAt?: number
-  error?: string
-  retryable?: boolean
-  delivery?: 'sending' | 'failed'
-}
-export interface SocialSnapshot {
-  notifications?: { interaction: number; system: number }
-  friends: Profile[]
-  requests: FriendRequest[]
-  conversations: Conversation[]
 }
 export interface PersonDetail {
   profile: Profile

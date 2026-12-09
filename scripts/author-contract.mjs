@@ -144,7 +144,6 @@ export async function authorContract({
           return reply({
             profile: author,
             posts: [],
-            friend: false,
             following: false,
             blocked: false
           })

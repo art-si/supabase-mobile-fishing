@@ -30,11 +30,9 @@ await context.route('**/*', route => {
   if (url.pathname.endsWith('fishing_moderation')) return reply({ allowed: false })
   if (url.pathname.endsWith('fishing_read')) {
     const { action, payload = {} } = req.postDataJSON()
-    if (action === 'profile') return reply({ profile: payload.id === other ? friend : author, posts: [], following: false, friends: false, blocked: false })
+    if (action === 'profile') return reply({ profile: payload.id === other ? friend : author, posts: [], following: false, blocked: false })
     if (action === 'library') return reply({ posts: payload.type === 'posts' ? [post] : [], trips: payload.type === 'trips' ? [trip] : [], spots: [] })
     if (action === 'post') return reply({ post, comments: [], comments_next: null })
-    if (action === 'people') return reply([friend])
-    if (action === 'social') return reply({ friends: [], conversations: [], requests: [{ id: other, sender: friend, recipient: author, status: 'pending', note: '一起交流钓法', created_at: new Date().toISOString() }] })
     return reply({ items: [], next: null })
   }
   if (url.pathname.includes('/rest/v1/')) return reply([])
@@ -44,7 +42,7 @@ const page = await context.newPage()
 page.on('pageerror', error => errors.push(error.message))
 page.setDefaultTimeout(20000)
 try {
-  for (const [name, path] of [['library', '/pages/mine/library?type=posts'], ['person', `/pages/people/detail?id=${other}`], ['requests', '/pages/people/index?tab=requests'], ['owner-detail', `/pages/post/detail?id=${post.id}`]]) {
+  for (const [name, path] of [['library', '/pages/mine/library?type=posts'], ['person', `/pages/people/detail?id=${other}`], ['owner-detail', `/pages/post/detail?id=${post.id}`]]) {
     await page.goto(`${base}/#${path}`, { waitUntil: 'domcontentloaded' })
     await page.locator('.mobile-action-group').first().waitFor()
     for (const [mode, width, height, dark, scale] of [['375',375,812,false,16],['320',320,740,false,16],['440',440,956,false,16],['landscape',844,390,false,16],['wide',1280,900,false,16],['dark-large',320,812,true,24]]) {

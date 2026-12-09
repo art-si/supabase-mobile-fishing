@@ -105,6 +105,8 @@ await context.route('**/*', (route) => {
     return route.continue()
   }
   if (!url.protocol.startsWith('http')) return route.continue()
+  // Production builds include Uni telemetry; isolated UI checks must never send it.
+  if (url.hostname === 'tongji-collector.dcloud.net.cn') return route.abort()
   if (url.href === douyinSource || url.href === toutiaoSource) {
     visitedSources.push(url.href)
     return route.fulfill({ body: '隔离验收原文' })
@@ -123,8 +125,10 @@ await context.route('**/*', (route) => {
   if (url.pathname === '/auth/v1/user') return reply({ id: owner })
   const data = request.postDataJSON() || {},
     p = data.payload || {}
-  if (url.pathname.endsWith('fishing_read') && data.action === 'social')
-    return reply({ friends: [], requests: [], conversations: [] })
+  if (url.pathname.endsWith('fishing_spot_creation_check'))
+    return reply({ blocked: false, sources: [], checked_at: new Date().toISOString() })
+  if (url.pathname.endsWith('/functions/v1/amap') && data.action === 'region')
+    return reply({ province: '湖北省', city: '武汉市', district: '蔡甸区', adcode: '420114', citycode: '027' })
   if (url.pathname.endsWith('fishing_read'))
     return reply(
       data.action === 'spot'
@@ -208,7 +212,7 @@ async function editor() {
   await page.getByRole('button', { name: '编辑', exact: true }).click()
   await page.getByRole('group', { name: '垂钓状态', exact: true }).waitFor()
 }
-try {
+async function verify() {
   await page.goto(`${base}/#/pages/post/compose`)
   const audience = page.getByRole('button', { name: '分享范围', exact: true })
   await audience.getByText('公开', { exact: true }).waitFor()
@@ -222,12 +226,61 @@ try {
   await page.reload()
   await audience.getByText('仅自己', { exact: true }).waitFor()
   checks.push('new shares default public; restored choices remain intact')
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage).filter(key => key.startsWith('dyj.live.draft.'))) {
+      const stored = JSON.parse(localStorage.getItem(key))
+      stored.data.audience = 'friends'
+      localStorage.setItem(key, JSON.stringify(stored))
+    }
+  })
+  await page.reload()
+  await audience.getByText('仅自己', { exact: true }).waitFor()
+  for (const row of layouts) {
+    const name = await layout(row)
+    await audience.click()
+    const choices = page.getByRole('dialog', { name: '分享范围', exact: true })
+    await choices.getByRole('button', { name: '公开', exact: true }).waitFor()
+    assert.equal(await choices.getByRole('button', { name: '仅好友', exact: true }).count(), 0)
+    await choices.getByRole('button', { name: '仅自己', exact: true }).focus()
+    await page.screenshot({ path: `${output}/content-audience-${name}.png`, fullPage: true })
+    await choices.getByRole('button', { name: '仅自己', exact: true }).click()
+  }
+  checks.push('legacy draft scope restores privately; only current audience choices appear in all viewports')
+  await layout(layouts[0])
   await page.goto(`${base}/#/pages/home/index?tab=spots`)
   await page.getByRole('button', { name: '新增钓位', exact: true }).click()
   await page.getByText(address, { exact: true }).waitFor()
   assert.equal(await page.getByRole('group', { name: '垂钓状态', exact: true }).count(), 0)
   await page.getByRole('textbox', { name: '钓位名称（选填）', exact: true }).fill('神仙钓位')
   await page.getByRole('button', { name: /^补充钓位信息/ }).click()
+  await page.waitForFunction(owner => localStorage.getItem(`dyj.live.spot-draft.${owner}`), owner)
+  await page.evaluate(owner => {
+    const key = `dyj.live.spot-draft.${owner}`
+    const stored = JSON.parse(localStorage.getItem(key))
+    stored.data.audience = 'friends'
+    localStorage.setItem(key, JSON.stringify(stored))
+  }, owner)
+  await page.reload()
+  const spotAudience = page.getByRole('button', { name: '钓位分享范围', exact: true })
+  await spotAudience.getByText('仅自己', { exact: true }).waitFor()
+  for (const row of layouts) {
+    const name = await layout(row)
+    await spotAudience.click()
+    const choices = page.getByRole('dialog', { name: '钓位分享范围', exact: true })
+    await choices.getByRole('button', { name: '仅自己', exact: true }).waitFor()
+    assert.equal(await choices.getByRole('button', { name: '仅好友', exact: true }).count(), 0)
+    await page.screenshot({ path: `${output}/spot-audience-${name}.png`, fullPage: true })
+    await choices.getByRole('button', { name: '公开', exact: true }).click()
+  }
+  checks.push('legacy spot drafts restore privately and expose only current sharing choices')
+  await layout(layouts[0])
+  if (process.argv.includes('--audiences-only')) {
+    assert.deepEqual(errors, [])
+    assert.deepEqual(escaped, [])
+    await writeFile(`${output}/audiences-result.json`, JSON.stringify({ checks, errors, escaped }, null, 2))
+    console.log(JSON.stringify({ checks, errors, escaped }, null, 2))
+    return
+  }
   await page.getByRole('button', { name: '选择常见鱼种', exact: true }).click()
   const species = page.getByRole('dialog', { name: '选择常见鱼种', exact: true })
   await species.getByRole('checkbox', { name: '鲫鱼', exact: true }).click()
@@ -314,10 +367,8 @@ try {
     assert.ok(
       await card.evaluate(
         (node) => {
-          const title = getComputedStyle(node.querySelector('.post-title'))
-          return title.filter === 'grayscale(1)' && Number(title.opacity) < 0.7 &&
-            getComputedStyle(node.querySelector('.heading')).color ===
-              getComputedStyle(node.querySelector('.caption')).color
+          const content = getComputedStyle(node.querySelector('.spot-card__muted-content'))
+          return content.filter === 'grayscale(1)' && Number(content.opacity) < 1
         }
       )
     )
@@ -361,7 +412,7 @@ try {
     const name = await layout(row),
       tools = page.locator('.spot-tools')
     assert.equal(await tools.getByRole('button').count(), 6)
-    for (const text of ['收藏：神仙钓位', '编辑', '撤回', '删除']) {
+    for (const text of ['收藏：神仙钓位', '编辑', '撤回', '删除钓位']) {
       const action = tools.getByRole('button', { name: text, exact: true })
       assert.ok((await action.boundingBox()).height >= 48)
     }
@@ -456,7 +507,7 @@ try {
   assert.equal(writes.at(-1).payload.longitude, null)
   checks.push('status-only edit preserves an old hidden location and does not request a new point')
   await page.goto(hiddenDetail)
-  await page.getByRole('button', { name: '删除', exact: true }).click()
+  await page.getByRole('button', { name: '删除钓位', exact: true }).click()
   const removal = page.getByRole('alertdialog', { name: '删除这个钓位？', exact: true })
   await removal.waitFor()
   await page.waitForTimeout(250)
@@ -466,7 +517,7 @@ try {
     writes.some((w) => w.action === 'delete_content'),
     false
   )
-  await page.getByRole('button', { name: '删除', exact: true }).click()
+  await page.getByRole('button', { name: '删除钓位', exact: true }).click()
   await removal.waitFor()
   await removal.getByRole('button', { name: '删除钓位', exact: true }).click()
   await page.waitForURL(/#\/(?:pages\/home\/index)?\?tab=spots/)
@@ -482,6 +533,9 @@ try {
   assert.deepEqual(escaped, [])
   await writeFile(`${output}/result.json`, JSON.stringify({ checks, errors, escaped }, null, 2))
   console.log(JSON.stringify({ checks, errors, escaped }, null, 2))
+}
+try {
+  await verify()
 } catch (error) {
   await page.screenshot({ path: `${output}/failed.png`, fullPage: true })
   throw error

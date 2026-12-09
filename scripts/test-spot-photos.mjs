@@ -138,7 +138,6 @@ await context.route('**/*', async (route) => {
         revision: saved.review_revision,
         publication: { status: saved.status, audience: saved.audience, precision: saved.precision }
       })
-    if (action === 'social') return reply({ friends: [], requests: [], conversations: [] })
     return reply({ items: [], next: null })
   }
   if (url.pathname.endsWith('fishing_write')) {

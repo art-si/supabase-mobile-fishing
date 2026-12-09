@@ -18,6 +18,7 @@ export async function mapContract({
     failPreview = true,
     failNextPage = true,
     failZoom = true,
+    failRegion = false,
     delayedRoute
   const point = {
     id: 'test-poi-a',
@@ -35,6 +36,8 @@ export async function mapContract({
     if (url.origin === base || !url.protocol.startsWith('http')) return route.continue()
     // The test never sends analytics, which are unrelated to the map contract.
     if (url.origin === 'https://tongji-collector.dcloud.net.cn') return route.abort()
+    // Exercise the failure of the interactive map SDK without contacting the provider.
+    if (url.origin === 'https://webapi.amap.com') return route.fulfill({ status: 503, body: '' })
     if (url.origin === 'https://tiles.openfreemap.org' && url.pathname === '/planet')
       return route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, body: '' })
     if (url.origin !== 'https://jupuypvmgjpnpntfetqv.supabase.co') {
@@ -67,7 +70,10 @@ export async function mapContract({
     }
     assert.equal(request.method(), 'POST')
     assert.equal(request.headers().authorization, 'Bearer contract-user-token')
-    if (body.action === 'region') return reply({ province: '湖北省', city: '武汉市', district: '汉阳区', adcode: '420105', citycode: '027' })
+    if (body.action === 'region') {
+      if (failRegion) return reply({ error: 'MAP_PROVIDER_FAILED' }, 502)
+      return reply({ province: '湖北省', city: '武汉市', district: '汉阳区', adcode: '420105', citycode: '027' })
+    }
     if (body.action === 'search') {
       if (body.query === '多结果') return reply({ items: Array.from({ length: 6 }, (_, index) => ({ ...point, id: `result-${index}`, name: `测试地点 ${index + 1}${index ? ' · 仅用于界面验收的长地点名称和名称补充' : ''}`, address: `${point.address}；仅用于长地址换行和截断验收，不是真实地点。` })), hasMore: false })
       if (body.query === '北太子湖') return reply({ items: [{ ...point, name: '北太子湖', address: '武汉市 · 契约水域', longitude: 114.19, latitude: 30.517, adcode: '420105' }], hasMore: false })
@@ -98,8 +104,40 @@ export async function mapContract({
     }
     return reply({ image: images[body.zoom === 15 ? 1 : 0], width: 640, height: 360, precision: 'exact', zoom: body.zoom })
   })
-  await go('/pages/map/search')
-  await fill('搜索高德地点', '水库')
+  await go('/pages/map/index')
+  const recoveryTitle = page.getByRole('heading', { name: '地图暂时未能加载' })
+  const fallbackSearch = page.getByRole('button', { name: '搜索水域或地点', exact: true })
+  const retryMap = page.getByRole('button', { name: '重新加载地图', exact: true })
+  await recoveryTitle.waitFor()
+  assert.equal(await page.getByRole('textbox', { name: '搜索高德地点' }).count(), 0)
+  await page.getByRole('alert').filter({ hasText: '地点搜索需要登录。' }).waitFor()
+  for (const [width, height] of [[320, 700], [375, 812], [440, 956], [844, 390], [1280, 800]]) {
+    await page.setViewportSize({ width, height })
+    await overflow(`map recovery ${width}x${height}`)
+    assert.ok(await fallbackSearch.isVisible())
+    assert.ok(await retryMap.isVisible())
+    if (width === 375) await screenshot('map-recovery-375.png', false)
+  }
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.setViewportSize({ width: 320, height: 700 })
+  await setH5TextScale(page, 32)
+  await overflow('map recovery dark at 200% text')
+  await screenshot('map-recovery-dark-large-320.png', false)
+  await page.setViewportSize({ width: 844, height: 390 })
+  await overflow('map recovery landscape at 200% text')
+  await retryMap.focus()
+  assert.ok(await retryMap.evaluate((node) => node === document.activeElement))
+  await retryMap.press('Enter')
+  await recoveryTitle.waitFor()
+  await setH5TextScale(page, 16)
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await fallbackSearch.click()
+  pass('interactive map failure exposes usable retry and protected search across sizes and keyboard focus')
+  await visible('登录后可按城市搜索水域和附近地点。')
+  assert.equal(await page.getByRole('textbox', { name: '搜索高德地点' }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: '选择搜索城市', exact: true }).count(), 0)
+  await screenshot('map-search-guest-375.png', false)
   await page.getByRole('button', { name: '登录后搜索地点', exact: true }).click()
   await visible('手机号登录')
   assert.equal(
@@ -276,8 +314,16 @@ export async function mapContract({
   )
   assert.equal(await page.getByText('过期结果', { exact: true }).count(), 0)
   pass('late search response cannot replace a newer query')
+  failRegion = true
   await go('/pages/spot/create')
   await fill('钓位名称（选填）', '保留这个草稿名')
+  await button('保存钓位').click()
+  await visible('请先确认实际钓位位置和所在城市，再保存。')
+  await page.waitForFunction(() => document.getElementById('spot-location-group').contains(document.activeElement))
+  assert.equal(await page.locator('input[aria-label="钓位名称（选填）"]').inputValue(), '保留这个草稿名')
+  await screenshot('spot-invalid-location-375.png', false)
+  pass('invalid spot save returns focus to water selection and retains the draft')
+  failRegion = false
   await page.getByRole('button', { name: /^(水域地图选点|更换水域)$/ }).click()
   await visible('地图暂时未能加载')
   await page.getByRole('button', { name: '搜索水域或地点', exact: true }).click()

@@ -4,6 +4,7 @@ defineOptions({ options: { styleIsolation: 'apply-shared' } })
 import { computed } from 'vue'
 // #ifdef MP-WEIXIN
 import { inject, ref } from 'vue'
+import { useConfigProvider } from '@wot-ui/ui'
 import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
 import { listRefreshingKey } from '@/composables/list-refresh-state'
 const listRefreshing = inject(listRefreshingKey, ref(false))
@@ -30,6 +31,7 @@ const nativeAliases = {
   '--fishing-heading-size': '--mobile-type-heading',
   '--fishing-text-size': '--mobile-type-body',
   '--fishing-input-size': '--mobile-type-input',
+  '--fishing-action-size': '--mobile-type-action',
   '--fishing-label-size': '--mobile-type-label',
   '--fishing-caption-size': '--mobile-type-caption',
   '--fishing-small-size': '--mobile-type-caption',
@@ -45,6 +47,11 @@ const nativeAliases = {
 // #endif
 import { sessionNotice, sessionReady } from '@/services/session'
 const theme = useAppearanceStore()
+const colorScheme = computed(() => theme.dark ? 'dark' : 'light')
+// #ifdef MP-WEIXIN
+// Native slots and root portals can lose the component provider's context.
+useConfigProvider({ theme: colorScheme, themeVars: computed(() => theme.variables) })
+// #endif
 const auth = useAuthStore()
 const nativePageStyle = computed(() => {
   // #ifdef APP && VUE3-VAPOR
@@ -69,7 +76,6 @@ const nativePageStyle = computed(() => {
     '--mobile-workspace-line': line,
     '--mobile-workspace-danger': danger,
     '--mobile-avatar-background': inset,
-    '--fishing-action-size': `${Math.round(14 * actionScale * 100) / 100}px`,
     '--mobile-empty-description-width': `${Math.round(210 * actionScale)}px`,
     '--fishing-card-padding': cardPadding,
     '--mobile-segmented-background': inset, '--mobile-segmented-selection': paper,
@@ -110,7 +116,7 @@ const entryBlocked = computed(() => privacyBlocked.value || locationBlocked.valu
 defineEmits<{ action: [] }>()
 </script>
 <template>
-  <wd-config-provider :theme="theme.dark ? 'dark' : 'light'" :theme-vars="theme.variables">
+  <wd-config-provider :theme="colorScheme" :theme-vars="theme.variables">
     <MobileWorkspace
       :native-style="nativePageStyle"
       :scroll-body-id="entryBlocked ? undefined : scrollBodyId"

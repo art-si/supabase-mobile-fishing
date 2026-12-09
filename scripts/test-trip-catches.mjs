@@ -79,7 +79,6 @@ await context.route('**/*', async (route) => {
         },
         posts: []
       })
-    if (body.action === 'social') return reply({ friends: [], requests: [], conversations: [] })
     if (body.action === 'library')
       return reply({ trips: isOwner ? [...logs.values()] : [], posts: [], spots: [] })
     if (body.action === 'edit_content')

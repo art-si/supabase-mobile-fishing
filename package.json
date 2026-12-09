@@ -48,7 +48,8 @@
     "android:open": "mobile-pro cap open android",
     "ios:open": "mobile-pro cap open ios",
     "release:check": "node scripts/release-check.mjs",
-    "release:weixin": "node scripts/release-miniapp.mjs"
+    "release:weixin": "node scripts/release-miniapp.mjs",
+    "postinstall": "mobile-pro design --link"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "8.0.1",
@@ -61,7 +62,7 @@
     "libheif-js": "1.23.5",
     "mediabunny": "1.66.2",
     "pbf": "5.2.0",
-    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/118132fc2531e2c76b5795d76a4d48b121208c7f.tar.gz"
+    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/dd3d4248aadc96bf70fc11541cb85fbff099c012.tar.gz"
   },
   "devDependencies": {
     "@capacitor/ios": "8.6.2",

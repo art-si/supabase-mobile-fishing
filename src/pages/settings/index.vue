@@ -183,7 +183,7 @@ async function deleteAccount() {
       :busy="busy"
       ><view class="stack fishing-sheet-content"
         ><text class="body"
-          >注销将删除你的资料、发布、日志、钓位、上传图片、私密上报材料，也会清除旧版好友和聊天记录。此操作不可撤销。对方已保存的截图无法追回。</text
+          >注销将删除你的资料、发布、日志、钓位、上传图片和私密上报材料。此操作不可撤销。对方已保存的截图无法追回。</text
         ><text class="muted mobile-stack-item"
           >为保护账号，需要最近 5 分钟内用手机号重新验证。注销未完成时，账号会保留。</text
         ><MobileField no-bottom-space class="mobile-stack-item"
