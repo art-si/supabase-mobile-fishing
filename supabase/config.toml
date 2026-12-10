@@ -437,6 +437,10 @@ verify_jwt = false
 [functions.media-cleanup]
 verify_jwt = false
 
+# Service-only log archive. Every invocation verifies a 90-second HMAC proof.
+[functions.security-log-archive]
+verify_jwt = false
+
 [functions.spot-discovery]
 verify_jwt = true
 

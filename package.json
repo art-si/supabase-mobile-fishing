@@ -27,6 +27,7 @@
     "test:account": "node scripts/test-login.mjs --profile=active && node scripts/test-account-security.mjs",
     "test:publishing": "node scripts/test-publishing-build.mjs",
     "test:db": "node tests/database.mjs && node tests/media-cleanup.mjs",
+    "test:security-archive": "node tests/security-archive-collector.mjs && node tests/security-archive-handler.mjs && node tests/security-archive-database.mjs",
     "test:h5": "node scripts/smoke-h5.mjs",
     "test:docs": "node scripts/test-docs.mjs",
     "test:h5:unconfigured": "node scripts/test-unconfigured.mjs",

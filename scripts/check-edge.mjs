@@ -9,6 +9,7 @@ const result = spawnSync(
     'supabase/functions/deno.json',
     'supabase/functions/media-upload/index.ts',
     'supabase/functions/media-cleanup/index.ts',
+    'supabase/functions/security-log-archive/index.ts',
     'supabase/functions/account-delete/index.ts',
     'supabase/functions/account-login/index.ts',
     'supabase/functions/amap/index.ts',
