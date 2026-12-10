@@ -156,6 +156,14 @@
             >Supabase 数据处理协议</a
           >。
         </p>
+        <h3>阿里云号码认证服务（短信认证）</h3>
+        <p>
+          <strong>用途与场景：</strong>当你主动获取短信验证码，用于注册、登录、找回密码或账号安全验证时，提供验证码短信发送服务。
+        </p>
+        <p>
+          <strong>信息与方式：</strong>我们的服务端向阿里云发送你的手机号、本次验证码和发送所需的模板参数，阿里云通过短信通道发送验证码。验证码由账号认证服务核验；本应用通过服务端接口使用该服务，并未因此在设备上集成短信认证 SDK。服务说明见
+          <a href="https://help.aliyun.com/zh/pnvs/product-overview/message-authentication/">阿里云短信认证</a>。
+        </p>
       </section>
       <section aria-labelledby="sdk">
         <h2 id="sdk">4. 第三方 SDK</h2>
