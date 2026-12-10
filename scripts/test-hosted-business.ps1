@@ -51,8 +51,12 @@ if (!$CleanupRun) {
   }
 }
 $journalPath = Join-Path $artifactDir "$runId.json"
+$fixturePhone = [Security.Cryptography.RandomNumberGenerator]::GetInt32(100,198)
 $accounts = @('a', 'b', 'outsider') | ForEach-Object {
-  @{ label=$_; email="dyj-accept-$runId-$_@example.invalid"; id=$null; password=([guid]::NewGuid().ToString('N') + 'aA!9'); token=$null; cleaned=$false }
+  # NANPA 202-555-0100..0199 is reserved for fictional use. Admin confirmation
+  # creates isolated fixtures without sending SMS; it is not an OTP delivery test.
+  $number='+1202555'+$fixturePhone.ToString('0000'); $fixturePhone++
+  @{ label=$_; email="dyj-accept-$runId-$_@example.invalid"; phone=$number; id=$null; password=([guid]::NewGuid().ToString('N') + 'aA!9'); token=$null; cleaned=$false }
 }
 $checks = [System.Collections.Generic.List[string]]::new()
 if ($CleanupRun) {
@@ -197,17 +201,17 @@ try {
   if ($CleanupRun) { throw 'RECOVERY_ONLY_PREVIOUS_RUN_INCOMPLETE' }
   foreach ($account in $accounts) {
     $created = Require-Ok (Call-Api POST '/auth/v1/admin/users' @{
-      email=$account.email; password=$account.password; email_confirm=$true
+      email=$account.email; email_confirm=$true; phone=$account.phone; phone_confirm=$true; password=$account.password
       app_metadata=@{fishing_acceptance_run=$runId}
     } -Admin) 'create isolated test user'
     $account.id = $created.id
     Save-Journal 'running'
-    $session = Require-Ok (Call-Api POST '/auth/v1/token?grant_type=password' @{email=$account.email;password=$account.password}) 'test user session'
+    $session = Require-Ok (Call-Api POST '/auth/v1/token?grant_type=password' @{phone=$account.phone;password=$account.password}) 'test user session'
     $account.token = $session.access_token
     # Only ordinary temporary-user credentials may be passed to a browser test.
     # Keep them in memory, never in journals, command arguments, or environment files.
     $account.session = @{access_token=$session.access_token;refresh_token=$session.refresh_token;expires_at=$session.expires_at;user=@{id=$account.id}}
-    Check ($session.user.id -eq $account.id -and [bool]$account.token) "real user session: $($account.label)"
+    Check ($session.user.id -eq $account.id -and [bool]$account.token) "synthetic phone user session: $($account.label)"
   }
   $a,$b,$outsider = $accounts
   if ($Suite -eq 'spot-discussion') {
@@ -467,7 +471,7 @@ try {
       $owner = Require-Ok $ownership 'cleanup ownership check'
       if ($owner.email -ne $account.email -or $owner.app_metadata.fishing_acceptance_run -ne $runId) { throw 'Cleanup ownership mismatch' }
       if (!$account.token -and !$CleanupRun) {
-        $session = Require-Ok (Call-Api POST '/auth/v1/token?grant_type=password' @{email=$account.email;password=$account.password}) 'cleanup session recovery'
+        $session = Require-Ok (Call-Api POST '/auth/v1/token?grant_type=password' @{phone=$account.phone;password=$account.password}) 'cleanup session recovery'
         $account.token=$session.access_token
       }
       if (!$CleanupRun) { $null = Require-Ok (Call-Api POST '/auth/v1/logout?scope=global' @{} $account.token) 'revoke test refresh sessions' }

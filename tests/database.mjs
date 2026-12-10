@@ -31,7 +31,7 @@ let discoveryMigration, automaticFencesMigration
 let spotProhibitionMigration
 let retireChatMigration, spotCommunityMigration, spotDiscussionMigration, spotReplyMigration
 let discussionLikesMigration
-let backendCleanupMigration
+let backendCleanupMigration, confirmedPhoneMigration, confirmedPhoneProfileMigration
 const db = new PGlite()
 const alice = '11111111-1111-4111-8111-111111111111',
   bob = '22222222-2222-4222-8222-222222222222',
@@ -80,6 +80,14 @@ for (const file of (await readdir(new URL('../supabase/migrations/', import.meta
     .replace(/\r\n/g, '\n')
   if (file.endsWith('_fishing_remove_retired_backend.sql')) {
     backendCleanupMigration = migration
+    continue
+  }
+  if (file.endsWith('_fishing_confirmed_phone_publication.sql')) {
+    confirmedPhoneMigration = migration
+    continue
+  }
+  if (file.endsWith('_fishing_confirmed_phone_public_profile.sql')) {
+    confirmedPhoneProfileMigration = migration
     continue
   }
   if (file.endsWith('_fishing_spot_prohibition_guard.sql')) {
@@ -517,6 +525,21 @@ try {
   check(typeof (await db.query("select (public.fishing_spot_creation_check(114.3,30.5)->>'blocked')::boolean as blocked")).rows[0].blocked === 'boolean',
     'current prohibition guard installs after the historical publication checks')
   await backendCleanupChecks({ db, as, read, write, check, rejects, alice, bob, base, migration: backendCleanupMigration })
+  // Managed Auth columns are represented explicitly for the current policy.
+  await db.exec("alter table auth.users add column phone text, add column phone_confirmed_at timestamptz; update auth.users set phone='+12025550100',phone_confirmed_at=now()")
+  await db.exec(confirmedPhoneMigration)
+  await db.exec(confirmedPhoneProfileMigration)
+  await db.query('update auth.users set phone=null,phone_confirmed_at=null where id=$1', [eve])
+  for (const action of ['save_post', 'save_spot', 'update_content', 'comment', 'update_profile']) {
+    await rejects(() => write(eve, action, {}), /PHONE_CONFIRMATION_REQUIRED/, `unconfirmed phone cannot ${action}`)
+  }
+  await rejects(() => as(eve, () => rpc('spot_community', 'comment', {})), /PHONE_CONFIRMATION_REQUIRED/, 'unconfirmed phone cannot post spot comments')
+  await rejects(() => as(eve, () => rpc('zones_write', 'submit', {})), /PHONE_CONFIRMATION_REQUIRED/, 'unconfirmed phone cannot publish a water zone')
+  await rejects(() => as(eve, () => rpc('zone_feedback', 'vote', {})), /PHONE_CONFIRMATION_REQUIRED/, 'unconfirmed phone cannot post zone feedback')
+  await rejects(() => write(alice, 'comment', {}), /NOT_FOUND|INVALID_INPUT/, 'confirmed phone reaches the normal comment validation')
+  await rejects(() => write(eve, 'withdraw_content', {}), /INVALID_INPUT|NOT_FOUND/, 'unconfirmed account can still access withdrawal validation')
+  check(Array.isArray(await as(null, () => rpc('spot_community', 'summary', { targets: [] }))), 'guest spot summaries remain readable')
+  await rejects(() => as(eve, () => db.query('select fishing_private.require_confirmed_phone()')), /permission denied/, 'phone check cannot expose auth data to clients')
   console.log(
     `\n${assertions} database checks passed (PGlite PostgreSQL; not a hosted Supabase integration test).`
   )

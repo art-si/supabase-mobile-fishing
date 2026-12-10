@@ -8,6 +8,8 @@ $project = 'jupuypvmgjpnpntfetqv'
 $origin = "https://$project.supabase.co"
 $runId = [guid]::NewGuid().ToString()
 $email = "dyj-cleanup-$runId@example.invalid"
+# Fictional NANPA 202-555-0100..0199; Admin confirmation sends no SMS.
+$phone = '+1202555'+([Security.Cryptography.RandomNumberGenerator]::GetInt32(100,200)).ToString('0000')
 $password = [guid]::NewGuid().ToString('N')+'aA!9'
 $userId = $null; $token = $null; $serverKey = $null; $finished = $false; $cleaned = $false
 $stage = 'credentials'
@@ -66,11 +68,11 @@ try {
   $serverKey=($keyRows|Where-Object name -eq 'service_role').api_key
   if(!$serverKey){throw 'Missing server credential'}
   $stage='create-test-identity'
-  $created=Api POST '/auth/v1/admin/users' @{email=$email;password=$password;email_confirm=$true;app_metadata=@{fishing_cleanup_run=$runId}} -Admin
+  $created=Api POST '/auth/v1/admin/users' @{email=$email;email_confirm=$true;phone=$phone;phone_confirm=$true;password=$password;app_metadata=@{fishing_cleanup_run=$runId}} -Admin
   $userId=[string]$created.id
   if($userId -notmatch '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$'){throw 'Invalid test identity'}
   Journal 'running'
-  $session=Api POST '/auth/v1/token?grant_type=password' @{email=$email;password=$password}
+  $session=Api POST '/auth/v1/token?grant_type=password' @{phone=$phone;password=$password}
   $token=$session.access_token
   $stage='upload-synthetic-photos'
   $evidence=UploadSynthetic
@@ -102,7 +104,7 @@ try {
       $stage='clean-test-identity'
       $identity=Api GET "/auth/v1/admin/users/$userId" -Admin
       if($identity.email -ne $email -or $identity.app_metadata.fishing_cleanup_run -ne $runId){throw 'Test ownership mismatch'}
-      if(!$token){$session=Api POST '/auth/v1/token?grant_type=password' @{email=$email;password=$password};$token=$session.access_token}
+      if(!$token){$session=Api POST '/auth/v1/token?grant_type=password' @{phone=$phone;password=$password};$token=$session.access_token}
       $null=Api POST '/auth/v1/logout?scope=global' @{}
       $objects=@(Api POST '/storage/v1/object/list/fishing-media' @{prefix="$userId/";limit=20;offset=0} -Admin)
       $paths=@($objects|Where-Object id|ForEach-Object{if($_.name -notmatch '^[a-f0-9-]{36}\.(jpg|mp4)$'){throw 'Unexpected object name'};"$userId/$($_.name)"})
