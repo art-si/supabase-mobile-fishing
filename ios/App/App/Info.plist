@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
 	<key>NSCameraUsageDescription</key>
-	<string>仅在你点击拍照，为评论、渔获或钓位拍摄照片时使用相机。</string>
+	<string>仅在你点击拍照，为渔获或钓位拍摄照片时使用相机。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>仅在你主动选择照片发布或记录出钓时读取所选照片。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

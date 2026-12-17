@@ -93,6 +93,23 @@ Deno.test('water name search excludes nearby businesses and non-water natural fe
   check(body.items.length === 1 && body.items[0].name === '南太子湖', 'only water is offered as water')
   check((await f.call({ action: 'search', query: '太子', kind: 'unknown' })).status === 400, 'reject unknown search scopes')
 })
+Deno.test('water search collapses only identical adjacent address components', async () => {
+  const lake = { name: '太湖', type: '地名地址信息;自然地名;湖泊', location: '120.1,31.2',
+    pname: '江苏省', cityname: '苏州市', adname: '吴中区' }
+  const f = fixture({ fetch: async () => Response.json({ status: '1', count: '4', pois: [
+    { ...lake, id: 'duplicate', address: ' 吴中区 ' },
+    { ...lake, id: 'street', address: '吴中区太湖路 1 号' },
+    { ...lake, id: 'missing', address: [] },
+    { ...lake, id: 'municipality', pname: '北京市', cityname: '北京市', adname: '海淀区', address: '海淀区' }
+  ] }) })
+  const response = await f.call({ action: 'search', query: '湖', kind: 'water' })
+  const { items } = await response.json()
+  check(response.status === 200 && items.length === 4, 'all valid water results are retained')
+  check(items[0].address === '江苏省 苏州市 吴中区', 'a repeated district is displayed once')
+  check(items[1].address === '江苏省 苏州市 吴中区 吴中区太湖路 1 号', 'preserve an address starting with the district')
+  check(items[2].address === '江苏省 苏州市 吴中区', 'ignore an absent address')
+  check(items[3].address === '北京市 海淀区', 'collapse both repeated municipality and district')
+})
 Deno.test('static shoreline uses the shared WGS84 resolver with a bounded radius and independent of AMap credentials', async () => {
   const f = fixture({ apiKey: () => '', shoreline: async (point, radius) => {
     check(radius === 2000, 'fixed lookup radius')

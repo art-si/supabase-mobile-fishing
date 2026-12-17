@@ -10,7 +10,6 @@
   line-height: 1.5;
 }
 .fishing-page .account-content {
-  --tms-line: var(--reed);
   --tms-control-radius: var(--fishing-auth-control-radius);
   --fishing-control-radius: var(--fishing-auth-control-radius);
   width: 100%;
@@ -20,6 +19,16 @@
   /* #ifndef APP */
   gap: 16px;
   /* #endif */
+  .mobile-field__required {
+    display: none;
+  }
+  .caption {
+    font-size: var(--fishing-label-size);
+    line-height: 1.6;
+  }
+}
+.fishing-page .account-content,
+.fishing-page .login-fields {
   .mobile-field {
     gap: 6px;
   }
@@ -27,15 +36,11 @@
     background: var(--paper);
     font-size: var(--fishing-input-size);
   }
-  .mobile-field__control--focused {
+  .mobile-field__control:focus-within {
     outline-offset: -1px;
   }
-  .mobile-field__required {
-    display: none;
-  }
-  .caption {
-    font-size: var(--fishing-label-size);
-    line-height: 1.6;
+  .mobile-field__control--error:focus-within {
+    outline-color: var(--danger);
   }
 }
 /* #endif */
@@ -71,7 +76,7 @@
 .account-description {
   color: var(--reed);
   font-size: var(--fishing-text-size);
-  line-height: 1.7;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .account-label {
@@ -99,9 +104,20 @@
   padding-inline: 12px;
 }
 /* #ifndef APP */
-.account-code-row .mobile-field__control {
+.account-code-row .mobile-field__control,
+.login-code-row .mobile-field__control {
   font-variant-numeric: tabular-nums;
 }
+/* #ifdef H5 */
+.account-code-row #account-code-input,
+.login-fields #code-input {
+  letter-spacing: 0.16em;
+}
+.account-code-row #account-code-input::placeholder,
+.login-fields #code-input::placeholder {
+  letter-spacing: normal;
+}
+/* #endif */
 /* #endif */
 .account-step {
   color: var(--lake);
@@ -163,6 +179,21 @@
   --fishing-control-radius: 12px;
   display: flex;
   flex-direction: column;
+}
+.account-content, .login-content {
+  --mobile-field-focus-edge: -1px;
+  --mobile-field-focus-radius: 13px;
+  --mobile-field-surface-focus-radius: 13px;
+  --mobile-field-error-focus-radius: 13px;
+  --mobile-field-error-surface-focus-radius: 13px;
+}
+.account-content .mobile-field__focus-ring--error,
+.login-content .mobile-field__focus-ring--error {
+  border-color: var(--mobile-field-error, #c52228);
+  top: -1px;
+  right: -1px;
+  bottom: -1px;
+  left: -1px;
 }
 .account-section, .account-form-item { margin-bottom: 16px; }
 .account-step { font-size: var(--mobile-type-label, 13px); margin-bottom: 6px; }

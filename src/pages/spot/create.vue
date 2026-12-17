@@ -450,6 +450,7 @@ async function submit() {
           <MobileField class="mobile-stack-item" no-bottom-space field="water-type" label="水域类型"
             ><MobileSelect
               v-model="draft.water_type"
+              :clearable="false"
               field="water-type"
               label="水域类型"
               placeholder="选择水域类型"
@@ -565,6 +566,7 @@ async function submit() {
           <MobileField no-bottom-space field="spot-audience" label="谁可以看"
             ><MobileSelect
               v-model="draft.audience"
+              :clearable="false"
               field="spot-audience"
               label="钓位分享范围"
               placeholder="选择分享范围"

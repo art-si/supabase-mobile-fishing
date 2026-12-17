@@ -1,8 +1,9 @@
 // Actual routed H5 composer and session transitions, isolated API fixtures; no hosted write.
 import assert from 'node:assert/strict'
+import { openCommentEditor } from './interaction-sheet-contract.mjs'
 import { chromium } from 'playwright'
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
-const base=process.env.FISHING_H5_URL||'http://127.0.0.1:5178',output='artifacts/media-picker-sources'
+const base=process.env.FISHING_H5_URL||'http://127.0.0.1:5178',output=process.env.UI_OUTPUT_DIR||'artifacts/media-picker-sources'
 assert.ok(['127.0.0.1','localhost'].includes(new URL(base).hostname));await mkdir(output,{recursive:true})
 const owner='11111111-1111-4111-8111-111111111111',postId='22222222-2222-4222-8222-222222222222'
 const image=await readFile('assets/brand/fish-symbol.png'),author={id:owner,nickname:'选择器验收',city:'',bio:'',method:'',handle:''}
@@ -23,6 +24,7 @@ await context.route('**/*',async route=>{
  const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},reply=json=>route.fulfill({json,headers})
  if(request.method()==='OPTIONS')return reply({})
  if(url.pathname==='/auth/v1/user')return reply({id:owner})
+ if(url.pathname.endsWith('/fishing_comments_enabled'))return reply(true)
  if(url.pathname==='/auth/v1/logout')return reply({})
  if(url.pathname.endsWith('media-upload')){uploads++;return reply({id:'fixture-unexpected-upload',kind:'image',path:'never-upload.png',width:800,height:800})}
  if(url.pathname.endsWith('fishing_read')){const body=request.postDataJSON()||{};if(body.action==='post')return reply({post,comments:[],comments_next:null});if(body.action==='profile')return reply({profile:author,posts:[]});return reply({items:[],posts:[],spots:[],trips:[],next:null})}
@@ -30,11 +32,11 @@ await context.route('**/*',async route=>{
  escaped.push(`${request.method()} ${url.pathname}`);return route.abort()
 })
 page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(20000)
-async function detail(){await page.evaluate(id=>location.hash=`/pages/post/detail?id=${id}`,postId);await page.locator('.post-comments textarea').waitFor();await page.getByRole('button',{name:'添加图片 / 视频',exact:true}).waitFor()}
+async function detail(){await page.evaluate(id=>location.hash=`/pages/post/detail?id=${id}`,postId);await openCommentEditor(page);await page.getByRole('button',{name:'添加图片 / 视频',exact:true}).waitFor()}
 async function choose(){const chooser=page.waitForEvent('filechooser');await page.getByRole('button',{name:'添加图片 / 视频',exact:true}).click();return await chooser}
-async function assertReleased(expected){await page.waitForFunction(count=>window.fixtureBlobs.created.length>=count&&window.fixtureBlobs.created.every(url=>window.fixtureBlobs.revoked.includes(url)),expected);assert.equal(uploads,0);assert.equal(await page.locator('.post-comments .mobile-evidence__item').count(),0)}
+async function assertReleased(expected){await page.waitForFunction(count=>window.fixtureBlobs.created.length>=count&&window.fixtureBlobs.created.every(url=>window.fixtureBlobs.revoked.includes(url)),expected);assert.equal(uploads,0);assert.equal(await page.locator('.discussion-composer .mobile-evidence__item').count(),0)}
 try{
- await page.goto(`${base}/#/pages/post/detail?id=${postId}`);await page.locator('.post-comments textarea').waitFor()
+ await page.goto(`${base}/#/pages/post/detail?id=${postId}`);await openCommentEditor(page)
  const first=await choose();await page.evaluate(()=>location.hash='/pages/settings/index');await page.getByText('设置与隐私',{exact:true}).waitFor()
  await first.setFiles({name:'late-after-hide.png',mimeType:'image/png',buffer:image});await assertReleased(1)
  checks.push('a real filechooser result arriving after route hide is discarded, its blob released, and no upload starts')
@@ -43,7 +45,7 @@ try{
  checks.push('returning to the page before an old picker completes does not revive the old selection')
  const third=await choose();const accountExit=await page.evaluate(async()=>{
   // Invoke the mounted component's real Pinia action, avoiding a second Vite/HMR module instance.
-  let instance=document.querySelector('.post-comments').__vueParentComponent
+  let instance=document.querySelector('.discussion-composer').__vueParentComponent
   while(instance&&!instance.setupState?.auth?.signOut)instance=instance.parent
   if(!instance)throw new Error('Mounted authentication store unavailable')
   const auth=instance.setupState.auth,before=auth.context;await auth.signOut();return{changed:auth.context!==before,signedIn:auth.signedIn}

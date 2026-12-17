@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { openInteractionSheet } from './interaction-sheet-contract.mjs'
 import { writeFileSync } from 'node:fs'
 import { setH5TextScale } from './h5-text-scale.mjs'
 
@@ -82,44 +83,19 @@ export async function componentParityContract({ page, go, screenshot, pass, over
   await screenshot('parity-region.png',false);await page.keyboard.press('Escape')
   pass('share, date, time, and administrative-region sheets')
   await go('/pages/post/detail?id=a1111111-1111-4111-8111-111111111111')
-  await page.locator('#comments').waitFor()
-  await page.evaluate(()=>{
-    const comments=document.getElementById('comments')
-    comments.style.minHeight='1150px'
-  })
-  for(const [label,width,height] of [['375',375,812],['320',320,740],['short',375,480]]){
-    await page.setViewportSize({width,height})
-    const send=page.getByRole('button',{name:'发表评论',exact:true})
-    await send.scrollIntoViewIfNeeded()
-    const composer=await page.locator('#post-comment-composer').evaluate(node=>{
-      const rect=node.getBoundingClientRect(),button=node.querySelector('.mobile-comment-composer__send').getBoundingClientRect()
-      return {height:rect.height,top:rect.top,bottom:rect.bottom,sendTop:button.top,sendBottom:button.bottom,viewport:innerHeight}
-    })
-    assert.ok(composer.height>=140,'the page owns the full composer box')
-    assert.ok(composer.sendTop>=0 && composer.sendBottom<=composer.viewport+1,'send stays inside the visible viewport')
-    assert.ok(composer.sendBottom<=composer.bottom+1,'the toolbar participates in the composer height')
-    await screenshot(`parity-post-composer-${label}.png`,false)
+  for(const [label,width,height] of [['375',375,812],['320',320,740],['short',375,480]]) {
+    await page.setViewportSize({ width, height })
+    const { footer, dismiss } = await openInteractionSheet(page)
+    await overflow('interaction sheet ' + label)
+    assert.ok(await footer.evaluate(node => {
+      const rect = node.getBoundingClientRect()
+      return rect.bottom <= innerHeight + 1 && rect.top >= 0 && node.scrollWidth <= node.clientWidth + 1
+    }), 'the comment action or disabled notice fits the visible viewport without scrolling')
+    await screenshot('parity-interaction-' + label + '.png', false)
+    await dismiss()
   }
   await page.setViewportSize({width:375,height:812})
-  pass('post comment container includes its toolbar at narrow and keyboard-size viewports')
-  const emoji=page.getByRole('button',{name:'表情',exact:true})
-  await emoji.waitFor();await emoji.scrollIntoViewIfNeeded()
-  await screenshot('parity-comment-toolbar.png',false)
-  await emoji.click()
-  const picker=page.getByRole('dialog',{name:'选择表情',exact:true})
-  await picker.waitFor();await screenshot('parity-emoji.png',false)
-  const choice=picker.locator('.mobile-emoji-picker__choice').first()
-  await choice.focus();await page.keyboard.press('Enter');await picker.waitFor({state:'hidden'})
-  await page.waitForFunction(()=>[...document.querySelectorAll('.mobile-comment-composer textarea')].some(n=>n.value.length>0))
-  await page.locator('.mobile-comment-composer textarea').focus()
-  const focus=await page.locator('.mobile-comment-composer').evaluate(node=>{
-    const field=node.querySelector('.mobile-field__control'), style=getComputedStyle(field)
-    return {outer:getComputedStyle(node).boxShadow,inner:style.boxShadow,outline:style.outlineStyle,border:style.borderTopWidth}
-  })
-  assert.notEqual(focus.outer,'none')
-  assert.equal(focus.inner,'none');assert.equal(focus.outline,'none');assert.equal(focus.border,'0px')
-  await screenshot('parity-comment-one-focus-ring.png',false)
-  pass('comment tools and emoji selection retain alignment and update input')
+  pass('post interaction sheet remains usable at narrow and short viewport sizes')
   await go('/pages/mine/library?type=posts')
   await page.getByRole('heading',{name:'我的记录',exact:true}).waitFor()
   await screenshot('parity-library-posts.png',false)

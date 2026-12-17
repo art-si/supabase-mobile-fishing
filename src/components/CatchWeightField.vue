@@ -52,6 +52,7 @@ const selection = computed({
       <MobileField :field="`${field}-unit`" label="单位" :no-bottom-space="noBottomSpace">
         <MobileSelect
           v-model="selection"
+          :clearable="false"
           :field="`${field}-unit`"
           :label="`${inputLabel || label}单位`"
           placeholder="选择单位"

@@ -83,6 +83,16 @@ $list-row-border: 1px;
     padding-left: var(--mobile-page-inset-left, 16px);
     /* #endif */
   }
+  .fishing-menu__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background-color: var(--lake-soft);
+  }
   .fishing-page .top-bar {
     flex: none;
   }
@@ -449,6 +459,25 @@ $list-row-border: 1px;
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  /* #ifndef APP && VUE3-VAPOR */
+  .post-card .fish-facts {
+    align-self: flex-start;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 8px 12px;
+    border-inline-start: 0;
+    background-color: var(--inset);
+    border-radius: 10px;
+  }
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  .post-card__facts {
+    padding: 8px 12px;
+    background-color: var(--inset);
+    border-left-width: 0;
+    border-radius: 10px;
+  }
+  /* #endif */
   .fish-facts__main {
     color: var(--ink);
     font-weight: 650;
@@ -481,17 +510,68 @@ flex-shrink: 1;
     flex-direction: column;
     gap: 14px;
   }
+  /* #ifndef APP && VUE3-VAPOR */
+  .fishing-page--tabbed .top-bar .top-bar__icon--trailing.mobile-action {
+    --mobile-header-icon-size: 26px;
+    background-color: var(--lake-soft);
+    border-color: var(--lake-soft);
+  }
+  .fishing-feed.stack { gap: 12px; }
+  .fishing-page .fishing-feed.stack .mobile-search { border-radius: 24px; padding-inline: 4px; }
+  .fishing-page .fishing-feed.stack .mobile-segmented {
+    padding: 0;
+    margin-block: -6px;
+    background: transparent;
+  }
+  .fishing-feed .mobile-segmented .mobile-action.mobile-segmented__option {
+    position: relative;
+    box-shadow: none;
+    background: transparent;
+  }
+  .fishing-feed .mobile-segmented .mobile-segmented__label { font-size: var(--fishing-text-size); }
+  .fishing-feed .mobile-segmented .mobile-segmented__option--selected::before {
+    content: '';
+    position: absolute;
+    bottom: 2px;
+    width: 24px;
+    height: 3px;
+    border-radius: 2px;
+    background-color: var(--lake);
+  }
+  .fishing-feed .mobile-list-card.post-card { padding-inline: 16px; }
+  /* #endif */
   // MobileAction owns its native root in WeChat. App-specific root styles must
   // enter through the app stylesheet, like the action tones above; parent SFC
   // scoped selectors cannot cross that component boundary.
-  .post-card__author.mobile-action {
+  .post-card__byline.mobile-action {
     display: flex;
+    flex-direction: row;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    min-height: var(--fishing-target, 48px);
+    padding: 0;
+    border-radius: var(--fishing-control-radius, 12px);
+    text-align: left;
+    white-space: normal;
+  }
+  .post-card__byline--textless.mobile-action {
+    flex-basis: 128px;
+    /* #ifndef APP && VUE3-VAPOR */
+    flex-basis: 8rem;
+    /* #endif */
+  }
+  .post-card__detail-link.mobile-action {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
     flex: none;
-    width: var(--fishing-target);
-    min-height: var(--fishing-target);
-    border-radius: 50%;
+    min-width: 48px;
+    min-height: var(--fishing-target, 48px);
+    margin-left: auto;
+    padding: 0;
   }
   .post-content.mobile-action {
     display: flex;
@@ -516,37 +596,14 @@ flex-shrink: 1;
     border-radius: 0;
   }
   .content-delete__action.mobile-action { color: var(--danger); }
-  .discussion-comment__message.mobile-action {
-    display: block;
-    text-align: left;
-    width: 100%;
-    min-width: 0;
-    min-height: var(--fishing-target);
-    padding: 2px 0 4px;
-    border: 0;
-    border-radius: 3px;
-    background: transparent;
-  }
-  .discussion-likes__person.mobile-action,
-  .discussion-likes__more.mobile-action {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 44px;
-    min-height: 44px;
-    padding: 0;
-    line-height: 1;
-  }
-  .discussion-likes__person.mobile-action { width: 44px; min-width: 44px; background: transparent; }
-  .discussion-likes__more.mobile-action { min-width: 44px; padding-inline: 4px; color: var(--discussion-name); }
   .discussion-likes__row.mobile-action {
     display: flex;
-    justify-content: start;
+    flex-direction: row;
     align-items: center;
-    gap: 12px;
     width: 100%;
-    min-height: 48px;
-    padding: 6px 0;
+    min-height: 60px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
     color: var(--discussion-name);
     text-align: start;
     overflow-wrap: anywhere;
@@ -604,10 +661,12 @@ flex-shrink: 1;
     display: flex;
     flex-direction: row;
     align-items: center;
+    /* #ifndef APP && VUE3-VAPOR */
     gap: 10px;
+    /* #endif */
     justify-content: flex-start;
     width: 100%;
-    min-height: 44px;
+    min-height: var(--fishing-target, 48px);
     padding: 4px 0;
     text-align: left;
   }
@@ -631,7 +690,6 @@ flex-shrink: 1;
   .spot-card--prohibited .spot-card__muted-content,
   .spot-card--prohibited .spot-card__footer > .fish-facts { filter: grayscale(1); opacity: 0.72; }
   .spot-discussion__reply .mobile-action.text-action { flex: none; margin-inline-start: auto; }
-  .post-comments__replying .mobile-action.text-action { flex: none; align-self: flex-start; margin-inline-start: auto; }
   /* #ifdef MP-WEIXIN */
   .login-code-row > .mobile-control-row__column:last-child {
     // WeChat scales the label without scaling rem. Reserve space for the resend countdown too.
@@ -701,6 +759,58 @@ flex-shrink: 1;
     /* #endif */
     overflow: hidden;
   }
+  .discussion-tab.mobile-action {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    padding: 0 4px;
+    margin-right: 16px;
+    min-height: 48px;
+    min-width: 52px;
+    font-size: var(--fishing-heading-size);
+    font-weight: 600;
+    color: var(--reed);
+    border-radius: 0;
+    border-bottom: 3px solid transparent;
+  }
+  .discussion-tab--active.mobile-action { color: var(--ink); border-bottom-color: var(--lake); }
+  .discussion-write.mobile-action {
+    display: flex;
+    align-items: center;
+    flex-direction: row;
+    text-align: left;
+    width: 100%;
+    min-height: 48px;
+    background: var(--inset);
+    border-radius: 24px;
+    padding: 8px 16px;
+    font-size: var(--fishing-text-size);
+  }
+  .discussion-option.mobile-action, .discussion-expand.mobile-action {
+    min-height: 44px;
+    min-width: 44px;
+    color: var(--reed);
+    font-size: var(--fishing-label-size);
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: row;
+  }
+  .discussion-comment__message.mobile-action {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    min-height: 44px;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  .discussion-option--reply.mobile-action { font-weight: 600; color: var(--ink); margin-left: 8px; }
+  .discussion-expand.mobile-action { margin-left: 44px; color: var(--lake); }
   .post-actions {
     /* #ifndef APP && VUE3-VAPOR */
     display: grid;
@@ -711,9 +821,16 @@ flex-shrink: 1;
     flex-direction: row;
     /* #endif */
     border-top: 1px solid var(--line);
-    padding-top: 6px;
+    padding-top: 0;
+    /* #ifndef APP && VUE3-VAPOR */
+    gap: 8px;
+    /* #endif */
   }
+  /* #ifndef APP && VUE3-VAPOR */
   .post-actions .mobile-action {
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    border-radius: 10px;
     min-width: 0;
     min-height: 48px;
     display: flex;
@@ -729,10 +846,25 @@ flex-shrink: 1;
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  /* #ifdef H5 */
+  .mobile-sheet__toolbar .mobile-search { container-type: inline-size; font-size: var(--mobile-type-input, 1rem); }
+  @container (max-width: 10em) {
+    .mobile-sheet__toolbar .mobile-search .mobile-search__icon { display: none; }
+  }
+  .post-actions { container-type: inline-size; }
+  @container (max-width: 15rem) {
+    .post-actions .mobile-action {
+      flex-direction: column;
+      gap: 4px;
+      padding-inline: 0;
+    }
+  }
+  /* #endif */
   .post-actions .mobile-action.is-active {
-    color: var(--discussion-name);
+    color: var(--lake);
     font-weight: 700;
   }
+  /* #endif */
   .record-masthead {
     display: flex;
     justify-content: space-between;

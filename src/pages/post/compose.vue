@@ -836,6 +836,7 @@ async function confirmBack() {
             ><MobileField field="audience" label="谁可以看"
               ><MobileSelect
                 v-model="draft.audience"
+                :clearable="false"
                 field="audience"
                 label="分享范围"
                 placeholder="选择分享范围"

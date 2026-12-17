@@ -54,20 +54,8 @@ test('WeChat reporting is supported and resolves the authorized entry fix withou
   const result = await state.api.locateReport()
   assert.deepEqual({ ...result }, { ...point, province: address.province, city: address.city, district: address.district, areaCode: '027', location_label: '' })
   assert.deepEqual(state.lookups, [[114.3, 30.5]])
-  assert.deepEqual(state.calls(), { captures: 0, waits: 1, browserCaptures: 0 })
+  assert.deepEqual(state.calls(), { captures: 0, waits: 0, browserCaptures: 0 })
   assert.equal(state.imports.includes('./amap'), false)
-})
-
-test('an in-flight entry request is shared before resolving the report region', async () => {
-  let release!: () => void
-  const pending = new Promise<void>(resolve => { release = resolve })
-  const state = harness({ position: null, wait: async entry => { await pending; entry.value = point } })
-  const result = state.api.locateReport()
-  assert.equal(state.lookups.length, 0)
-  assert.equal(state.calls().captures, 0)
-  release()
-  assert.equal((await result).district, '蔡甸区')
-  assert.equal(state.calls().captures, 0)
 })
 
 test('without an entry fix the real WeChat location adapter remains the fallback', async () => {

@@ -18,8 +18,7 @@ export const entryLocationReady = computed(() => Boolean(position.value))
 let started = false
 let revision = 0
 let pending: Promise<void> | undefined
-let gate: Promise<void> | undefined
-let unlock: (() => void) | undefined
+let requested = false
 
 export function startEntryLocation() {
   started = true
@@ -27,6 +26,7 @@ export function startEntryLocation() {
 
 export function disposeEntryLocation() {
   started = false
+  requested = false
   revision++
   position.value = null
   pending = undefined
@@ -34,18 +34,12 @@ export function disposeEntryLocation() {
 }
 
 export function suspendEntryLocation() {
+  requested = false
   revision++
   position.value = null
   status.value = 'prompt'
   pending = undefined
   releaseEntryPermissionListener()
-}
-
-export function waitForEntryLocation() {
-  if (!started || entryLocationReady.value) return
-  return (gate ??= new Promise<void>((resolve) => {
-    unlock = resolve
-  }))
 }
 
 function block(reason: typeof status.value) {
@@ -67,18 +61,27 @@ function classifyFailure(error: unknown): EntryStatus {
 }
 
 function permissionChanged(next: PermissionState) {
+  if (!requested) return
   if (next === 'granted') {
     void checkEntryLocation()
     return
   }
-  if (next === 'prompt' && !position.value) return
   revision++
   pending = undefined
   block(next)
 }
 
+/** Opening nearby spots can restore a granted permission, never request a new one. */
+export function restoreNearbyLocation() {
+  if (!started || !entryPrivacyReady.value || position.value) return
+  requested = true
+  return checkEntryLocation()
+}
+
 export function checkEntryLocation(interactive = false) {
   if (!started || !entryPrivacyReady.value) return Promise.resolve()
+  if (interactive) requested = true
+  if (!requested) return Promise.resolve()
   if (pending) return pending
   const attempt = ++revision
   const requestLocationService = interactive && status.value === 'service-off'
@@ -87,11 +90,7 @@ export function checkEntryLocation(interactive = false) {
     try {
       const permission = await readEntryPermission(permissionChanged)
       if (attempt !== revision) return
-      if (
-        permission !== 'granted' &&
-        !(permission === 'prompt' && interactive) &&
-        !(permission === 'unknown' && (interactive || position.value))
-      ) {
+      if (permission !== 'granted' && !(interactive && (permission === 'prompt' || permission === 'unknown'))) {
         block(permission === 'unknown' ? 'prompt' : permission)
         return
       }
@@ -103,9 +102,6 @@ export function checkEntryLocation(interactive = false) {
       }
       position.value = next
       status.value = 'ready'
-      unlock?.()
-      unlock = undefined
-      gate = undefined
     } catch (error) {
       if (attempt !== revision) return
       block(classifyFailure(error))

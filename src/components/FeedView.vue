@@ -4,7 +4,9 @@ const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVis
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { onHide, onShow } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+// #ifndef APP && VUE3-VAPOR
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
+// #endif
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileEmptyState from '@/components/FishingEmptyState.vue'
@@ -200,7 +202,7 @@ async function refresh() {
 defineExpose({ refresh, reachBottom })
 </script>
 <template>
-  <view v-if="props.panelVisible" class="stack">
+  <view v-if="props.panelVisible" class="stack fishing-feed">
     <MobileSearch
       :key="auth.context"
       v-model="query"
@@ -211,7 +213,19 @@ defineExpose({ refresh, reachBottom })
       live
       @search="search"
     />
+    <!-- #ifndef APP && VUE3-VAPOR -->
     <MobileSegmented class="mobile-stack-item" v-model="filter" label="鱼情筛选" :options="options" single-row />
+    <!-- #endif -->
+    <!-- #ifdef APP && VUE3-VAPOR -->
+    <!-- Vapor needs a real view for the feed's selection underline. -->
+    <view class="fishing-feed__tabs" role="group" aria-label="鱼情筛选">
+      <MobileAction v-for="option in options" :key="option.value" class="fishing-feed__tab"
+        :aria-pressed="filter === option.value" @click="filter = option.value">
+        <text class="fishing-feed__tab-label" :class="{ 'fishing-feed__tab-label--selected': filter === option.value }">{{ option.label }}</text>
+        <view class="fishing-feed__mark" :class="{ 'fishing-feed__mark--selected': filter === option.value }" />
+      </MobileAction>
+    </view>
+    <!-- #endif -->
     <FishingCityPicker v-if="filter === 'city'" class="mobile-stack-item" :model-value="city" field="feed-city" label="切换同城城市" placeholder="选择城市" compact guest-location :hint="cityHint" @update:model-value="chooseCity" />
     <MobileLoadError v-if="error && !searchPending" class="mobile-stack-item"
       :title="submitted ? '搜索暂未完成' : '鱼情暂未加载'" :message="error" @retry="load" />
@@ -256,3 +270,13 @@ defineExpose({ refresh, reachBottom })
     />
   </view>
 </template>
+<style scoped>
+/* #ifdef APP && VUE3-VAPOR */
+.fishing-feed__tabs { display: flex; flex-direction: row; margin-top: 6px; margin-bottom: -10px; }
+.fishing-feed__tab { flex: 1; flex-direction: column; align-items: center; justify-content: center; min-height: 48px; padding: 0; }
+.fishing-feed__tab-label { font-size: var(--fishing-text-size); font-weight: 600; color: var(--reed); margin-top: 9px; }
+.fishing-feed__tab-label--selected { color: var(--lake); font-weight: 700; }
+.fishing-feed__mark { width: 24px; height: 3px; margin-top: 6px; border-radius: 2px; }
+.fishing-feed__mark--selected { background-color: var(--lake); }
+/* #endif */
+</style>

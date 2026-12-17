@@ -8,13 +8,13 @@ import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
-import MobileEmptyState from '@mobile-core/components/MobileEmptyState.vue'
 import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
+import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
 import { distanceMeters } from '@mobile-core/coordinates'
 import SpotCard from './SpotCard.vue'
-import SpotCommentsSheet from './SpotCommentsSheet.vue'
+import CommentsSheet from './CommentsSheet.vue'
 import { useSpotCommunity } from '@/composables/useSpotCommunity'
 import { leadCommunityKey, spotCommunityKey } from '@/services/spot-community'
 import { useResource } from '@/composables/useResource'
@@ -23,9 +23,10 @@ import { useAuthStore } from '@/stores/auth'
 import { read } from '@/services/repository'
 import type { Page, Spot } from '@/domain/models'
 import type { MapPlace } from '@/domain/map'
-import { entryPosition, retryEntryLocation } from '@/services/entry-location'
+import { entryLocationStatus, entryPosition, restoreNearbyLocation, retryEntryLocation, suspendEntryLocation } from '@/services/entry-location'
 import { fishingDistanceOrigin, fishingMapPoint } from '@/domain/place-distance'
 // #ifdef H5
+import { Capacitor } from '@capacitor/core'
 import { describeSpotLocation } from '@/platforms/spot-location'
 // #endif
 import { cityOption } from '@/domain/cities'
@@ -49,13 +50,46 @@ const outsideCoverage = computed(() => {
   return Boolean(point && !fishingMapPoint(point.longitude, point.latitude))
 })
 const locating = ref(false)
+const locationUnsupported = computed(() => ['insecure', 'unsupported'].includes(entryLocationStatus.value))
+// #ifdef H5
+const browser = !Capacitor.isNativePlatform()
+if (browser) void restoreNearbyLocation()
+// #endif
+function searchByName() {
+  // #ifdef H5
+  if (browser) suspendEntryLocation()
+  // #endif
+  uni.navigateTo({ url: '/pages/map/search' })
+}
 const locationTitle = computed(() => {
-  if (locating.value) return '正在重新定位'
-  return outsideCoverage.value ? '当前位置超出检索范围' : '定位精度不足'
+  if (outsideCoverage.value) return '当前位置超出检索范围'
+  if (entryPosition.value) return '定位精度不足'
+  if (entryLocationStatus.value === 'timeout') return '定位超时'
+  if (entryLocationStatus.value === 'unavailable') return '暂时无法定位'
+  if (locationUnsupported.value) return '当前页面无法定位'
+  return entryLocationStatus.value === 'denied' ? '未授权位置' : '按地名查找钓位'
 })
-const locationDescription = computed(() => outsideCoverage.value
-  ? '可按地名查看其他地区的水域。'
-  : '到开阔处重试，或按地名查找水域。')
+const locationDescription = computed(() => {
+  if (outsideCoverage.value) return '可按地名查看其他地区的水域。'
+  if (entryLocationStatus.value === 'unsupported') return '当前环境不支持定位，可以按地名搜索水域。'
+  if (entryPosition.value || ['timeout', 'unavailable'].includes(entryLocationStatus.value))
+    return '请到开阔处重试，也可以按地名搜索。'
+  // #ifdef H5
+  if (entryLocationStatus.value === 'insecure') return '请使用 HTTPS 链接打开，或按地名搜索。'
+  if (browser && entryLocationStatus.value === 'denied') return '可按地名搜索，或在浏览器的网站设置中允许使用位置。'
+  // #endif
+  return '可以直接按地名搜索，使用附近推荐时再开启位置。'
+})
+const locationAction = computed(() => {
+  if (entryLocationStatus.value === 'denied') {
+    // #ifdef H5
+    if (browser) return '重新检查'
+    // #endif
+    return '位置权限设置'
+  }
+  if (entryPosition.value || ['timeout', 'unavailable'].includes(entryLocationStatus.value)) return '重新定位'
+  return '使用当前位置'
+})
 async function relocate() {
   if (locating.value) return
   locating.value = true
@@ -287,8 +321,8 @@ const candidateCards = computed(() => {
   return rows
 })
 const {
-  summaries, busy: communityBusy, commentsOpen, commentTarget,
-  apply: updateCommunity, react, openComments, refresh: refreshCommunity
+  summaries, busy: communityBusy, commentsOpen, commentTarget, applySummary,
+  react, openComments, refresh: refreshCommunity
 } = useSpotCommunity(computed(() => candidateCards.value.map(card => card.target)))
 const cards = computed(() => {
   const rows = candidateCards.value.flatMap(card => {
@@ -331,14 +365,19 @@ defineExpose({ refresh, reachBottom })
 </script>
 <template>
   <view v-if="props.panelVisible" class="stack">
-    <MobileEmptyState show-actions v-if="!canSearch" icon="location" :title="locationTitle" :description="locationDescription">
-      <MobileControlRow class="spots-location-actions" :field-basis="128" :action-basis="128" :field-grow="1" :action-grow="1" :gap="8" stretch>
-        <MobileAction :class="outsideCoverage ? 'primary' : 'secondary'"
-          @click="uni.navigateTo({ url: '/pages/map/search' })">按地名搜索</MobileAction>
-        <template #action><MobileAction :class="outsideCoverage ? 'secondary' : 'primary'" :disabled="locating"
-          @click="relocate">重新定位</MobileAction></template>
+    <template v-if="!canSearch && entryLocationStatus === 'checking'">
+      <MobileLoadingStatus block label="正在获取当前位置…" />
+      <MobileAction class="text-action" @click="searchByName">按地名搜索</MobileAction>
+    </template>
+    <FishingEmptyState show-actions v-else-if="!canSearch" icon="location" :title="locationTitle" :description="locationDescription">
+      <MobileAction v-if="locationUnsupported" class="primary" @click="searchByName">按地名搜索</MobileAction>
+      <MobileControlRow v-else class="spots-location-actions" :field-basis="120" :action-basis="134" :field-grow="1" :action-grow="1" :gap="8" stretch>
+        <MobileAction :class="!entryPosition || outsideCoverage ? 'primary' : 'secondary'"
+          @click="searchByName">按地名搜索</MobileAction>
+        <template #action><MobileAction :class="!entryPosition || outsideCoverage ? 'secondary' : 'primary'" :disabled="locating"
+          @click="relocate">{{ locationAction }}</MobileAction></template>
       </MobileControlRow>
-    </MobileEmptyState>
+    </FishingEmptyState>
     <template v-else>
       <MobileSearch
         :key="auth.context"
@@ -386,8 +425,8 @@ defineExpose({ refresh, reachBottom })
         error-title="更多钓位暂未加载"
         @more="loadMore"
       />
-      <SpotCommentsSheet v-model="commentsOpen" :target="commentTarget.id" :title="commentTarget.title"
-        @summary="updateCommunity" />
+      <CommentsSheet v-model="commentsOpen" :target="commentTarget.id" :title="commentTarget.title"
+        :likes="summaries[commentTarget.id]?.likes" @summary="applySummary" />
       <FishingEmptyState
         class="mobile-stack-item"
         v-if="!readingSpots && !more.busy.value && !error && !cards.length && !data.next"

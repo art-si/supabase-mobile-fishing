@@ -68,8 +68,13 @@ const trayStyle = await readFile(resolve(output,'MobileMediaTray.wxss'),'utf8')
 assert.match(trayStyle,/height:\s*112px/)
 const evidenceStyle = await readFile(resolve(output,'MobileEvidence.wxss'),'utf8')
 assert.match(evidenceStyle,/flex:\s*0 0 112px/); assert.doesNotMatch(evidenceStyle,/(?:top|right):\s*-\d/)
-for (const host of ['src/pages/post/components/PostComments.vue','src/components/SpotCommentsSheet.vue'])
- assert.doesNotMatch(await readFile(host,'utf8'),/mobile-comment-composer__attachments[^\n]*max-height/,'host must not clip the shared attachment tray')
+const interaction = await readFile('src/components/CommentsSheet.vue', 'utf8')
+assert.match(interaction, /v-if="enabled === false"[^>]*>[\s\S]*?评论和回复已关闭/)
+assert.match(interaction, /enabled\.value === true &&/, 'sending requires an enabled comment switch')
+const editor = interaction.match(/<MobileCommentComposer v-else-if="enabled && editing"[\s\S]*?<\/MobileCommentComposer>/)?.[0]
+assert.ok(editor, 'the editor is mounted only while writing with commenting enabled')
+assert.match(editor, /<MobileMediaUploader v-if="auth.signedIn"[^>]*:limit="6"/)
+assert.doesNotMatch(interaction.replace(editor, ''), /<MobileMediaUploader|<MobileMediaTray|<textarea/, 'no upload or input outside the gated composer')
 
 const photo=`data:image/png;base64,${(await readFile('assets/brand/fish-symbol.png')).toString('base64')}`
 const entry=resolve(output,'entry.mjs')

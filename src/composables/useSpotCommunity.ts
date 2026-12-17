@@ -43,6 +43,7 @@ export function useSpotCommunity(targets: Readonly<Ref<string[]>>) {
   watch(() => JSON.stringify([...new Set(targets.value)].sort()),
     () => void refresh(), { immediate: true })
   watch(() => auth.context, () => {
+    commentsOpen.value = false
     summaries.value = {}
     changes.clear()
     busy.value = new Set()
@@ -82,5 +83,5 @@ export function useSpotCommunity(targets: Readonly<Ref<string[]>>) {
     commentTarget.value = { id, title }
     commentsOpen.value = true
   }
-  return { summaries, busy, commentsOpen, commentTarget, apply, refresh, react, openComments }
+  return { summaries, busy, commentsOpen, commentTarget, refresh, react, openComments, applySummary: apply }
 }

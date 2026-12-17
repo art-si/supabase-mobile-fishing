@@ -10,7 +10,7 @@ import { resumeSession, watchExternalSessions } from '@/services/session'
 import { useAppearanceStore, watchSystemAppearance } from '@/stores/appearance'
 import { initializeLiveUpdates, setLiveForeground } from '@/services/live-updates'
 import { appForeground, setAppForeground } from '@/services/app-activity'
-import { checkEntryLocation, disposeEntryLocation, entryLocationReady, startEntryLocation, suspendEntryLocation } from '@/services/entry-location'
+import { checkEntryLocation, disposeEntryLocation, startEntryLocation, suspendEntryLocation } from '@/services/entry-location'
 import { disposeEntryPrivacy, entryPrivacyReady, startEntryPrivacy } from '@/services/entry-privacy'
 import { createAppForeground, type NativeAppStateSource } from '@mobile-core/app-foreground'
 import { refreshSystemInsets } from '@mobile-core/system-insets'
@@ -58,8 +58,8 @@ onLaunch(() => {
     { native }
   )
 })
-watch([appForeground, entryLocationReady, entryPrivacyReady], ([foreground, located, approved]) => {
-  setLiveForeground(foreground && located && approved)
+watch([appForeground, entryPrivacyReady], ([foreground, approved]) => {
+  setLiveForeground(foreground && approved)
 }, { flush: 'sync' })
 onShow(() => activity?.setVisible(true))
 onHide(() => activity?.setVisible(false))

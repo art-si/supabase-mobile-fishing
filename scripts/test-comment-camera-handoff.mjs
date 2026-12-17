@@ -1,9 +1,10 @@
 // Actual Uni visibility/route/session lifecycle with an isolated Capacitor camera bridge.
 // This verifies integration timing, not real device camera or permission UI.
 import assert from 'node:assert/strict'
+import { openCommentEditor } from './interaction-sheet-contract.mjs'
 import { chromium } from 'playwright'
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
-const base=process.env.FISHING_H5_URL||'http://127.0.0.1:5178',output='artifacts/comment-camera-handoff'
+const base=process.env.FISHING_H5_URL||'http://127.0.0.1:5178',output=process.env.UI_OUTPUT_DIR||'artifacts/comment-camera-handoff'
 assert.ok(['127.0.0.1','localhost'].includes(new URL(base).hostname));await mkdir(output,{recursive:true})
 const owner='11111111-1111-4111-8111-111111111111',postId='22222222-2222-4222-8222-222222222222'
 const image=await readFile('assets/brand/fish-symbol.png'),author={id:owner,nickname:'相机验收',city:'',bio:'',method:'',handle:''}
@@ -28,6 +29,7 @@ await context.route('**/*',async route=>{
  const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},reply=json=>route.fulfill({json,headers})
  if(request.method()==='OPTIONS')return reply({})
  if(url.pathname==='/auth/v1/user')return reply({id:owner})
+ if(url.pathname.endsWith('/fishing_comments_enabled'))return reply(true)
  if(url.pathname==='/auth/v1/logout')return reply({})
  if(url.pathname.endsWith('media-upload')){uploads++;return reply({id:`fixture-camera-${uploads}`,kind:'image',path:`${owner}/camera.png`,width:800,height:800})}
  if(url.pathname.endsWith('fishing_read')){const body=request.postDataJSON()||{};if(body.action==='post')return reply({post,comments:[],comments_next:null});if(body.action==='profile')return reply({profile:author,posts:[]});return reply({items:[],posts:[],spots:[],trips:[],next:null})}
@@ -35,11 +37,11 @@ await context.route('**/*',async route=>{
  escaped.push(`${request.method()} ${url.pathname}`);return route.abort()
 })
 page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(20000)
-async function detail(){await page.evaluate(id=>location.hash=`/pages/post/detail?id=${id}`,postId);await page.locator('.post-comments textarea').waitFor();await page.getByRole('button',{name:'拍照',exact:true}).waitFor()}
+async function detail(){await page.evaluate(id=>location.hash=`/pages/post/detail?id=${id}`,postId);await openCommentEditor(page);await page.getByRole('button',{name:'拍照',exact:true}).waitFor()}
 async function beginCamera(count){await page.getByRole('button',{name:'拍照',exact:true}).click();await page.waitForFunction(expected=>window.fixtureCamera.calls.length===expected,count)}
 async function visibility(state){await page.evaluate(value=>{window.fixtureVisibility=value;document.dispatchEvent(new Event('visibilitychange'))},state)}
 async function completeCamera(){await page.evaluate(async()=>{window.fixtureCamera.resolve({webPath:'/fixture-camera.png',format:'png',saved:false});await new Promise(resolve=>setTimeout(resolve,50))})}
-async function composerDraft(){return page.locator('.post-comments textarea').inputValue()}
+async function composerDraft(){return page.locator('.discussion-composer textarea').inputValue()}
 try{
  // Hydrate the isolated browser session before enabling the native bridge capability.
  await page.goto(`${base}/#/pages/settings/index`);await page.getByText('设置与隐私',{exact:true}).waitFor()
@@ -54,12 +56,12 @@ try{
    return new Promise(resolve=>{window.fixtureCamera.resolve=resolve})
   }
  })
- await detail();await page.locator('.post-comments textarea').fill('相机返回保留正文')
+ await detail();await page.locator('.discussion-composer textarea').fill('相机返回保留正文')
  await beginCamera(1);await visibility('hidden')
  assert.equal(await composerDraft(),'相机返回保留正文')
  await visibility('visible');await completeCamera()
- await page.waitForFunction(()=>document.querySelectorAll('.post-comments .mobile-evidence__item').length===1 && !document.querySelector('.post-comments .mobile-media-uploader__progress'))
- assert.equal(uploads,1);assert.equal(await page.locator('.post-comments textarea').inputValue(),'相机返回保留正文')
+ await page.waitForFunction(()=>document.querySelectorAll('.discussion-composer .mobile-evidence__item').length===1 && !document.querySelector('.discussion-composer .mobile-media-uploader__progress'))
+ assert.equal(uploads,1);assert.equal(await page.locator('.discussion-composer textarea').inputValue(),'相机返回保留正文')
  const nativeOptions=await page.evaluate(()=>window.fixtureCamera.calls[0]);assert.equal(nativeOptions.source,'CAMERA');assert.equal(nativeOptions.saveToGallery,false)
  await page.locator('.mobile-comment-composer-shell').screenshot({path:`${output}/camera-return.png`})
  await page.getByRole('button',{name:/移除.*1/}).click()
@@ -69,7 +71,7 @@ try{
  const chooser=await albumChooser
  await visibility('hidden');assert.equal(await composerDraft(),'相机返回保留正文')
  await visibility('visible');await chooser.setFiles({name:'album.png',mimeType:'image/png',buffer:image})
- await page.waitForFunction(()=>document.querySelectorAll('.post-comments .mobile-evidence__item').length===1 && !document.querySelector('.post-comments .mobile-media-uploader__progress'))
+ await page.waitForFunction(()=>document.querySelectorAll('.discussion-composer .mobile-evidence__item').length===1 && !document.querySelector('.discussion-composer .mobile-media-uploader__progress'))
  assert.equal(uploads,2);assert.equal(await composerDraft(),'相机返回保留正文')
  await page.locator('.mobile-comment-composer-shell').screenshot({path:`${output}/album-return.png`})
  await page.getByRole('button',{name:/移除.*1/}).click()
@@ -79,7 +81,7 @@ try{
  await visibility('visible');await page.getByRole('button',{name:'拍照',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'拍照',exact:true}).isDisabled(),false)
  checks.push('ordinary page backgrounding is not exempted from existing invalidation')
  await beginCamera(2);await page.evaluate(()=>location.hash='/pages/settings/index');await page.getByText('设置与隐私',{exact:true}).waitFor();await completeCamera()
- assert.equal(uploads,2);await detail();assert.equal(await page.locator('.post-comments .mobile-evidence__item').count(),0)
+ assert.equal(uploads,2);await detail();assert.equal(await page.locator('.discussion-composer .mobile-evidence__item').count(),0)
  checks.push('visible route departure discards the late native result even after returning to the composer')
  await beginCamera(3);await visibility('hidden')
  await page.evaluate(()=>{
@@ -89,7 +91,7 @@ try{
   window.dispatchEvent(new StorageEvent('storage',{key:'dyj.auth.v1',newValue:null,storageArea:localStorage}))
  })
  await completeCamera();await visibility('visible')
- assert.equal(uploads,2);assert.equal(await page.locator('.post-comments .mobile-evidence__item').count(),0)
+ assert.equal(uploads,2);assert.equal(await page.locator('.discussion-composer .mobile-evidence__item').count(),0)
  await page.waitForFunction(()=>window.fixtureBlobs.created.every(url=>window.fixtureBlobs.revoked.includes(url)))
  checks.push('account exit during the handoff discards the photo and releases all object URLs')
  assert.deepEqual(errors,[]);assert.deepEqual(escaped,[])

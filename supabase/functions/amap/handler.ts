@@ -343,8 +343,9 @@ export function createMapHandler(deps: Dependencies) {
               id: text(poi.id),
               name: text(poi.name),
               address: [poi.pname, poi.cityname, poi.adname, poi.address]
-                .map((x) => text(x))
+                .map((x) => text(x).trim())
                 .filter(Boolean)
+                .filter((part, index, parts) => part !== parts[index - 1])
                 .join(' '),
               longitude,
               latitude,

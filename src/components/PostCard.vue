@@ -7,6 +7,7 @@ import { onHide } from '@dcloudio/uni-app'
 import { useLongPressAction } from '@mobile-core/long-press-action'
 import MobileAvatar from '@mobile-core/components/MobileAvatar.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+import CommentsSheet from './CommentsSheet.vue'
 import DiscussionActions from './DiscussionActions.vue'
 import FishFacts from './FishFacts.vue'
 import FishingPhotos from './FishingPhotos.vue'
@@ -19,14 +20,24 @@ import { postCaption } from '@/domain/composition'
 const props = defineProps<{ post: Post; busy?: boolean; full?: boolean }>()
 const emit = defineEmits<{ react: [kind: 'like' | 'bookmark']; open: []; deleted: [id: string] }>()
 const auth = useAuthStore(), card = ref<unknown>(), deletion = ref<InstanceType<typeof ContentDeleteAction>>()
+// Mount on first use, then let the sheet finish dismissal and restore focus.
+const commentsOpen = ref<boolean>()
+const commentCount = ref<number>()
+watch(() => [props.post.id, props.post.comment_count, auth.context], () => { commentCount.value = undefined })
+function showComments() { if (longPress.allowClick()) commentsOpen.value = true }
 const authorMetaId = `post-author-meta-${createId()}`
 const authorTime = computed(() => relativeTime(props.post.created_at))
 const authorMeta = computed(() => [authorTime.value, props.post.author.city].filter(Boolean).join(' · '))
 const kindLabel = computed(() => props.post.kind === 'catch' ? '渔获' : '心得')
 const previewHasText = computed(() => Boolean(props.post.title.trim() || props.post.body.trim()))
 const showDetailLink = computed(() => !props.full && !previewHasText.value)
+const inlineMethod = computed(() => {
+  const p = props.post
+  return !props.full && p.kind === 'catch' && p.method && p.location_label && !p.species &&
+    !p.bait && !p.additives && p.count == null && p.weight_kg == null && p.length_cm == null
+})
 const longPress = useLongPressAction(() => deletion.value?.open(), () => Boolean(auth.userId) && props.post.author.id === auth.userId && !props.busy, card)
-watch(() => [props.post.id, auth.context], longPress.reset, { flush: 'sync' })
+watch(() => [props.post.id, auth.context], () => { commentsOpen.value = undefined; longPress.reset() }, { flush: 'sync' })
 onHide(longPress.reset)
 function person() {
   if (!longPress.allowClick()) return
@@ -50,14 +61,14 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
         </view>
         <view class="stack post-card__identity">
           <text class="name">{{ post.author.nickname }}</text>
+          <!-- #ifdef APP && VUE3-VAPOR -->
+          <text v-if="authorMeta" :id="authorMetaId" class="caption post-card__meta">{{ authorMeta }}</text>
+          <!-- #endif -->
+          <!-- #ifndef APP && VUE3-VAPOR -->
           <text v-if="authorMeta" :id="authorMetaId" class="caption post-card__meta">
-            <!-- #ifdef APP && VUE3-VAPOR -->
-            {{ authorMeta }}
-            <!-- #endif -->
-            <!-- #ifndef APP && VUE3-VAPOR -->
             {{ authorTime }}<text v-if="post.author.city" class="post-card__city">{{ authorTime ? ' · ' : '' }}{{ post.author.city }}</text>
-            <!-- #endif -->
           </text>
+          <!-- #endif -->
         </view>
       </MobileAction>
       <MobileAction v-if="showDetailLink" class="post-card__detail-link"
@@ -84,11 +95,11 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
       class="post-card__section"
       :media="post.media"
       :label="`${postCaption(post)}的附件`"
-      compact
+      :compact="post.media.length > 1"
     />
     <FishFacts
-      v-if="post.kind === 'catch'"
-      class="post-card__section"
+      v-if="post.kind === 'catch' && !inlineMethod"
+      class="post-card__section post-card__facts"
       :compact="!full"
       :species="post.species"
       :method="post.method"
@@ -99,12 +110,15 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
       :length="post.length_cm"
     />
     <text v-if="post.kind === 'experience' && post.topic" class="badge post-card__section">{{ post.topic }}</text>
-    <view v-if="post.location_label" class="post-card__section">
-      <FishingPlaceLink
-        :label="post.location_label"
-        :longitude="post.location_longitude"
-        :latitude="post.location_latitude"
-      />
+    <view v-if="post.location_label" class="post-card__section post-card__place">
+      <text v-if="inlineMethod" class="post-card__method">钓法：{{ post.method }}</text>
+      <view class="post-card__place-link">
+        <FishingPlaceLink
+          :label="post.location_label"
+          :longitude="post.location_longitude"
+          :latitude="post.location_latitude"
+        />
+      </view>
     </view>
     <view v-if="post.audience !== 'public' || post.status === 'hidden'" class="row row--wrap post-card__section">
       <text v-if="post.audience !== 'public'" class="badge">{{
@@ -113,31 +127,49 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
       <text v-if="post.status === 'hidden'" class="badge badge--warm">暂不可见</text>
     </view>
     <DiscussionActions class="post-card__section" :class="{ 'mobile-list-card__actions': !full }"
-      :title="postCaption(post)" :likes="post.like_count" :comments="post.comment_count"
-      :liked="post.liked" :saved="post.saved" :busy="busy" @react="react" @comments="open" />
+      :title="postCaption(post)" :likes="post.like_count" :comments="commentCount ?? post.comment_count"
+      :liked="post.liked" :saved="post.saved" :busy="busy" @react="react" @comments="showComments" />
     <slot name="management" />
     <ContentDeleteAction ref="deletion" :id="post.id" type="post" :owner="post.author.id" :title="postCaption(post)" compact :show-button="false" :disabled="busy" @deleted="$emit('deleted',$event)" />
+    <CommentsSheet v-if="commentsOpen !== undefined" v-model="commentsOpen" :target="'post:' + post.id"
+      :title="postCaption(post)" :likes="post.like_count" :author-id="post.author.id" @count="commentCount = $event" />
   </view>
 </template>
 <style scoped>
+.post-card__place { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.post-card__place-link { flex: 1 1 132px; min-width: 0; }
+.post-card__method {
+  flex-shrink: 1;
+  padding: 5px 9px;
+  margin-right: 12px;
+  background-color: var(--inset);
+  border-radius: 8px;
+  font-size: var(--fishing-label-size);
+  color: var(--reed);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
 .post-card__header {
   align-items: center;
 }
 .post-card__header--textless { flex-wrap: wrap; }
 .post-card__author {
   display: flex;
+  align-self: flex-start;
   align-items: center;
   justify-content: center;
   flex: none;
   width: var(--fishing-target, 48px);
   min-height: var(--fishing-target, 48px);
-  margin-right: var(--fishing-gap, 12px);
+  margin-right: 10px;
 }
 .post-card__identity {
   flex: 1;
   min-width: 0;
   align-self: center;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 4px;
+  /* #endif */
 }
 .post-card__meta { overflow-wrap: anywhere; }
 /* #ifndef APP && VUE3-VAPOR */
@@ -156,38 +188,5 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
 }
 .post-card > .badge {
   align-self: flex-start;
-}
-</style>
-<style>
-/* Pro's virtual-host button needs the flat layout rule on the actual action. */
-.post-card__byline {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  justify-content: flex-start;
-  flex: 1;
-  width: auto;
-  min-width: 0;
-  min-height: var(--fishing-target, 48px);
-  padding: 0;
-  border-radius: var(--fishing-control-radius, 12px);
-  text-align: left;
-  white-space: normal;
-}
-.post-card__byline--textless {
-  flex-basis: 128px;
-  /* #ifndef APP && VUE3-VAPOR */
-  flex-basis: 8rem;
-  /* #endif */
-}
-.post-card__detail-link {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  flex: none;
-  min-width: 48px;
-  min-height: var(--fishing-target, 48px);
-  margin-left: auto;
-  padding: 0;
 }
 </style>

@@ -14,12 +14,10 @@ import MobileTopBar from '@mobile-core/components/MobileTopBar.vue'
 
 import FishMark from './FishMark.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
-import FishingLocationGate from './FishingLocationGate.vue'
 // #ifdef APP && VUE3-VAPOR
 import FishingPrivacyGate from './FishingPrivacyGate.vue'
 // #endif
 import { entryPrivacyReady } from '@/services/entry-privacy'
-import { entryLocationReady } from '@/services/entry-location'
 import { useAppearanceStore } from '@/stores/appearance'
 import { useAuthStore } from '@/stores/auth'
 // #ifdef APP && VUE3-VAPOR
@@ -82,8 +80,9 @@ const nativePageStyle = computed(() => {
     '--mobile-segmented-touch-height': '48px',
     '--mobile-header-background': mist,
     '--mobile-header-foreground': ink, '--mobile-header-meta-color': reed,
-    '--mobile-header-accessory-background': paper, '--mobile-header-accessory-color': lake,
-    '--mobile-header-accessory-border': line, '--mobile-header-pressed-background': lakeSoft,
+    '--mobile-header-accessory-background': props.tabbed ? lakeSoft : paper, '--mobile-header-accessory-color': lake,
+    '--mobile-header-icon-size': props.tabbed ? '26px' : '20px',
+    '--mobile-header-accessory-border': props.tabbed ? lakeSoft : line, '--mobile-header-pressed-background': lakeSoft,
     '--mobile-field-background': inset, '--mobile-field-line': line,
     '--tms-control-radius': '14px', '--mobile-field-focus-radius': '17px',
     '--mobile-field-error': danger,
@@ -105,14 +104,13 @@ const props = defineProps<{
   action?: string
   actionIcon?: string
   confirmBack?: () => Promise<boolean>
-  withoutLocation?: boolean
+  withoutSessionWait?: boolean
   withoutPrivacy?: boolean
   hideSessionNotice?: boolean
   scrollBodyId?: string
 }>()
-const locationBlocked = computed(() => !entryLocationReady.value && !props.withoutLocation)
 const privacyBlocked = computed(() => !entryPrivacyReady.value && !props.withoutPrivacy)
-const entryBlocked = computed(() => privacyBlocked.value || locationBlocked.value)
+const entryBlocked = privacyBlocked
 defineEmits<{ action: [] }>()
 </script>
 <template>
@@ -152,16 +150,15 @@ defineEmits<{ action: [] }>()
         </MobileTopBar>
       </template>
       <!-- #ifdef MP-WEIXIN -->
-      <view v-if="listRefreshing && !locationBlocked" class="fishing-refresh-indicator" role="status" aria-label="正在刷新列表">
+      <view v-if="listRefreshing && !entryBlocked" class="fishing-refresh-indicator" role="status" aria-label="正在刷新列表">
         <MobileLoadingStatus label="" />
       </view>
       <!-- #endif -->
       <!-- #ifdef APP && VUE3-VAPOR -->
       <FishingPrivacyGate v-if="privacyBlocked" />
       <!-- #endif -->
-      <FishingLocationGate v-if="!privacyBlocked && locationBlocked" />
       <template v-if="!entryBlocked">
-        <view v-if="!hideSessionNotice && entryLocationReady && sessionNotice" class="session-notice notice stack stack--tight" role="status">
+        <view v-if="!hideSessionNotice && sessionNotice" class="session-notice notice stack stack--tight" role="status">
           <text>{{ sessionNotice }}</text>
           <view class="session-notice__actions">
             <MobileAction v-if="!auth.signedIn" class="text-action"
@@ -172,7 +169,7 @@ defineEmits<{ action: [] }>()
              >知道了</MobileAction>
           </view>
         </view>
-        <view v-if="!sessionReady && !withoutLocation" class="fishing-content">
+        <view v-if="!sessionReady && !withoutSessionWait" class="fishing-content">
           <MobileSkeleton label="正在恢复登录…" />
         </view>
         <slot v-else />

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { setH5TextScale } from './h5-text-scale.mjs'
+import { openInteractionSheet } from './interaction-sheet-contract.mjs'
 
 // Runs unchanged against local PostgreSQL contracts and genuine hosted user sessions.
 export async function commentModerationFlow({
@@ -20,9 +21,9 @@ export async function commentModerationFlow({
     reviewer = await accountPage('outsider')
   const { post, root, body, replyBody } = data.commentFixture
   const detail = `/pages/post/detail?id=${post}`
-  const rows = (tab) => tab.locator('.post-comments__item')
+  const rows = (tab) => tab.locator('.discussion-comment')
   const original = (tab) =>
-    rows(tab).filter({ has: tab.locator('.body').filter({ hasText: body }) })
+    rows(tab).filter({ has: tab.locator('.discussion-comment__text').filter({ hasText: body }) })
   const fits = async (tab, label) =>
     check(
       await tab.evaluate(
@@ -57,6 +58,7 @@ export async function commentModerationFlow({
       { url: `${project}/rest/v1/rpc/fishing_${kind}`, key: publicKey, token, action, payload }
     )
   }
+  await openInteractionSheet(reporter)
   await rows(reporter).nth(1).waitFor()
   check(
     (await reporter.getByRole('button', { name: /^举报 .+ 的评论$/ }).count()) === 1,
@@ -66,7 +68,7 @@ export async function commentModerationFlow({
   await trigger.click()
   await field(reporter, '问题说明').waitFor()
   check(
-    (await reporter.getByRole('dialog').count()) === 1,
+    (await reporter.getByRole('dialog', { name: '举报评论', exact: true }).count()) === 1,
     'H5 opens one shared comment report sheet'
   )
   await button(reporter, '提交举报').click()
@@ -120,6 +122,7 @@ export async function commentModerationFlow({
       await reporter.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
       await reporter.setViewportSize({ width: 375, height: 812 })
       await reporter.reload()
+      await openInteractionSheet(reporter)
       await trigger.click()
       await fits(reporter, `H5 comment report respects ${skin} ${scheme} theme`)
       await button(reporter, '提交举报').scrollIntoViewIfNeeded()
@@ -179,13 +182,15 @@ export async function commentModerationFlow({
     'H5 reporter sees handling outcome without moderator identity'
   )
   await go(reporter, detail)
-  await reporter.getByText('原评论已删除或不可见', { exact: true }).waitFor()
+  await openInteractionSheet(reporter)
+  await reporter.getByText(/^原评论已删除或不可见/).first().waitFor()
   check(
     (await rows(reporter).count()) === 1 &&
-      !(await reporter.locator('.post-comments').innerText()).includes(body),
+      !(await reporter.locator('.discussion-list').innerText()).includes(body),
     'H5 hidden comment and quoted original disappear from other users'
   )
   await go(author, detail)
+  await openInteractionSheet(author)
   await author.getByText('暂时隐藏', { exact: true }).waitFor()
   await author.getByText('隔离验收：广告骚扰，暂时隐藏。', { exact: true }).waitFor()
   check(
@@ -227,9 +232,11 @@ export async function commentModerationFlow({
   await reviewer.getByText('已恢复评论，结果已记录。', { exact: true }).waitFor()
   check(true, 'H5 closed report leads to explicit review and restore action')
   await reporter.reload()
+  await openInteractionSheet(reporter)
   await rows(reporter).nth(1).waitFor()
   check(
-    (await reporter.getByText(body, { exact: true }).count()) === 2,
+    (await original(reporter).count()) === 1 &&
+      (await rows(reporter).filter({ hasText: replyBody }).locator('.discussion-comment__mention').count()) === 1,
     'H5 restored comment and current quote return within original audience'
   )
   await shot('comment-restored-375', reporter)

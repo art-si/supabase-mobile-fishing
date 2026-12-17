@@ -18,7 +18,7 @@ import ContentDetailTools from '@/components/ContentDetailTools.vue'
 import SpotStatusStamp from '@/components/SpotStatusStamp.vue'
 import SpotReactionBar from '@/components/SpotReactionBar.vue'
 import SpotSourceActions from '@/components/SpotSourceActions.vue'
-import SpotCommentsSheet from '@/components/SpotCommentsSheet.vue'
+import CommentsSheet from '@/components/CommentsSheet.vue'
 import SpotDeleteAction from '@/components/SpotDeleteAction.vue'
 import ContentReportAction from '@/components/ContentReportAction.vue'
 // #ifdef MP-WEIXIN
@@ -52,7 +52,7 @@ useListRefresh(load, () => !!id.value && !mutation.busy.value && !commentsOpen.v
 const share = computed(() => splitSpotShareText(data.value?.description || ''))
 const discussionTarget = computed(() => data.value && data.value.audience === 'public' &&
   data.value.status === 'published' ? spotCommunityKey(data.value.id) : '')
-const { summaries, busy: communityBusy, commentsOpen, commentTarget, apply: applySummary,
+const { summaries, busy: communityBusy, commentsOpen, commentTarget, applySummary,
   react: reactToCommunity, openComments } = useSpotCommunity(
   computed(() => discussionTarget.value ? [discussionTarget.value] : [])
 )
@@ -230,8 +230,8 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
           <SpotDeleteAction :id="data.id" :owner="data.author.id" compact />
         </ContentDetailTools>
         <ContentReportAction :id="data.id" type="spot" :owner="data.author.id" />
-        <SpotCommentsSheet v-model="commentsOpen" :target="commentTarget.id" :title="commentTarget.title"
-          @summary="applySummary" /> </template
+        <CommentsSheet v-model="commentsOpen" :target="commentTarget.id" :title="commentTarget.title"
+          :likes="summaries[commentTarget.id]?.likes" @summary="applySummary" /> </template
       ><text v-if="mutation.error.value && !error" class="error" role="alert">{{
         mutation.error.value
       }}</text>
@@ -307,7 +307,6 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
   overflow-wrap: anywhere;
 }
 /* #ifdef APP && VUE3-VAPOR */
-.spot-summary__author.mobile-action { gap: 0; }
 .spot-summary__author-copy { flex: 1; margin-left: 10px; }
 /* #endif */
 </style>

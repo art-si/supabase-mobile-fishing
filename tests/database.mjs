@@ -72,12 +72,26 @@ await db.exec(`
       values(payload,event,topic,private,'broadcast');
     $$;
 `)
+const commentSuspensionMigrations = []
+let commentSwitchMigration, commentVisibilityMigration
 for (const file of (await readdir(new URL('../supabase/migrations/', import.meta.url)))
   .filter((f) => f.endsWith('.sql'))
   .sort()) {
   // Function upgrades compare the previous definition with LF line breaks.
   const migration = (await readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'))
     .replace(/\r\n/g, '\n')
+  if (file.endsWith('_fishing_comment_switch.sql')) {
+    commentSwitchMigration = migration
+    continue
+  }
+  if (file.endsWith('_fishing_comment_visibility.sql')) {
+    commentVisibilityMigration = migration
+    continue
+  }
+  if (file.endsWith('_fishing_disable_new_comments.sql') || file.endsWith('_fishing_disable_comment_restore.sql')) {
+    commentSuspensionMigrations.push(migration)
+    continue
+  }
   if (file.endsWith('_fishing_remove_retired_backend.sql')) {
     backendCleanupMigration = migration
     continue
@@ -540,6 +554,80 @@ try {
   await rejects(() => write(eve, 'withdraw_content', {}), /INVALID_INPUT|NOT_FOUND/, 'unconfirmed account can still access withdrawal validation')
   check(Array.isArray(await as(null, () => rpc('spot_community', 'summary', { targets: [] }))), 'guest spot summaries remain readable')
   await rejects(() => as(eve, () => db.query('select fishing_private.require_confirmed_phone()')), /permission denied/, 'phone check cannot expose auth data to clients')
+  // Apply suspension after the upgrade checks that create historical comments.
+  for (const sql of commentSuspensionMigrations) await db.exec(sql)
+  for (const table of ['public.comments', 'fishing_private.spot_discussions']) {
+    await rejects(() => db.exec('insert into ' + table + ' default values'), /COMMENTS_DISABLED/, table + ' rejects new comments')
+  }
+  check((await db.query("select 1 from pg_trigger where tgname='fishing_disable_comment_restore' and tgenabled='O'")).rows.length === 1,
+    'unresolved reports cannot be republished during suspension')
+  await db.exec(commentSwitchMigration)
+  const enabled = user => as(user, async () => (await db.query('select public.fishing_comments_enabled() as state')).rows[0].state)
+  for (const user of [null, alice]) {
+    check(await enabled(user), 'comment switch readable by clients')
+    await rejects(() => as(user, () => db.exec('update fishing_private.comment_settings set enabled=false')), /permission denied/, 'only operators can switch comments')
+  }
+  for (const state of [true, false, true]) {
+    await db.query('update fishing_private.comment_settings set enabled=$1', [state])
+    check(await enabled(null) === state, 'read-only switch matches the database')
+    for (const table of ['public.comments', 'fishing_private.spot_discussions']) {
+      const insert = () => db.exec('insert into ' + table + ' select * from ' + table + ' where false')
+      if (state) await insert()
+      else await rejects(insert, /COMMENTS_DISABLED/, table + ' respects the comment switch')
+    }
+  }
+  // Existing discussions, notifications and media survive the migration. The
+  // same RPCs must hide them from guests, their authors and other members.
+  const owner = crypto.randomUUID(), author = crypto.randomUUID(), historyPost = crypto.randomUUID()
+  await db.query("insert into auth.users(id,phone,phone_confirmed_at) values($1,'+12025550181',now()),($2,'+12025550182',now())", [owner, author])
+  await write(owner, 'save_post', { ...base, id: historyPost, title: '开关历史可见性', audience: 'public' })
+  const photo = async () => {
+    const id = crypto.randomUUID(), path = author + '/' + id + '.jpg'
+    await db.query("insert into public.media_assets(id,owner_id,path,width,height,kind,size) values($1,$2,$3,320,180,'image',100)", [id, author, path])
+    await db.query("insert into storage.objects(bucket_id,name) values('fishing-media',$1)", [path])
+    return { id }
+  }
+  const original = { id: crypto.randomUUID(), post_id: historyPost, body: '原评论', media: [await photo()] }
+  const spotOriginal = { id: crypto.randomUUID(), target, body: '钓位评论', media: [await photo()] }
+  await write(author, 'comment', original)
+  await write(owner, 'comment', { id: crypto.randomUUID(), post_id: historyPost, body: '历史回复', reply_to_id: original.id })
+  await as(author, () => rpc('spot_community', 'comment', spotOriginal))
+  const inbox = (user, action, payload) => as(user, () => rpc('notifications', action, payload))
+  const notice = (await inbox(owner, 'page')).items.find(row => row.kind === 'comment')
+  check(!!notice && (await inbox(author, 'page')).items.some(row => row.kind === 'reply'), 'comment and reply notifications exist before closing')
+  await db.exec(commentVisibilityMigration)
+  check(!await enabled(null), 'new installations and upgrades start with comments closed')
+  await rejects(() => write(author, 'comment', original), /COMMENTS_DISABLED/, 'closed post cannot reveal a previous request by replay')
+  await rejects(() => as(author, () => rpc('spot_community', 'comment', spotOriginal)), /COMMENTS_DISABLED/, 'closed spot cannot reveal a previous request by replay')
+  await rejects(() => inbox(owner, 'open', { id: notice.id }), /NOT_FOUND/, 'closed comment notification cannot open')
+  const hiddenRefresh = await inbox(owner, 'mark_read', { ids: [notice.id] })
+  check(!hiddenRefresh.items.length && hiddenRefresh.latest === null, 'hidden notifications have no refresh data or cursor')
+  for (const state of [false, true, false]) {
+    await db.query('update fishing_private.comment_settings set enabled=$1', [state])
+    const expected = state ? 2 : 0
+    for (const user of [null, owner, author]) {
+      const thread = await read(user, 'comments', { id: historyPost })
+      const detail = await read(user, 'post', { id: historyPost })
+      const feed = await read(user, 'feed', { query: '开关历史可见性' })
+      check(thread.total === expected && thread.items.length === expected && !thread.next &&
+        detail.comments.length === expected && detail.post.comment_count === expected &&
+        feed.items[0].comment_count === expected, 'post detail, list, replies and counts obey visibility')
+      const spots = await as(user, () => rpc('spot_community', 'comments', { target, cursor: null }))
+      check(spots.items.length === (state ? 20 : 0) && !!spots.next === state &&
+        spots.summary.comments === (state ? 23 : 0) && !!spots.summary.pending_analysis === state,
+      'spot list, summary, pagination and pending analysis obey visibility')
+      const raw = await as(user, () => db.query(`
+        select (select count(*)::int from public.comments where post_id=$1) as comments,
+          (select count(*)::int from public.media_assets where id in ($2,$3)) as assets,
+          (select count(*)::int from storage.objects where name in ($4,$5)) as objects`,
+        [historyPost, original.media[0].id, spotOriginal.media[0].id, author + '/' + original.media[0].id + '.jpg', author + '/' + spotOriginal.media[0].id + '.jpg']))
+      check(Object.values(raw.rows[0]).every(count => count === expected), 'table and storage RLS protect both kinds of media')
+    }
+    for (const user of [owner, author]) {
+      const page = await inbox(user, 'page')
+      check(page.items.length === (state ? 1 : 0) && page.summary.interaction === page.items.length, 'notification previews and unread counts obey visibility without losing read state')
+    }
+  }
   console.log(
     `\n${assertions} database checks passed (PGlite PostgreSQL; not a hosted Supabase integration test).`
   )

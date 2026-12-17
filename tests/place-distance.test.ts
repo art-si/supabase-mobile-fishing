@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { distanceLabel, fishingDistanceOrigin, fishingMapPoint, placeDistanceLabel } from '../src/domain/place-distance'
+import { spotDistanceLabel, fishingDistanceOrigin, fishingMapPoint, placeDistanceLabel } from '../src/domain/place-distance'
 import { distanceMeters } from '../src/_mobile-core/coordinates'
 test('distance uses the current fix, preserves zero and never invents a denied location', () => {
   const origin = { longitude:120, latitude:30 }
@@ -11,13 +11,13 @@ test('distance uses the current fix, preserves zero and never invents a denied l
   assert.equal(placeDistanceLabel(origin, {longitude:120, latitude:30.01}), '1.1公里')
 })
 
-test('spot cards express all supported distances in kilometres', () => {
-  assert.equal(distanceLabel(0, 'km'), '0 km')
-  assert.equal(distanceLabel(125, 'km'), '0.125 km')
-  assert.equal(distanceLabel(1940, 'km'), '1.9 km')
-  assert.equal(distanceLabel(17200, 'km'), '17 km')
-  assert.equal(distanceLabel(NaN, 'km'), '')
-  assert.equal(distanceLabel(-1, 'km'), '')
+test('spot cards show rounded distances without exposing precise locations', () => {
+  assert.equal(spotDistanceLabel(0), '距你约百米内')
+  assert.equal(spotDistanceLabel(125), '距你约 100 米')
+  assert.equal(spotDistanceLabel(1940), '距你约 1.9 公里')
+  assert.equal(spotDistanceLabel(17200), '距你约 17 公里')
+  assert.equal(spotDistanceLabel(NaN), '')
+  assert.equal(spotDistanceLabel(-1), '')
 })
 
 test('nearby spots require a usable domestic coordinate and a reliable origin', () => {

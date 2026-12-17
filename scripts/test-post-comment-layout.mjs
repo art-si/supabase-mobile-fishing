@@ -5,6 +5,7 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {readBuildFiles} from './miniapp-package.mjs'
 import {assertLocalConfig, requireLocalWechat} from './ui-contract-target.mjs'
+import {openWechatComments} from './interaction-sheet-contract.mjs'
 const build=resolve(process.env.MINIAPP_UI_BUILD_DIR||'dist/ui-local/mp-weixin')
 const config=[...readBuildFiles(build).values()].map(x=>x.toString()).find(x=>x.includes('supabaseUrl:')&&x.includes('phoneAuth:'))
 assertLocalConfig(config || '')
@@ -19,7 +20,7 @@ async function op({name,kind,event,values,selector,field}){
  return client.evaluate(({name,kind,event,values,selector,field})=>{
   const all=[],seen=new Set();const walk=x=>{if(!x||seen.has(x))return;seen.add(x);all.push(x);for(const c of x.$children||[])walk(c)}
   walk(getCurrentPages().at(-1)?.$vm)
-  const vm=all.find(x=>x.$options?.__name===name&&(!field||x.$props.field===field))
+  const vm=all.find(x=>x.$options?.__name===name&&(!field||x.$props.field?.startsWith(field+'-')))
   if(!vm)throw Error('Missing '+name)
   if(kind==='emit'){vm.$emit(event,...values);return true}
   if(kind==='props')return {plain:vm.$props.plain,adjustPosition:vm.$props.adjustPosition,value:vm.$props.modelValue}
@@ -35,10 +36,11 @@ try{
  await requireLocalWechat(client, config)
  await pause(1000)
  const info=await client.evaluate(()=>({height:wx.getWindowInfo().windowHeight,capsule:wx.getMenuButtonBoundingClientRect().bottom}))
- console.log('SCROLL to editor')
- await client.callWxMethod('pageScrollTo',{scrollTop:100000,duration:0})
+ console.log('OPEN comment editor')
+ await openWechatComments(client,'write')
+ await client.callWxMethod('hideKeyboard')
  await pause(500)
- const before=await op({name:'PostComments',kind:'rects',selector:'#post-comment-composer'})
+ const before=await op({name:'CommentsSheet',kind:'rects',selector:'.discussion-composer'})
  assert.equal(before?.length,1);assert.ok(before[0].height>=140,'native container owns the complete editor height')
  assert.equal((await op({name:'MobileCommentComposer',kind:'rects',selector:'.mobile-comment-composer__reply'})).length,0,'no empty reply slot')
  assert.equal((await op({name:'MobileCommentComposer',kind:'rects',selector:'.mobile-comment-composer__meta'})).length,0,'no empty counter slot')
@@ -53,7 +55,7 @@ try{
  console.log('OPEN keyboard height')
  await op({name:'MobileField',field:'comment',kind:'emit',event:'keyboard',values:[300]})
  await pause(600)
- const box=await op({name:'PostComments',kind:'rects',selector:'#post-comment-composer'})
+ const box=await op({name:'CommentsSheet',kind:'rects',selector:'.discussion-composer'})
  const send=await op({name:'MobileCommentComposer',kind:'rects',selector:'.mobile-comment-composer__send'})
  assert.equal(box?.length,1);assert.equal(send?.length,1)
  assert.ok(box[0].height>=140 && box[0].top>=info.capsule,'editor remains below the capsule')

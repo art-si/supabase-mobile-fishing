@@ -135,7 +135,10 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
           <text v-if="distance" class="caption spot-card__distance">{{ distance }}</text>
         </view>
       </view>
-      <text class="caption spot-card__availability">{{ statusLabel }}</text>
+      <view class="row row--between spot-card__status">
+        <text class="caption spot-card__availability">{{ statusLabel }}</text>
+        <SpotStatusStamp v-if="spot.fishing_status === 'prohibited'" class="spot-card__stamp" prohibited />
+      </view>
       <view v-if="tags.length || sharedPlatforms.length" class="spot-card__details-tags spot-card__muted-content spot-card__spaced">
         <text v-for="tag in tags" :key="tag" class="badge spot-card__recommendation-tag">{{ preferences[tag] }}</text>
         <text v-for="platform in sharedPlatforms" :key="platform" class="badge">{{ platform }}</text>
@@ -149,33 +152,18 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
       />
       <text v-if="primarySource" class="caption muted spot-card__provenance spot-card__spaced">来源：{{ leadSourceName(primarySource) }}<text v-if="sourceCheckDate" class="spot-card__source-date"> · 原文核验 {{ sourceCheckDate }}</text></text>
       <MobileMediaGallery v-if="primarySource && frame" class="spot-card__media" :media="frame.media" :label="frame.label" compact />
-      <view
-        v-if="
-          spot.fishing_status === 'prohibited' ||
-          spot.species ||
-          (spot.fee_note && spot.fee_note !== '未核实')
-        "
-        class="row row--between row--wrap spot-card__footer"
-      >
-        <view
-          v-if="spot.species || (spot.fee_note && spot.fee_note !== '未核实')"
-          class="fish-facts"
-        >
+      <view v-if="spot.species || (spot.fee_note && spot.fee_note !== '未核实')" class="spot-card__footer">
+        <view class="fish-facts">
           <text v-if="spot.species" class="fish-facts__main">{{ spot.species }}</text>
           <text v-if="spot.fee_note && spot.fee_note !== '未核实'">{{ spot.fee_note }}</text>
         </view>
-        <SpotStatusStamp
-          v-if="spot.fishing_status === 'prohibited'"
-          class="spot-card__stamp"
-          prohibited
-        />
       </view>
     </view>
+    <text v-if="unsaveError" class="error spot-card__unsave-error" role="alert">未能取消收藏。{{ unsaveError }}</text>
     <SpotReactionBar v-if="interactive" class="spot-card__actions mobile-list-card__actions" :community="community"
       :title="spot.name" :busy="busy" @react="react" @comments="comments" />
     <view v-else-if="canUnsave && !lead" class="spot-card__saved-actions mobile-list-card__actions"
       data-longpress-ignore="true" @longpress.stop>
-      <text v-if="unsaveError" class="error spot-card__unsave-error" role="alert">未能取消收藏。{{ unsaveError }}</text>
       <MobileAction class="spot-card__unsave" :aria-label="`取消收藏：${spot.name}`"
         :disabled="busy" :aria-busy="unsaving" @click="unsave">
         <MobileIcon name="flag" :size="18" color="var(--lake)" />
@@ -214,7 +202,7 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
 }
 .spot-card__summary--open { min-height: 48px; justify-content: center; }
@@ -226,6 +214,7 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 }
 .spot-card__stamp {
   margin-inline-start: auto;
+  margin-right: 8px;
   pointer-events: none;
 }
 .spot-card__header {
@@ -287,7 +276,6 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
   font-weight: 650;
 }
 .spot-card__actions {
-  --discussion-name: var(--reed);
   position: relative;
   z-index: 1;
 }
@@ -299,11 +287,8 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 }
 .spot-card__unsave-error { padding-top: 8px; overflow-wrap: anywhere; }
 .spot-card__unsave-label { color: var(--lake); margin-left: 6px; }
-.spot-card__availability { color: var(--ink); }
+.spot-card__availability { min-width: 0; color: var(--reed); }
 .spot-card__provenance { overflow-wrap: anywhere; }
-.spot-card__footer {
-  gap: 8px 16px;
-}
 .spot-card__distance {
   display: inline-flex;
   align-items: center;
@@ -315,7 +300,9 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
   white-space: nowrap;
 }
 .spot-card__footer > .fish-facts {
-  flex: 1 1 auto;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
   min-width: 0;
   gap: 4px 12px;
   padding: 0;
@@ -341,7 +328,7 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 .spot-card--prohibited { background: var(--inset); }
 .spot-card__spaced,
 .spot-card__media, .spot-card__footer { margin-top: 6px; }
-.spot-card__header, .spot-card__availability { margin-top: 4px; }
+.spot-card__header, .spot-card__status { margin-top: 4px; }
 .spot-card__actions, .spot-card__saved-actions { margin-top: 8px; }
 /* #endif */
 .spot-card--prohibited .spot-card__body {
@@ -349,9 +336,6 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
   --lake: var(--ink);
   z-index: 1;
   color: var(--ink);
-}
-.spot-card--prohibited .spot-card__footer {
-  flex-wrap: nowrap;
 }
 .spot-card--prohibited .spot-card__actions {
   filter: grayscale(1);

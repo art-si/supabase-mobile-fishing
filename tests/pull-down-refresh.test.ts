@@ -54,8 +54,8 @@ test('temporarily disabled refresh never invokes a loader or leaves native anima
   await h.api.refresh(); assert.equal(calls, 0); assert.equal(h.stops(), 1)
 })
 
-test('fishing list refresh waits for both real entry location and restored session before invoking its loader', async () => {
-  const entry = { value: false }, session = { value: false }
+test('fishing list refresh requires privacy consent and a restored session, without requiring location', async () => {
+  const privacy = { value: false }, session = { value: false }
   let localEnabled = true, calls = 0
   let pendingLoad: Promise<void> | undefined, indicator: { value: boolean } | undefined
   const theme = { dark: false, palette: { mist: '#f5f7f3' } }
@@ -65,7 +65,7 @@ test('fishing list refresh waits for both real entry location and restored sessi
   runInNewContext(ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
   }).outputText, { exports, require: (id: string) => {
-    if (id === '@/services/entry-location') return { entryLocationReady: entry }
+    if (id === '@/services/entry-privacy') return { entryPrivacyReady: privacy }
     if (id === '@/services/session') return { sessionReady: session }
     if (id === '@/stores/appearance') return { useAppearanceStore: () => theme }
     if (id === 'vue') return { watch: (_: unknown, fn: () => void) => { events.theme = fn }, ref: (value: boolean) => ({ value }), readonly: (value: unknown) => value,
@@ -76,15 +76,15 @@ test('fishing list refresh waits for both real entry location and restored sessi
   }, uni: { setBackgroundColor: (value: Record<string, unknown>) => paints.push(value), setBackgroundTextStyle: (value: Record<string, unknown>) => paints.push(value) } })
   const api = exports.useListRefresh(() => { calls++; return pendingLoad }, () => localEnabled)
   await api.refresh(); assert.equal(calls, 0)
-  entry.value = true; await api.refresh(); assert.equal(calls, 0)
+  privacy.value = true; await api.refresh(); assert.equal(calls, 0)
   session.value = true; await api.refresh(); assert.equal(calls, 1)
   localEnabled = false; await api.refresh(); assert.equal(calls, 1)
-  entry.value = false; localEnabled = true; await api.refresh(); assert.equal(calls, 1)
+  privacy.value = false; localEnabled = true; await api.refresh(); assert.equal(calls, 1)
   events.show(); assert.equal(paints[0].backgroundColor, '#f5f7f3'); assert.equal(paints[1].textStyle, 'dark')
   theme.dark = true; theme.palette.mist = '#111d1b'; events.theme()
   assert.equal(paints[2].backgroundColor, '#111d1b'); assert.equal(paints[3].textStyle, 'light')
   events.hide(); events.theme(); assert.equal(paints.length, 4, 'hidden page must not repaint another page background')
-  entry.value = true; events.show()
+  privacy.value = true; events.show()
   let finish!: () => void
   pendingLoad = new Promise<void>(resolve => { finish = resolve })
   const task = api.refresh(); await Promise.resolve(); await Promise.resolve()

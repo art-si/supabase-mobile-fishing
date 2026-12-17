@@ -12,6 +12,7 @@ import { placeSelection, waterSelection } from '../src/domain/map'
 import { returnMapSelection } from '../src/platforms/map-navigation'
 import { containsWaterPoint } from '../src/domain/water-geometry'
 import * as mapFooterLayout from '../src/_mobile-core/map-footer-layout'
+import * as keyboardLayout from '../src/_mobile-core/keyboard-layout'
 
 const nativeSource = (source: string) => platformSfc(source, { MP_WEIXIN: true, VUE3: true })
 function deferred() {
@@ -50,6 +51,7 @@ function runtime(pick = true) {
     '@mobile-core/action-keyboard': {},
     '@mobile-core/map-footer-layout': mapFooterLayout,
     '../action-keyboard': {},
+    '../keyboard-layout': keyboardLayout,
     '../form-focus': { useNativeFieldAttributes: () => Vue.ref(), nativeFieldOf: () => undefined },
   }
   const query = { in: () => query, select: () => query, boundingClientRect: () => query, exec() {} }

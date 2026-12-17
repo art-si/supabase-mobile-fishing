@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
+import { commentsEnabled } from '@/services/discussion'
 import FishingShell from '@/components/FishingShell.vue'
 import FishingPhotos from '@/components/FishingPhotos.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
@@ -76,8 +77,9 @@ watch(
 watch(reason, (value) => {
   if (value.trim()) fieldError.value = ''
 })
+const commentsOpen = ref(false)
 const choices = computed<ReviewDecision[]>(() =>
-  isUpdate.value && resolved.value
+  (isUpdate.value && resolved.value) || (item.value?.type === 'comment' && item.value.status !== 'published' && !commentsOpen.value)
     ? []
     : item.value?.status === 'pending'
       ? ['published', 'rejected']
@@ -88,12 +90,8 @@ const choices = computed<ReviewDecision[]>(() =>
 const mayApprove = computed(() => !item.value?.media.length || photosReady.value)
 function actionLabel(value: ReviewDecision) {
   if (isUpdate.value) return value === 'published' ? '通过修改' : '退回修改'
-  if (item.value?.type === 'comment')
-    return value === 'published'
-      ? '恢复评论'
-      : value === 'hidden'
-        ? '隐藏评论'
-        : decisionLabels[value]
+  if (item.value?.type === 'comment' && value === 'hidden') return '隐藏评论'
+  if (item.value?.type === 'comment' && value === 'published') return '恢复评论'
   return decisionLabels[value]
 }
 function invalidate() {
@@ -127,7 +125,11 @@ async function load() {
       id: id.value,
       type: type.value
     })
-    if (current === version) item.value = data
+    const permit = data?.type === 'comment' && await commentsEnabled().catch(() => false)
+    if (current === version) {
+      commentsOpen.value = permit
+      item.value = data
+    }
   } catch (e) {
     if (current === version) error.value = errorText(e)
   } finally {
@@ -329,7 +331,7 @@ watch(
           isUpdate
             ? '审核仅处理本次修改，不改变未修改版本的处理记录。'
             : item.type === 'comment'
-              ? '恢复后仍遵循原动态的分享范围；不会恢复已删除的评论或动态。'
+              ? (commentsOpen ? '恢复评论后仍遵循原动态的分享范围。' : '当前仅可复核或隐藏评论，暂不支持恢复展示。')
               : '通过后仅按作者选择的范围展示；审核不会扩大分享范围。'
         }}</text>
       </template>
@@ -347,9 +349,7 @@ watch(
               ? '确认本次修改与照片符合规范后，替换当前版本，按作者申请的分享范围展示。'
               : '填写退回原因。当前版本继续展示，作者可以重新修改。'
             : decision === 'published'
-              ? item?.type === 'comment'
-                ? '复核评论后填写恢复原因，评论仅在原动态可见时展示。'
-                : '确认内容与照片符合社区规范后，按作者选择的范围展示。'
+              ? item?.type === 'comment' ? '请填写恢复原因，评论仅在原动态可见时展示。' : '确认内容与照片符合社区规范后，按作者选择的范围展示。'
               : '说明具体原因，帮助作者理解处理结果。内容不会被永久删除。'
         }}</text>
         <MobileField no-bottom-space class="mobile-stack-item"

@@ -2,7 +2,7 @@ import { validCoordinates } from '@/domain/rules'
 import { districtOptions } from '@/domain/regions'
 import { lookupMapRegion } from '@/services/amap'
 // #ifdef MP-WEIXIN
-import { entryPosition, waitForEntryLocation } from '@/services/entry-location'
+import { entryPosition } from '@/services/entry-location'
 // #endif
 // #ifdef MP-WEIXIN || APP
 import { captureEntryLocation } from './entry-location'
@@ -20,8 +20,7 @@ export interface ReportLocation {province:string;city:string;district:string;loc
 export async function locateReport(){
  // #ifdef MP-WEIXIN
  if(canLocateReport){
-  // Reuse the real, authorized entry fix (including an entry request still in flight).
-  await waitForEntryLocation()
+  // Reuse an authorized fix when available; this explicit action can request its own.
   const position=entryPosition.value ?? await captureEntryLocation()
   return describeReportLocation([position.longitude,position.latitude])
  }

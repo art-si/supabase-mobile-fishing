@@ -194,7 +194,11 @@ async function open(item: InboxNotification) {
     })
   })
 }
-async function preference(key: keyof NotificationPreferences) {
+const reminderOptions = [
+  { key: 'likes', label: '点赞提醒' },
+  { key: 'comments', label: '评论与回复' }
+] as const
+async function toggleReminder(key: keyof NotificationPreferences) {
   if (!preferences.value) return
   const enabled = !preferences.value[key]
   status.value = ''
@@ -202,7 +206,7 @@ async function preference(key: keyof NotificationPreferences) {
     const result = await notifications<NotificationPreferences>('set_preference', { key, enabled })
     if (!current()) return
     preferences.value = result
-    status.value = `${key === 'likes' ? '点赞' : '评论与回复'}提醒已${enabled ? '开启' : '关闭'}`
+    if (!settingsOpen.value) status.value = `${key === 'likes' ? '点赞' : '评论与回复'}提醒已${result[key] ? '开启' : '关闭'}`
   })
 }
 function change(value: NotificationCategory) {
@@ -314,7 +318,7 @@ onLoad((options) => {
           :title="category === 'interaction' ? '还没有互动通知' : '还没有系统通知'"
           :description="
             category === 'interaction'
-              ? '新的点赞和评论回复会出现在这里。'
+              ? '新的点赞、评论和回复会出现在这里。'
               : '内容审核、社区举报和禁钓提醒的处理结果会出现在这里。'
           "
         />
@@ -352,36 +356,24 @@ onLoad((options) => {
       <view class="notification-settings stack">
         <view v-if="preferences">
           <MobileAction
-            class="list-row list-row--inset-minimum"
-            :aria-pressed="preferences.likes"
+            v-for="option in reminderOptions" :key="option.key"
+            class="list-row list-row--inset-minimum" :class="{ 'list-row--last': option.key === 'comments' }"
+            :aria-label="option.label"
+            :aria-pressed="preferences[option.key]"
             :disabled="busy"
-            @click="preference('likes')"
-            ><text class="grow name">点赞提醒</text
-            ><text class="caption">{{
-              preferences.likes ? '已开启' : '已关闭'
-            }}</text></MobileAction>
-          <MobileAction
-            class="list-row list-row--inset-minimum list-row--last"
-            :aria-pressed="preferences.comments"
-            :disabled="busy"
-            @click="preference('comments')"
-            ><text class="grow name">评论与回复</text
-            ><text class="caption">{{
-              preferences.comments ? '已开启' : '已关闭'
-            }}</text></MobileAction>
+            @click="toggleReminder(option.key)"
+          >
+            <text class="grow name">{{ option.label }}</text>
+            <text class="caption" role="status" aria-live="polite">{{ preferences[option.key] ? '已开启' : '已关闭' }}</text>
+            <view class="notification-toggle" :class="{ 'notification-toggle--on': preferences[option.key] }" aria-hidden="true">
+              <view class="notification-toggle__thumb" />
+            </view>
+          </MobileAction>
         </view>
         <MobileSkeleton v-if="operation === 'preference'" label="正在保存设置…" />
         <MobileLoadError v-if="error && settingsOpen" :title="errorTitle" :message="error" @retry="load()" />
         <MobileSkeleton v-else-if="!preferences" label="正在读取设置…" />
-        <template v-if="!error">
-          <text class="muted mobile-stack-item"
-            >更改只影响之后的新通知，不删除已有记录。审核和举报结果仍会保留。</text
-          >
-          <text class="caption mobile-stack-item">这些开关只影响站内通知。</text>
-        </template>
-        <text v-if="status" class="caption mobile-stack-item" role="status" aria-live="polite" aria-atomic="true">{{
-          status
-        }}</text>
+        <text v-if="!error" class="muted mobile-stack-item">仅影响之后的站内互动提醒。已有通知、审核和举报结果会保留。</text>
       </view>
     </MobileBottomSheet>
   </FishingShell>
@@ -393,6 +385,28 @@ onLoad((options) => {
 }
 .notification-settings {
   padding: 16px var(--mobile-workspace-inset, 16px) 24px;
+}
+.notification-toggle {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: row;
+  align-items: center;
+  width: 44px;
+  height: 26px;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: 13px;
+  background-color: var(--reed);
+}
+.notification-toggle--on {
+  justify-content: flex-end;
+  background-color: var(--lake);
+}
+.notification-toggle__thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  background-color: var(--paper);
 }
 /* These notification rows use this app's semantic surfaces even while disabled;
    uni-app's default button fill is a light surface in both appearances. */

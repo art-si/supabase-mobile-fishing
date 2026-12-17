@@ -110,22 +110,22 @@ async function deleteAccount() {
       <FishingThemePicker />
       <view v-if="auth.signedIn" class="panel fishing-menu mobile-stack-item">
         <MobileAction class="list-row settings-row" :style="settingsRowStyle()" @click="emailContactOpen = true">
-          <MobileIcon name="message" :size="22" :color="appearance.palette.ink" />
+          <view class="fishing-menu__icon"><MobileIcon name="message" :size="20" :color="appearance.palette.lake" /></view>
           <view class="settings-nav-copy"><text class="name">我的邮箱资料</text><text class="caption">官方渠道邮件联系</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" />
         </MobileAction>
         <MobileAction class="list-row settings-row" :style="settingsRowStyle()" @click="uni.navigateTo({ url: '/pages/notifications/index?settings=1' })">
-          <MobileIcon name="message" :size="22" :color="appearance.palette.ink" />
-          <view class="settings-nav-copy"><text class="name">通知设置</text><text class="caption">点赞 · 评论与回复</text></view>
+          <view class="fishing-menu__icon"><MobileIcon name="notice" :size="20" :color="appearance.palette.lake" /></view>
+          <view class="settings-nav-copy"><text class="name">通知设置</text><text class="caption">点赞、评论与回复</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" />
         </MobileAction>
         <MobileAction class="list-row settings-row" :style="settingsRowStyle(!canReview)" @click="uni.navigateTo({ url: '/pages/account/security' })">
-          <MobileIcon name="shield" :size="22" :color="appearance.palette.ink" />
+          <view class="fishing-menu__icon"><MobileIcon name="lock" :size="20" :color="appearance.palette.lake" /></view>
           <view class="settings-nav-copy"><text class="name">账号与安全</text><text class="caption">手机号 · 密码</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" />
         </MobileAction>
         <MobileAction v-if="canReview" class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/moderation/index' })">
-          <MobileIcon name="shield" :size="22" :color="appearance.palette.ink" />
+          <view class="fishing-menu__icon"><MobileIcon name="shield" :size="20" :color="appearance.palette.lake" /></view>
           <view class="settings-nav-copy"><text class="name">内容审核</text><text class="caption">待审内容</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" />
         </MobileAction>
@@ -142,19 +142,19 @@ async function deleteAccount() {
           class="list-row settings-row"
           :style="settingsRowStyle()"
           @click="uni.navigateTo({ url: '/pages/settings/legal?type=privacy' })"
-          ><MobileIcon name="shield" :size="22" :color="appearance.palette.ink" /><text class="grow name settings-nav-label">隐私说明</text
+          ><view class="fishing-menu__icon"><MobileIcon name="shield" :size="20" :color="appearance.palette.lake" /></view><text class="grow name settings-nav-label">隐私说明</text
           ><MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" /></MobileAction
         ><MobileAction
           class="list-row settings-row"
           :style="settingsRowStyle()"
           @click="uni.navigateTo({ url: '/pages/settings/legal?type=terms' })"
-          ><MobileIcon name="document" :size="22" :color="appearance.palette.ink" /><text class="grow name settings-nav-label">用户协议</text
+          ><view class="fishing-menu__icon"><MobileIcon name="document" :size="20" :color="appearance.palette.lake" /></view><text class="grow name settings-nav-label">用户协议</text
           ><MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" /></MobileAction
         ><MobileAction
           class="list-row settings-row"
           :style="settingsRowStyle(true)"
           @click="uni.navigateTo({ url: '/pages/contact/index' })"
-          ><MobileIcon name="message" :size="22" :color="appearance.palette.ink" /><text class="grow name settings-nav-label">联系与反馈</text
+          ><view class="fishing-menu__icon"><MobileIcon name="message" :size="20" :color="appearance.palette.lake" /></view><text class="grow name settings-nav-label">联系与反馈</text
           ><MobileIcon class="settings-link-arrow" name="chevron" :size="16" :color="appearance.palette.reed" /></MobileAction
       ></view>
       <template v-if="auth.signedIn"

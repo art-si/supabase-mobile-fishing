@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { openInteractionSheet } from './interaction-sheet-contract.mjs'
 import { setH5TextScale } from './h5-text-scale.mjs'
 
 // Layout stress cases in the isolated local API sandbox only.
@@ -24,15 +25,11 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
   await page.locator('#count-input').fill('')
   pass('publishing reveals only the sections needed to correct validation errors')
   await go('/pages/post/detail?id=a1111111-1111-4111-8111-111111111111')
-  await page.locator('.discussion-comment__message').first().waitFor()
-  const original = await page.locator('.discussion-comment__text').first().innerText()
-  await page.locator('.discussion-comment__message').first().click()
-  assert.equal(await page.locator('.post-comments__excerpt').innerText(), original, 'reply keeps the original comment in context')
-  await page.locator('#comment-input').fill('取消回复后仍保留这段草稿。')
-  await page.getByRole('button', { name: '取消回复', exact: true }).click()
-  assert.equal(await page.locator('.post-comments__excerpt').count(), 0)
-  assert.equal(await page.locator('#comment-input').inputValue(), '取消回复后仍保留这段草稿。')
-  pass('reply shows its source and cancelling preserves the unsent draft')
+  const detail = await openInteractionSheet(page)
+  await page.keyboard.press('Tab')
+  assert.ok(await detail.sheet.evaluate(node => node.contains(document.activeElement)), 'Tab stays inside the dialog')
+  await detail.dismiss()
+  pass('the detail action opens comments and returns focus to its trigger')
   for (const [name, width, height, colorScheme, size] of viewports) {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ colorScheme })
@@ -73,28 +70,26 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
     await screenshot(`polish-feed-${name}.png`, name !== 'landscape')
     pass(`shared font, 48px controls and long feed metadata ${name}`)
 
-    await go('/pages/post/detail?id=a1111111-1111-4111-8111-111111111111')
-    await page.locator('.discussion-comment').first().waitFor()
-    await setH5TextScale(page, size)
-    await page.locator('.discussion-comment').first().evaluate(node => {
+    const first = page.locator('.post-card').first()
+    await first.evaluate(node => {
       let component = node.__vueParentComponent
-      while (component && !component.props.item) component = component.parent
-      component.props.item.author.nickname = '喜欢安静钓鱼的长昵称测试钓友'
-      component.props.item.body = 'LongUnbrokenComment1234567890'.repeat(4) + '。长评论与举报入口应完整显示。'
+      while (component && !component.props.post) component = component.parent
+      component.props.post.title = 'LongUnbrokenPostTitle1234567890'.repeat(4) + '。长标题不应遮挡评论区。'
+      component.proxy.$forceUpdate()
     })
-    await overflow(`long comment ${name}`)
-    const boxes = await page.locator('.discussion-comment').first().evaluate(node => {
-      const rect = target => { const b = node.querySelector(target).getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height } }
-      return { header: rect('.discussion-comment__header'), identity: rect('.discussion-comment__identity'), management: rect('.discussion-comment__management'), message: rect('.discussion-comment__message') }
-    })
-    assert.ok(boxes.identity.right <= boxes.management.left && boxes.management.right <= boxes.header.right + 1)
-    assert.ok(boxes.message.top >= boxes.header.bottom - 1 && boxes.message.height >= 48)
-    const composer = await page.locator('#post-comment-composer').evaluate(node => ({ position: getComputedStyle(node).position, top: node.getBoundingClientRect().top }))
-    assert.equal(composer.position, 'static', 'the editor does not cover preceding comments')
-    assert.ok(composer.top >= boxes.message.bottom, 'editor follows all comment content')
-    await page.locator('.discussion-comment__header').first().evaluate(node => node.scrollIntoView({ block: 'start' }))
-    await screenshot(`polish-comments-${name}.png`, false)
-    pass(`long comments, independent management target and unobscured editor ${name}`)
+    const { sheet, dismiss } = await openInteractionSheet(page, first.getByRole('button', { name: /^查看评论/ }))
+    const title = sheet.locator('.discussion-sheet__title')
+    assert.match(await title.innerText(), /LongUnbrokenPostTitle/)
+    await overflow('interaction sheet ' + name)
+    assert.ok(await sheet.evaluate(node => {
+      const title = node.querySelector('.discussion-sheet__title').getBoundingClientRect()
+      const footer = node.querySelector('.discussion-write, .discussion-sheet__notice').getBoundingClientRect()
+      return node.scrollWidth <= node.clientWidth + 1 && title.bottom <= footer.top &&
+        footer.right <= innerWidth + 1 && footer.bottom <= innerHeight + 1
+    }), 'a long title does not overlap or push the comment footer outside the dialog')
+    await screenshot('polish-interaction-' + name + '.png', false)
+    await dismiss()
+    pass('feed opens the same sheet in place and reflows long titles ' + name)
   }
   // Theme propagation must also work when the platform's CSS media query lags
   // behind its app theme event, as it can in the native renderer.
@@ -103,18 +98,19 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
   await setH5TextScale(page, 16)
   await go('/pages/post/detail?id=a1111111-1111-4111-8111-111111111111')
   for (const skin of ['lake', 'ocean', 'stone']) {
-    await page.locator('.discussion-comment').first().evaluate((node, skin) => {
+    await page.locator('.post-card').first().evaluate((node, skin) => {
       const theme = node.__vueParentComponent.proxy.$pinia._s.get('fishing-appearance')
       theme.skin = skin; theme.dark = true
     }, skin)
     await page.waitForTimeout(100)
+    const interaction = await openInteractionSheet(page)
     const contrasts = await page.evaluate(() => {
       const luminance = css => {
         const rgb = css.match(/[\d.]+/g).slice(0, 3).map(value => Number(value) / 255)
           .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4)
         return .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2]
       }
-      return ['.discussion-comment__name', '.post-actions .mobile-action'].map(selector => {
+      return ['.discussion-sheet__title', '.discussion-sheet__notice .muted, .discussion-write__text', '.post-actions .discussion-action__label'].map(selector => {
         const node = document.querySelector(selector), foreground = getComputedStyle(node).color
         let parent = node, background
         do { parent = parent.parentElement; background = getComputedStyle(parent).backgroundColor } while (background === 'rgba(0, 0, 0, 0)' && parent.parentElement)
@@ -123,9 +119,9 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
       })
     })
     assert.ok(contrasts.every(item => item.contrast >= 4.5), JSON.stringify(contrasts))
-    await page.locator('.discussion-comment__header').first().scrollIntoViewIfNeeded()
     await screenshot(`polish-theme-independent-dark-${skin}.png`, false)
-    pass(`comment and interaction contrast follows app theme independently of CSS media: ${skin}`)
+    await interaction.dismiss()
+    pass(`interaction sheet and action contrast follows app theme independently of CSS media: ${skin}`)
   }
 
   await page.setViewportSize({ width: 320, height: 740 })
@@ -164,8 +160,8 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
 
   await setH5TextScale(page, 12)
   await go('/pages/post/detail?id=a1111111-1111-4111-8111-111111111111')
-  assert.ok(await page.locator('.discussion-comment__text').first().evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 16))
-  pass('comment body retains the same 16px minimum as other content')
+  assert.ok(await page.locator('.post-card .body').first().evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 16))
+  pass('post body retains a 16px minimum with smaller browser text')
 
   await page.setViewportSize({ width: 375, height: 812 })
   await setH5TextScale(page, 16)
@@ -191,12 +187,13 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
       const gray = values => Array(3).fill(values.reduce((n, value, i) => n + value * [.2126, .7152, .0722][i], 0))
       const blend = (front, back, alpha) => front.map((value, i) => value * alpha + back[i] * (1 - alpha))
       const luminance = values => values.map(value => value / 255).map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4).reduce((n, value, i) => n + value * [.2126, .7152, .0722][i], 0)
-      const ink = getComputedStyle(node.querySelector('.heading')).color
+      const title = getComputedStyle(node.querySelector('.spot-card__title'))
+      const ink = title.color
       const expected = getComputedStyle(document.querySelector('.fishing-shell-title')).color
       const tint = getComputedStyle(node, '::before')
       const canvas = rgb(getComputedStyle(document.querySelector('.fishing-page')).backgroundColor)
       const background = blend(gray(rgb(tint.backgroundColor)), canvas, Number(tint.opacity))
-      const text = blend(gray(rgb(ink)), background, Number(getComputedStyle(node.querySelector('.post-title')).opacity))
+      const text = blend(gray(rgb(ink)), background, Number(title.opacity))
       const values = [luminance(text), luminance(background)].sort((a, b) => b - a)
       return { ink, expected, dark: node.__vueParentComponent.proxy.$pinia._s.get('fishing-appearance').dark,
         stampFilter: getComputedStyle(node.querySelector('.spot-status-stamp__icon')).filter,

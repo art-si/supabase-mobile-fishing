@@ -1,9 +1,10 @@
 // Mounted production uploader + real Uni visibility lifecycle; only the upload callback is delayed.
 // This does not contact a hosted API or claim an actual native/device upload.
 import assert from 'node:assert/strict'
+import { openCommentEditor } from './interaction-sheet-contract.mjs'
 import { chromium } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
-const base=process.env.FISHING_H5_URL||'http://127.0.0.1:5178',out='artifacts/uploader-preparation-lifecycle'
+const base=process.env.FISHING_H5_URL||'http://127.0.0.1:5178',out=process.env.UI_OUTPUT_DIR||'artifacts/uploader-preparation-lifecycle'
 assert.ok(['127.0.0.1','localhost'].includes(new URL(base).hostname));await mkdir(out,{recursive:true})
 const owner='11111111-1111-4111-8111-111111111111',postId='22222222-2222-4222-8222-222222222222'
 const author={id:owner,nickname:'转换验收',city:'',bio:'',method:'',handle:''}
@@ -35,6 +36,7 @@ await context.route('**/*',async route=>{
  const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},reply=json=>route.fulfill({json,headers})
  if(req.method()==='OPTIONS')return reply({})
  if(url.pathname==='/auth/v1/user')return reply({id:owner})
+ if(url.pathname.endsWith('/fishing_comments_enabled'))return reply(true)
  if(url.pathname.endsWith('fishing_read')){const body=req.postDataJSON()||{};return reply(body.action==='post'?{post,comments:[],comments_next:null}:body.action==='profile'?{profile:author,posts:[]}:{items:[],posts:[],spots:[],trips:[],next:null})}
  if(url.pathname.endsWith('fishing_moderation'))return reply({allowed:false})
  escaped.push(`${req.method()} ${url.pathname}`);return route.abort()
@@ -43,7 +45,7 @@ page.setDefaultTimeout(30000);page.on('pageerror',error=>errors.push(error.messa
 async function visibility(state){await page.evaluate(value=>{window.fixtureVisibility=value;document.dispatchEvent(new Event('visibilitychange'))},state)}
 async function state(){return page.evaluate(()=>window.fixtureUploader.props.modelValue.map(p=>({asset:p.asset?.id,busy:p.busy,error:p.error,stage:p.stage,progress:p.progress,preparationProgress:p.preparationProgress}))) }
 async function install(stage){await page.evaluate(stage=>{
- let instance=document.querySelector('.post-comments .mobile-media-uploader').__vueParentComponent
+ let instance=document.querySelector('.discussion-composer .mobile-media-uploader').__vueParentComponent
  while(instance&&!instance.props.uploadImage)instance=instance.parent
  if(!instance)throw new Error('mounted uploader missing')
  window.fixtureUploader=instance;window.fixtureStage=stage
@@ -53,6 +55,7 @@ async function settle(index,id){await page.evaluate(({index,id})=>{
 },{index,id});await page.waitForTimeout(80)}
 try{
  await page.goto(`${base}/#/pages/post/detail?id=${postId}`,{waitUntil:'domcontentloaded',timeout:60000})
+ await openCommentEditor(page)
  await page.getByRole('button',{name:'添加图片 / 视频',exact:true}).waitFor()
  await install('preparing')
  const choosing=page.waitForEvent('filechooser');await page.getByRole('button',{name:'添加图片 / 视频',exact:true}).click();await(await choosing).setFiles('tests/fixtures/image-formats/small.webp')

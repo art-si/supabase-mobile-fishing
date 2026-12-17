@@ -7,13 +7,17 @@ const readPath = '/rest/v1/rpc/fishing_read'
 export async function allowPublicReads(context, base) {
   await context.route('**/*', route => {
     const request = route.request(), url = new URL(request.url())
-    if (url.origin === base || !['https:', 'http:'].includes(url.protocol)) return route.continue()
+    if (url.origin === new URL(base).origin || !['https:', 'http:'].includes(url.protocol)) return route.continue()
     if (url.origin !== project) return route.abort()
     const method = request.method()
     if (url.pathname.startsWith('/storage/v1/object/sign/fishing-media/') &&
       ['GET', 'HEAD', 'POST', 'OPTIONS'].includes(method)) return route.continue()
     if (url.pathname === readPath && (method === 'OPTIONS' || (method === 'POST' &&
-      ['feed', 'spots', 'post', 'comments', 'person'].includes(request.postDataJSON()?.action)))) return route.continue()
+      ['feed', 'spots', 'spot', 'post', 'comments', 'discussion_likes', 'person'].includes(request.postDataJSON()?.action)))) return route.continue()
+    if (url.pathname === '/rest/v1/rpc/fishing_comments_enabled' &&
+      ['POST', 'OPTIONS'].includes(method)) return route.continue()
+    if (url.pathname === '/rest/v1/rpc/fishing_spot_community' && (method === 'OPTIONS' ||
+      (method === 'POST' && ['summary', 'comments'].includes(request.postDataJSON()?.action)))) return route.continue()
     if (url.pathname === '/functions/v1/amap' && (method === 'OPTIONS' ||
       (method === 'POST' && request.postDataJSON()?.action === 'region'))) return route.continue()
     return route.abort()

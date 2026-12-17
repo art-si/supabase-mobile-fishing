@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { openInteractionSheet } from './interaction-sheet-contract.mjs'
 import { readFileSync } from 'node:fs'
 import { setH5TextScale } from './h5-text-scale.mjs'
 
@@ -201,22 +202,22 @@ export async function visualAudit({ page, go, visible, overflow, screenshot, pas
   pass('top-level navigation restores the selected filter and scroll position')
 
   await go(post)
-  const comment = page.getByRole('button', { name: /^查看评论：/ })
-  await comment.scrollIntoViewIfNeeded()
+  const trigger = page.getByRole('button', { name: /^查看评论/ })
+  await trigger.scrollIntoViewIfNeeded()
   await page.evaluate(() => {
-    window.__commentScroll = []
+    window.__interactionScroll = []
     function record() {
-      window.__commentScroll.push(window.scrollY)
-      if (window.__commentScroll.length < 25) requestAnimationFrame(record)
+      window.__interactionScroll.push(window.scrollY)
+      if (window.__interactionScroll.length < 25) requestAnimationFrame(record)
     }
     requestAnimationFrame(record)
   })
-  await comment.click()
-  await page.waitForFunction(() => document.activeElement?.id === 'comments-heading')
-  await page.waitForFunction(() => window.__commentScroll?.length === 25)
-  assert.ok(await page.evaluate(() => new Set(window.__commentScroll).size <= 2))
-  await screenshot('visual-comment-focus-reduced-motion.png', false)
-  pass('reduced motion jumps directly to the comment heading and focuses it')
+  const interaction = await openInteractionSheet(page, trigger)
+  await page.waitForFunction(() => window.__interactionScroll?.length === 25)
+  assert.ok(await page.evaluate(() => new Set(window.__interactionScroll).size <= 2))
+  await screenshot('visual-interaction-focus-reduced-motion.png', false)
+  await interaction.dismiss()
+  pass('reduced motion opens the interaction sheet without jumping and restores keyboard focus')
 
   await setView(page, viewports[1])
   await go(settings)

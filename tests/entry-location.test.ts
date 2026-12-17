@@ -103,7 +103,7 @@ test('a disabled system switch is explained and opens its system prompt only aft
   }
   runInNewContext(compiled, { exports, require: (id: string) => modules[id] })
   exports.startEntryLocation()
-  await exports.checkEntryLocation()
+  await exports.checkEntryLocation(true)
   assert.equal(exports.entryLocationStatus.value, 'service-off')
   await exports.checkEntryLocation()
   await exports.retryEntryLocation()
@@ -111,7 +111,7 @@ test('a disabled system switch is explained and opens its system prompt only aft
   assert.equal(exports.entryLocationStatus.value, 'ready')
 })
 
-test('native consent blocks location and keeps the business request gate closed until a fresh fix', async () => {
+test('home stays location-free, nearby spots can restore a grant only after privacy consent', async () => {
   const approved = vue.ref(false)
   const exports: Record<string, any> = {}
   let checks = 0, captures = 0
@@ -129,18 +129,63 @@ test('native consent blocks location and keeps the business request gate closed 
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText,
     { exports, require: (id: string) => modules[id] })
   exports.startEntryLocation()
-  let released = false
-  const waiting = exports.waitForEntryLocation().then(() => { released = true })
   await exports.checkEntryLocation(true)
-  assert.equal(checks, 0); assert.equal(captures, 0); assert.equal(released, false)
+  await exports.restoreNearbyLocation()
+  assert.equal(checks, 0); assert.equal(captures, 0)
   approved.value = true
   await exports.checkEntryLocation()
-  await waiting
-  assert.equal(captures, 1); assert.equal(released, true)
+  assert.equal(checks, 0); assert.equal(captures, 0)
+  await exports.restoreNearbyLocation()
+  assert.equal(checks, 1)
+  await exports.restoreNearbyLocation()
+  assert.equal(captures, 1)
   approved.value = false
   exports.suspendEntryLocation()
   await exports.checkEntryLocation(true)
   assert.equal(exports.entryLocationReady.value, false); assert.equal(captures, 1)
+})
+
+test('nearby restore never prompts, respects manual search and ignores a late fix after revocation', async () => {
+  const entry: Record<string, any> = {}
+  let permission = 'prompt', captures = 0
+  let changed: (state: PermissionState) => void = () => {}
+  let complete: () => void = () => {}
+  const modules: Record<string, unknown> = {
+    vue,
+    './entry-privacy': { entryPrivacyReady: vue.ref(true) },
+    '@/domain/rules': { validCoordinates: () => true },
+    '@/platforms/entry-location': {
+      readEntryPermission: async (listener: typeof changed) => { changed = listener; return permission },
+      releaseEntryPermissionListener() {},
+      captureEntryLocation: async () => {
+        captures++
+        await new Promise<void>(resolve => { complete = resolve })
+        return { longitude: 120, latitude: 31, crs: 'GCJ-02', coarse: true }
+      }
+    }
+  }
+  const source = readFileSync(new URL('../src/services/entry-location.ts', import.meta.url), 'utf8')
+  runInNewContext(ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText, { exports: entry, require: (id: string) => modules[id] })
+  entry.startEntryLocation()
+  for (permission of ['prompt', 'unknown', 'denied']) {
+    await entry.restoreNearbyLocation()
+    assert.equal(captures, 0)
+  }
+  permission = 'granted'
+  changed('granted')
+  const pending = entry.checkEntryLocation()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(captures, 1)
+  changed('prompt')
+  complete()
+  await pending
+  assert.equal(entry.entryPosition.value, null)
+  entry.suspendEntryLocation()
+  changed('granted')
+  await entry.checkEntryLocation()
+  assert.equal(captures, 1)
 })
 
 test('a simulator permission failure is reported separately without bypassing real-device location', async () => {

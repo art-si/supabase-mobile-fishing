@@ -165,15 +165,15 @@ defineExpose({ refresh: load, restoreSettingsFocus })
     <view class="panel fishing-menu mobile-stack-item"
       ><MobileAction v-for="(link, index) in links" :key="link.url" class="list-row mine-menu__entry"
         :style="menuRowStyle(index === links.length - 1)" @click="open(link.url)"
-        ><MobileIcon :name="link.icon" :size="22" :color="appearance.palette.ink" /><view class="grow stack stack--tight mine-menu__copy"
+        ><view class="fishing-menu__icon"><MobileIcon :name="link.icon" :size="20" :color="appearance.palette.lake" /></view><view class="grow stack stack--tight mine-menu__copy"
           :class="{ 'mine-menu__copy--with-caption': link.url.includes('report') }"
           ><text class="name">{{ link.label }}</text>
           <text v-if="link.url.includes('report')" class="caption mine-menu__caption">{{ link.subtitle }}</text></view
-        ><MobileIcon name="chevron" :size="16" :color="appearance.palette.ink" /></MobileAction
+        ><MobileIcon name="chevron" :size="16" :color="appearance.palette.reed" /></MobileAction
     ></view>
     <MobileAction ref="settingsAction" class="panel list-row mine-settings mobile-stack-item" @click="openSettings"
-      ><MobileIcon name="settings" :size="22" :color="appearance.palette.ink" /><text class="grow name mine-menu__copy">设置与隐私</text
-      ><MobileIcon name="chevron" :size="16" :color="appearance.palette.ink"
+      ><view class="fishing-menu__icon"><MobileIcon name="settings" :size="20" :color="appearance.palette.lake" /></view><text class="grow name mine-menu__copy">设置与隐私</text
+      ><MobileIcon name="chevron" :size="16" :color="appearance.palette.reed"
     /></MobileAction>
   </view>
 </template>
@@ -237,6 +237,7 @@ flex-shrink: 1;
   line-height: 1.5;
   color: var(--lake);
 }
+
 .mine-menu__copy {
   /* #ifndef APP && VUE3-VAPOR */
   gap: 4px;

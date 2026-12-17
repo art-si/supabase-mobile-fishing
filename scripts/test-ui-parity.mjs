@@ -8,6 +8,7 @@ import { extname, resolve, sep } from 'node:path'
 import { chromium } from 'playwright'
 import { readBuildFiles } from './miniapp-package.mjs'
 import { assertLocalConfig, loginLocalH5, requireLocalWechat } from './ui-contract-target.mjs'
+import { openInteractionSheet, openWechatComments } from './interaction-sheet-contract.mjs'
 
 const root = resolve(process.env.H5_BUILD_DIR || 'dist/ui-local/h5')
 const nativeRoot = resolve(process.env.MINIAPP_UI_BUILD_DIR || 'dist/ui-local/mp-weixin')
@@ -171,13 +172,14 @@ try {
       'post',
       '/pages/post/detail?id=a1111111-1111-4111-8111-111111111111',
       [
-        ['DiscussionComment', '.discussion-comment__header'],
+        ['DiscussionComment', '.discussion-comment__identity'],
+        ['DiscussionComment', '.discussion-comment__footer'],
         ['DiscussionComment', '.discussion-comment__text'],
         ['MobileField', '.mobile-field', 'comment'],
         ['MobileField', '.mobile-field__control', 'comment'],
         ['MobileCommentComposer', '.mobile-comment-composer'],
         ['MobileCommentComposer', '.mobile-comment-composer__input'],
-        ['PostComments', '#post-comment-composer'],
+        ['CommentsSheet', '.discussion-composer'],
         ['MobileCommentComposer', '.mobile-comment-composer__send']
       ]
     ]
@@ -190,9 +192,9 @@ try {
     const detailsState = name === 'compose' && process.argv.includes('--details')
     const samples = replyState
       ? [
-          ['PostComments', '.post-comments__replying'],
-          ['PostComments', '.post-comments__reply'],
-          ['PostComments', '.post-comments__excerpt']
+          ['MobileCommentComposer', '.mobile-comment-composer__reply'],
+          ['CommentsSheet', '.discussion-list__reply'],
+          ['CommentsSheet', '.discussion-list__excerpt']
         ]
       : detailsState
         ? [
@@ -207,6 +209,13 @@ try {
     console.log(`OPEN ${name}`)
     await page.goto(`${base}/#${route}`)
     await page.reload()
+    if (name === 'post') {
+      const { sheet, footer, enabled } = await openInteractionSheet(page)
+      assert.ok(enabled, 'Enable comments in the local QA database')
+      if (replyState) await sheet.locator('.discussion-comment__message').first().click()
+      else await footer.click()
+      await sheet.getByRole('textbox').blur()
+    }
     await page.locator(defaults[0][1]).first().waitFor()
     await native.reLaunch(route)
     const expected = route.split('?')[0].slice(1)
@@ -226,22 +235,8 @@ try {
       await (await (await native.currentPage()).$('.details-toggle')).tap()
       await pause(300)
     }
-    if (replyState) {
-      await page.locator('.discussion-comment__message').first().click()
-      await page.locator('#comment-input').blur()
-      await native.evaluate(() => {
-        const all = [],
-          seen = new Set()
-        const visit = (vm) => {
-          if (!vm || seen.has(vm)) return
-          seen.add(vm)
-          all.push(vm)
-          for (const child of vm.$children || []) visit(child)
-        }
-        visit(getCurrentPages().at(-1)?.$vm)
-        all.find((vm) => vm.$options?.__name === 'DiscussionComment').$emit('reply')
-        return true
-      })
+    if (name === 'post') {
+      await openWechatComments(native, replyState ? 'reply' : 'write')
       await native.callWxMethod('hideKeyboard')
       await pause(300)
     }
@@ -250,7 +245,7 @@ try {
       const h5Scope = field
         ? page
             .locator('.mobile-field')
-            .filter({ has: page.locator(`[id="${field}-input"]`) })
+            .filter({ has: page.locator(field === 'comment' ? '[id^="comment-"][id$="-input"]' : `[id="${field}-input"]`) })
             .first()
         : page
       const h5Node =
@@ -279,7 +274,8 @@ try {
             component === 'page'
               ? getCurrentPages().at(-1)?.$vm
               : all.find(
-                  (vm) => vm.$options?.__name === component && (!field || vm.$props.field === field)
+                  (vm) => vm.$options?.__name === component && (!field || vm.$props.field === field ||
+                    (field === 'comment' && vm.$props.field?.startsWith('comment-')))
                 )
           if (!vm) throw Error(`Missing component ${component}`)
           return new Promise((done) => {
@@ -297,21 +293,17 @@ try {
         { component, selector, field }
       )
       const differences = []
-      // This normal-flow container keeps the actual device's bottom safe area.
-      const safeAreaDelta =
-        selector === '#post-comment-composer'
-          ? Math.max(8, info.screenHeight - info.safeArea.bottom) - 8
-          : 0
+      // MobileBottomSheet owns the safe area outside the measured composer.
       if (!weixin) differences.push('No native measurement')
       else {
         for (const key of ['width', 'height']) {
           const a = parseFloat(h5[key]),
-            b = parseFloat(weixin[key]) - (key === 'height' ? safeAreaDelta : 0)
+            b = parseFloat(weixin[key])
           if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) > 1)
             differences.push(`${key}: ${h5[key]} / ${weixin[key]}`)
         }
       }
-      results.push({ page: name, component, selector, field, h5, weixin, safeAreaDelta, differences })
+      results.push({ page: name, component, selector, field, h5, weixin, differences })
       console.log(
         `${differences.length ? 'DIFF' : 'PASS'} ${name} ${selector}${differences.length ? ': ' + differences.join('; ') : ''}`
       )
@@ -320,11 +312,7 @@ try {
       resolve(output, 'measurements.json'),
       JSON.stringify({ info, results, errors }, null, 2)
     )
-    if (replyState) {
-      await page.locator('#post-comment-composer').scrollIntoViewIfNeeded()
-      await native.callWxMethod('pageScrollTo', { scrollTop: 100000, duration: 0 })
-      await pause(200)
-    } else if (detailsState) {
+    if (detailsState) {
       await native.callWxMethod('pageScrollTo', { selector: '.details-toggle', duration: 0 })
       await pause(200)
     }

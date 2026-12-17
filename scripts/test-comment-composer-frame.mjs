@@ -1,8 +1,9 @@
 // Narrow regression: real Uni textarea layers in normal, attached and reply states.
 import assert from 'node:assert/strict'
+import { openCommentEditor } from './interaction-sheet-contract.mjs'
 import {chromium} from 'playwright'
 import {mkdir,readFile,writeFile} from 'node:fs/promises'
-const base=process.env.FISHING_H5_URL||'http://127.0.0.1:5178',out='artifacts/comment-composer-frame'
+const base=process.env.FISHING_H5_URL||'http://127.0.0.1:5178',out=process.env.UI_OUTPUT_DIR||'artifacts/comment-composer-frame'
 assert.ok(['localhost','127.0.0.1'].includes(new URL(base).hostname));await mkdir(out,{recursive:true})
 const owner='11111111-1111-4111-8111-111111111111',postId='22222222-2222-4222-8222-222222222222'
 const author={id:owner,nickname:'输入框验收',city:'',bio:'',method:'',handle:''}
@@ -19,14 +20,15 @@ await context.route('**/*',async route=>{
  const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'},reply=json=>route.fulfill({json,headers})
  if(request.method()==='OPTIONS')return reply({})
  if(url.pathname==='/auth/v1/user')return reply({id:owner})
- if(url.pathname.endsWith('fishing_read')){const body=request.postDataJSON()||{};return reply(body.action==='post'?{post,comments:[comment],comments_next:null}:body.action==='profile'?{profile:author,posts:[]}:{items:[],next:null})}
+ if(url.pathname.endsWith('/fishing_comments_enabled'))return reply(true)
+ if(url.pathname.endsWith('fishing_read')){const body=request.postDataJSON()||{};return reply(body.action==='comments'?{items:[comment],next:null,total:1}:body.action==='post'?{post,comments:[comment],comments_next:null}:body.action==='profile'?{profile:author,posts:[]}:{items:[],next:null})}
  if(url.pathname.endsWith('media-upload'))return reply({id:'44444444-4444-4444-8444-444444444444',path:`${owner}/image.jpg`,kind:'image',width:256,height:256})
  if(url.pathname.endsWith('fishing_moderation'))return reply({allowed:false})
  escaped.push(`${request.method()} ${url.pathname}`);return route.abort()
 })
 page.on('pageerror',error=>errors.push(error.message));page.setDefaultTimeout(30000)
 async function inspect(state,focused){
- const input=page.locator('.post-comments textarea')
+ const input=page.locator('.discussion-composer textarea')
  if(focused)await input.focus();else await input.evaluate(node=>{node.blur();document.activeElement?.blur?.()})
  const layers=await page.locator('.mobile-comment-composer__input').evaluate(root=>{
   const rules=[]
@@ -53,10 +55,10 @@ async function inspect(state,focused){
  }
 }
 try{
- await page.goto(`${base}/#/pages/post/detail?id=${postId}`);await page.locator('.post-comments textarea').waitFor()
+ await page.goto(`${base}/#/pages/post/detail?id=${postId}`);await openCommentEditor(page)
  await inspect('empty',false);await inspect('empty',true)
  const selection=page.waitForEvent('filechooser');await page.getByRole('button',{name:'添加图片 / 视频',exact:true}).click();await(await selection).setFiles('assets/brand/fish-symbol.png')
- await page.waitForFunction(()=>!!document.querySelector('.post-comments .mobile-media-uploader__image img')?.naturalWidth)
+ await page.waitForFunction(()=>!!document.querySelector('.discussion-composer .mobile-media-uploader__image img')?.naturalWidth)
  await inspect('attached',false);await inspect('attached',true)
  await page.getByRole('button',{name:'回复 输入框验收',exact:true}).first().click()
  await inspect('reply',false);await inspect('reply',true)

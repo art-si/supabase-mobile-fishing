@@ -1,5 +1,5 @@
 import { usePullDownRefresh } from '@mobile-core/pull-down-refresh'
-import { entryLocationReady } from '@/services/entry-location'
+import { entryPrivacyReady } from '@/services/entry-privacy'
 import { sessionReady } from '@/services/session'
 // #ifdef MP-WEIXIN
 import { watch, ref, readonly, provide, onScopeDispose, nextTick } from 'vue'
@@ -8,7 +8,7 @@ import { useAppearanceStore } from '@/stores/appearance'
 import { listRefreshingKey } from './list-refresh-state'
 // #endif
 
-/** List refreshes obey the same location/session gate as the page content. */
+/** List refreshes obey the same privacy/session gate as the page content. */
 export function useListRefresh(refresh: () => unknown | Promise<unknown>, enabled: () => boolean = () => true) {
   // Native pull-down reveals the page background outside the CSS webview.
   // #ifdef MP-WEIXIN
@@ -38,5 +38,5 @@ export function useListRefresh(refresh: () => unknown | Promise<unknown>, enable
   onScopeDispose(reset)
   watch(() => [theme.dark, theme.palette.mist], paint)
   // #endif
-  return usePullDownRefresh(refresh, () => entryLocationReady.value && sessionReady.value && enabled())
+  return usePullDownRefresh(refresh, () => entryPrivacyReady.value && sessionReady.value && enabled())
 }

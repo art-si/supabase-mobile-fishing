@@ -288,26 +288,38 @@ async function layout(page, name) {
   metrics.push({ name, ...value })
 }
 async function centeredLoginSwitch(page, name) {
-  const value = await page.locator('.login-switch').evaluate((el) => {
+  const toggle = page.locator('.login-method-row .login-switch')
+  await toggle.waitFor({ state: 'visible' })
+  const value = await toggle.evaluate((el) => {
     const range = document.createRange()
     range.selectNodeContents(el)
     const button = el.getBoundingClientRect(),
       text = range.getBoundingClientRect(),
-      column = el.parentElement.getBoundingClientRect()
+      row = el.parentElement.getBoundingClientRect(),
+      brand = el.parentElement.querySelector('.login-brand').getBoundingClientRect()
     return {
       buttonCenter: button.x + button.width / 2,
       textCenter: text.x + text.width / 2,
-      columnCenter: column.x + column.width / 2
+      width: button.width, height: button.height,
+      wrapped: button.top >= brand.bottom - 1,
+      brandGap: button.left - brand.right,
+      rightGap: row.right - button.right,
+      visible: button.left >= 0 && button.right <= innerWidth + 1 &&
+        button.top >= 0 && button.bottom <= innerHeight + 1,
+      textFits: text.left >= button.left - 1 && text.right <= button.right + 1 &&
+        text.top >= button.top - 1 && text.bottom <= button.bottom + 1
     }
   })
   assert.ok(
     Math.abs(value.textCenter - value.buttonCenter) <= 1,
     name + ' text is not centered inside button'
   )
-  assert.ok(
-    Math.abs(value.textCenter - value.columnCenter) <= 1,
-    name + ' text is not centered in form'
-  )
+  assert.ok(value.width >= 44 && value.height >= 48, name + ' login switch tap target')
+  assert.ok(value.visible && value.textFits, name + ' clipped login switch')
+  if (!value.wrapped) {
+    assert.ok(value.brandGap >= 8, name + ' login switch too close to brand')
+    assert.ok(Math.abs(value.rightGap) <= 1, name + ' login switch must align with row end')
+  }
   metrics.push({ name: name + '-switch-text-centers', ...value })
 }
 async function check(name, signedIn, action) {
@@ -335,6 +347,12 @@ async function check(name, signedIn, action) {
 }
 const field = (page, label) => page.locator(`input[aria-label="${label}"]`)
 const button = (page, label) => page.getByRole('button', { name: label, exact: true })
+async function agreeToLoginTerms(page) {
+  const consent = page.getByRole('checkbox', { name: '同意用户协议与隐私说明', exact: true })
+  assert.equal(await consent.getAttribute('aria-checked'), 'false')
+  await consent.click()
+  assert.equal(await consent.getAttribute('aria-checked'), 'true')
+}
 async function code(page) {
   await field(page, '短信验证码').fill('010203')
   await page.waitForTimeout(80)
@@ -426,6 +444,7 @@ try {
     await button(page, '显示密码').click()
     assert.equal(await password.getAttribute('type'), 'text')
     await button(page, '隐藏密码').click()
+    await agreeToLoginTerms(page)
     state.passwordError = true
     await button(page, '登录').click()
     await text(page, '账号、手机号或密码不正确，可使用短信登录')
@@ -486,6 +505,7 @@ try {
       await field(page, '登录密码').fill('FixturePassword1')
       await remember.getByText('记住密码', { exact: true }).click()
       assert.equal(await remember.getAttribute('aria-checked'), 'true')
+      await agreeToLoginTerms(page)
       state.passwordError = true
       await button(page, '登录').click()
       await text(page, '账号、手机号或密码不正确，可使用短信登录')
@@ -590,6 +610,7 @@ try {
     await button(page, '使用密码登录').click()
     await field(page, '账号或手机号').fill('dy000000000001')
     await field(page, '登录密码').fill('FixturePassword1')
+    await agreeToLoginTerms(page)
     state.passwordError = true
     await button(page, '登录').click()
     await text(page, '账号、手机号或密码不正确，可使用短信登录')
@@ -720,6 +741,7 @@ try {
     async ({ page, state }) => {
       state.passwordConfigured = false
       await open(page, 'pages/login/index')
+      await agreeToLoginTerms(page)
       await field(page, '手机号码').fill(oldPhone)
       await button(page, '获取验证码').click()
       await field(page, '短信验证码').fill('010203')
@@ -779,6 +801,7 @@ try {
       )
       assert.equal(await field(page, '账号或手机号').inputValue(), oldPhone)
       await shot(page, 'registration-returning-password-375')
+      await agreeToLoginTerms(page)
       await button(page, '登录').click()
       await page.waitForURL((url) => !url.hash.includes('pages/login'))
       assert.equal(state.requests.filter((r) => r.path.includes('grant_type=password')).length, 1)
@@ -790,6 +813,7 @@ try {
     false,
     async ({ page, state }) => {
       await open(page, 'pages/login/index')
+      await agreeToLoginTerms(page)
       await field(page, '手机号码').fill(oldPhone)
       await field(page, '短信验证码').fill('010203')
       await button(page, '登录 / 注册').click()
@@ -812,6 +836,7 @@ try {
       state.passwordConfigured = false
       state.passwordStateError = true
       await open(page, 'pages/login/index')
+      await agreeToLoginTerms(page)
       await field(page, '手机号码').fill(oldPhone)
       await field(page, '短信验证码').fill('010203')
       await button(page, '登录 / 注册').click()
@@ -834,6 +859,7 @@ try {
         release = done
       })
       await open(page, 'pages/login/index')
+      await agreeToLoginTerms(page)
       await field(page, '手机号码').fill(oldPhone)
       await field(page, '短信验证码').fill('010203')
       const checking = page.waitForRequest((request) =>

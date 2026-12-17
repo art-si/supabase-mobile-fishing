@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { setH5TextScale } from './h5-text-scale.mjs'
+import { openCommentEditor, openInteractionSheet } from './interaction-sheet-contract.mjs'
 
 // Used by isolated HTTP contracts and real hosted acceptance; the caller labels its evidence.
 export async function commentsFlow({
@@ -57,24 +58,26 @@ export async function commentsFlow({
   const rpc = (label, kind, action, payload) =>
     api(label, `/rest/v1/rpc/fishing_${kind}`, { action, payload })
   await go(page, `/pages/post/detail?id=${post.id}`)
+  const sheet = await openCommentEditor(page)
+  const replyField = sheet.getByRole('textbox', { name: /^回复 / })
+  const readOlder = () => sheet.locator('.mobile-sheet__body .uni-scroll-view-scrollbar-hidden')
+    .evaluate(node => { node.scrollTop = node.scrollHeight })
   await field(page, '写一条评论').fill('草边轻口，试试小漂。')
   const sending = replyFor(page, 'comment')
   await button(page, '发表评论').click()
   assert.equal((await sending).status(), 200)
-  await page.locator('.post-comments__item').waitFor()
+  await sheet.locator('.discussion-comment').waitFor()
   const root = writes.filter((w) => w.action === 'comment').at(-1).payload
   check(true, 'H5 creates comment on private post through ordinary user RPC')
   const replyAction = () =>
-    page
-      .locator('.post-comments__item')
+    sheet
+      .locator('.discussion-comment')
       .first()
       .getByRole('button', { name: /^回复 / })
   await replyAction().click()
-  await page.waitForFunction(
-    () => document.activeElement?.getAttribute('aria-label') === '写一条回复'
-  )
+  await replyField.and(page.locator(':focus')).waitFor()
   check(true, 'H5 selecting reply focuses the labeled composer')
-  await field(page, '写一条回复').fill('谢谢，我试试靠草的位置。')
+  await replyField.fill('谢谢，我试试靠草的位置。')
   await button(page, '取消回复').click()
   check(
     (await field(page, '写一条评论').inputValue()) === '谢谢，我试试靠草的位置。',
@@ -83,16 +86,16 @@ export async function commentsFlow({
   await replyAction().click()
   await (offline ? offline(true) : page.context().setOffline(true))
   await button(page, '发表回复').click()
-  await page.locator('.post-comments .error').first().waitFor()
+  await sheet.locator('.discussion-composer .error').first().waitFor()
   check(
-    (await field(page, '写一条回复').inputValue()).includes('谢谢'),
+    (await replyField.inputValue()).includes('谢谢'),
     'H5 offline reply retains body and target'
   )
   await (offline ? offline(false) : page.context().setOffline(false))
   const retrying = replyFor(page, 'comment')
   await button(page, '发表回复').click()
   assert.equal((await retrying).status(), 200)
-  await page.waitForFunction(() => document.querySelectorAll('.post-comments__item').length === 2)
+  await page.waitForFunction(() => document.querySelectorAll('.discussion-comment').length === 2)
   const commands = writes.filter((w) => w.action === 'comment'),
     reply = commands.at(-1).payload
   check(
@@ -100,7 +103,7 @@ export async function commentsFlow({
     'H5 unchanged offline retry preserves comment identity and reply target'
   )
   check(
-    await page.locator('.post-comments__item').first().locator('.post-comments__quote').isVisible(),
+    await sheet.locator('.discussion-row--nested .discussion-comment__mention').isVisible(),
     'H5 reply shows authorized original reference'
   )
   check(
@@ -136,15 +139,15 @@ export async function commentsFlow({
     await page.setViewportSize({ width, height })
     await setH5TextScale(page, 16)
     await fits(`H5 comments fit ${width} viewport`)
-    const sizes = await page
-      .locator('.post-comments button')
+    const sizes = await sheet
+      .getByRole('button')
       .evaluateAll((nodes) =>
         nodes
           .filter((n) => n.getClientRects().length)
           .map((n) => ({ w: n.getBoundingClientRect().width, h: n.getBoundingClientRect().height }))
       )
     check(
-      sizes.every((s) => s.w >= 44 && s.h >= 44),
+      sizes.length > 3 && sizes.every((s) => s.w >= 44 && s.h >= 44),
       `H5 comment actions meet touch targets at ${width}`
     )
     await shot(`comments-${width}`)
@@ -155,7 +158,7 @@ export async function commentsFlow({
   await replyAction().click()
   await fits('H5 reply composer fits dark small screen and large text')
   check(
-    await field(page, '写一条回复').evaluate(
+    await replyField.evaluate(
       (el) => parseFloat(getComputedStyle(el).fontSize) >= 24
     ),
     'H5 comment field honors enlarged text'
@@ -174,7 +177,8 @@ export async function commentsFlow({
       skin
     )
     await page.reload()
-    await page.locator('.post-comments__item').first().waitFor()
+    await openInteractionSheet(page)
+    await sheet.locator('.discussion-comment').first().waitFor()
     for (const colorScheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme })
       await fits(`H5 comments fit ${skin} ${colorScheme} skin`)
@@ -184,9 +188,9 @@ export async function commentsFlow({
   await page.emulateMedia({ colorScheme: 'light' })
 
   setPhase('comments-delete')
-  const original = page
-    .locator('.post-comments__item')
-    .filter({ has: page.locator('.body', { hasText: root.body }) })
+  const original = sheet
+    .locator('.discussion-comment')
+    .filter({ has: page.locator('.discussion-comment__text', { hasText: root.body }) })
   await original.getByRole('button', { name: '删除自己的评论' }).click()
   const dialog = page.getByRole('alertdialog')
   await dialog.waitFor()
@@ -203,9 +207,9 @@ export async function commentsFlow({
   const deleting = replyFor(page, 'delete_comment')
   await dialog.getByRole('button', { name: '删除评论', exact: true }).click()
   assert.equal((await deleting).status(), 200)
-  await page.getByText('原评论已删除或不可见', { exact: true }).waitFor()
+  await sheet.getByText(/^原评论已删除或不可见/).first().waitFor()
   check(
-    !(await page.locator('.post-comments').getByText(root.body, { exact: true }).count()),
+    !(await sheet.getByText(root.body, { exact: true }).count()),
     'H5 delete removes original and local quoted body'
   )
   check(
@@ -242,24 +246,27 @@ export async function commentsFlow({
       200
     )
   await page.reload()
-  await page.locator('.post-comments__item').first().waitFor()
+  await openInteractionSheet(page)
+  await sheet.locator('.discussion-comment').first().waitFor()
   check(
-    (await page.locator('.post-comments__item').count()) === 30,
+    (await sheet.locator('.discussion-comment').count()) === 30,
     'H5 first comment page is bounded'
   )
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-  await page.waitForFunction(() => document.querySelectorAll('.post-comments__item').length === 33)
+  await readOlder()
+  await page.waitForFunction(() => document.querySelectorAll('.discussion-comment').length === 33)
   check(
     !(await button(page, '加载更多评论').count()),
     'H5 loading older comments reaches final page without duplicates'
   )
   setPhase('comments-return')
-  await page
-    .locator('.post-comments__item')
+  await sheet
+    .locator('.discussion-comment')
     .last()
     .getByRole('button', { name: /^回复 / })
     .click()
-  await field(page, '写一条回复').fill('返回后仍应回复同一条评论')
+  await replyField.fill('返回后仍应回复同一条评论')
+  await button(page, '关闭评论').click()
+  await sheet.waitFor({ state: 'hidden' })
   await page
     .locator('.post-card')
     .getByRole('button', { name: /^查看.+的主页$/ })
@@ -267,13 +274,15 @@ export async function commentsFlow({
   await page.waitForURL((url) => url.hash.startsWith('#/pages/people/detail'))
   await button(page, '返回上一页').click()
   await page.waitForURL((url) => url.hash.startsWith('#/pages/post/detail'))
+  await page.getByRole('button', { name: /^查看评论/ }).click()
+  await sheet.getByRole('button', { name: '回复对象待确认', exact: true }).click()
   await page.getByText('回复对象待确认', { exact: true }).waitFor()
   check(
-    (await field(page, '写一条回复').inputValue()).includes('同一条评论') &&
+    (await replyField.inputValue()).includes('同一条评论') &&
       (await button(page, '发表回复').isDisabled()),
     'H5 returning preserves reply draft without silently changing its target'
   )
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await readOlder()
   await page.getByText('回复对象待确认', { exact: true }).waitFor({ state: 'hidden' })
   check(
     await button(page, '发表回复').isEnabled(),

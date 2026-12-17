@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { commentAttempt, mergeComments } from '../src/domain/comments'
+import { commentAttempt, commentThreads, mergeComments } from '../src/domain/comments'
 import type { Comment } from '../src/domain/models'
 test('comment retries preserve identity only for the unchanged trimmed payload', () => {
   let sequence = 0
@@ -16,6 +16,27 @@ test('overlapping comment pages do not duplicate existing rows', () => {
     b = { id: 'b' } as Comment,
     c = { id: 'c' } as Comment
   assert.deepEqual(mergeComments([a, b], [b, c]), [a, b, c])
+})
+
+test('new replies keep their conversation together even when the root is on an older page', () => {
+  const root = { id: 'a' }
+  const direct = { id: 'b', reply_to_id: 'a', reply_to: root }
+  const nested = { id: 'c', reply_to_id: 'b', reply_to: direct }
+  const other = { id: 'd' }
+  assert.deepEqual(commentThreads([nested, other, direct]), [
+    { root: direct, replies: [nested] }, { root: other, replies: [] }
+  ])
+  assert.deepEqual(commentThreads([nested, other, direct, root]), [
+    { root, replies: [nested, direct] }, { root: other, replies: [] }
+  ])
+})
+
+test('a deleted or inaccessible parent is not linked from its surviving replies', () => {
+  const unavailable = { id: 'a' }
+  const reply = { id: 'b', reply_to_id: 'a', reply_to: null }
+  assert.deepEqual(commentThreads([reply, unavailable]), [
+    { root: reply, replies: [] }, { root: unavailable, replies: [] }
+  ])
 })
 
 test('mixed-media comment retries reuse identity only while ordered attachments stay unchanged',()=>{

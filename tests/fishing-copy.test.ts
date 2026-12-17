@@ -33,13 +33,17 @@ test('fishing and reporting surfaces describe user actions without integration d
 test('report offers direct attachment and save actions and keeps storage details in privacy settings', () => {
   const content = template('pages/water-report/index.vue')
   assert.match(content, /添加图片 \/ 视频/)
-  assert.match(content, /'上报'/)
+  assert.match(content, /'保存材料'/)
   assert.doesNotMatch(content, /role="checkbox"|清除坐标|查看隐私说明/)
   assert.match(readFileSync(new URL('../src/domain/legal.ts',import.meta.url),'utf8'), /中国大陆境外的爱尔兰/)
 })
 
 test('copy cleanup preserves reporting and notification limitations', () => {
-  assert.match(template('pages/notifications/index.vue'), /这些开关只影响站内通知/)
+  const notifications = template('pages/notifications/index.vue')
+  assert.match(notifications, /仅影响之后的站内互动提醒/)
+  assert.match(notifications, /点赞、评论和回复/)
+  assert.match(notifications, /:aria-pressed="preferences\[option.key\]"/)
+  assert.match(readFileSync(new URL('../src/pages/notifications/index.vue', import.meta.url), 'utf8'), /key: 'comments', label: '评论与回复'/)
   const channels = template('pages/water-report/ReportChannels.vue')
   assert.doesNotMatch(channels, /本机体验/)
   assert.match(channels, /打开自己的邮箱确认发送/)
@@ -83,7 +87,13 @@ test('the public HarmonyOS notice discloses the native AMap SDK and preserves th
   assert.match(map.paragraphs.join('\n'), /北京高德图强科技有限公司/)
   assert.match(map.paragraphs.join('\n'), /你同意本说明后/)
   assert.ok(map.references?.some(reference => reference.url === 'https://lbs.amap.com/pages/privacy/'))
-  assert.match(harmony.updatedLabel, /2026 年 12 月 5 日/)
+  assert.match(harmony.updatedLabel, /2026 年 12 月 14 日/)
+  for (const notice of [JSON.stringify(harmony.sections), JSON.stringify(PRIVACY_SECTIONS)]) {
+    assert.match(notice, /公开内容下的留言也会公开/)
+    assert.match(notice, /暂停评论期间不能新增留言或回复/)
+    assert.match(notice, /历史评论仅保留用于核查/)
+    assert.doesNotMatch(notice, /评论和回复已关闭/)
+  }
   assert.doesNotMatch(JSON.stringify(harmony.sections), /腾讯/)
   assert.equal(privacyNoticeForPage().sections, PRIVACY_SECTIONS)
   assert.equal(privacyNoticeForPage('unknown').sections, PRIVACY_SECTIONS)

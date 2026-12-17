@@ -330,6 +330,10 @@ test('POI verification requires one exact venue in the correct city/district and
   assert.equal(result?.positionSource, 'amap')
   assert.equal(sharedLeadPlace(result!)?.source, undefined)
   assert.equal(sharedLeadPlace(result!)?.id, 'B0TEST123')
+  const genericAddress = await verifyLeadPlace({ ...lead, sourceAddress: '武汉' }, 'fixture-map', fetcher([poi]))
+  assert.equal(genericAddress?.sourceAddress, `导航参考 · ${name}（非精确钓位）`)
+  const specificAddress = await verifyLeadPlace({ ...lead, sourceAddress: '武汉市江夏区样例镇' }, 'fixture-map', fetcher([poi]))
+  assert.equal(specificAddress?.sourceAddress, '导航参考 · 武汉市江夏区样例镇（非精确钓位）')
   assert.equal(await verifyLeadPlace(lead, 'fixture-map', fetcher([{ ...poi, cityname: '黄冈市' }])), null)
   assert.equal(await verifyLeadPlace(lead, 'fixture-map', fetcher([{ ...poi, adname: '洪山区' }])), null)
   assert.equal(await verifyLeadPlace(lead, 'fixture-map', fetcher([poi, { ...poi, id: 'B0TEST124' }])), null)
@@ -404,13 +408,18 @@ test('worker publishes a grounded wild pin without a POI ID, checks prohibitions
 })
 
 test('a source-checked farm can list an explicitly offered rural fishing activity', async () => {
-  const phrase = '基地配套露营、田园垂钓等休闲项目'
-  const results = await analyzeSpotSources(city, [{
-    source: lead.source, title: '样例生态园', description: '武汉市样例生态园。' + phrase,
-    poiName: '样例生态园', publishedOn: '2026-11-20'
-  }], async (_prompt, _input, validate) => validate({ items: [{ number: 1, name: '样例生态园', evidence: phrase }] }), true)
-  assert.equal(results?.[0]?.evidence, phrase)
-  assert.equal(results?.[0]?.waterType, '钓场')
+  for (const phrase of ['基地配套露营、田园垂钓等休闲项目', '农园里还有马术体验和垂钓项目']) {
+    const results = await analyzeSpotSources(city, [{
+      source: lead.source, title: '样例生态园', description: '武汉市样例生态园。' + phrase,
+      poiName: '样例生态园', publishedOn: '2026-11-20'
+    }], async (_prompt, _input, validate) => validate({ items: [{ number: 1, name: '样例生态园', evidence: phrase }] }), true)
+    assert.equal(results?.[0]?.evidence, phrase)
+    assert.equal(results?.[0]?.waterType, '钓场')
+  }
+  for (const phrase of ['不再提供垂钓项目', '没有任何垂钓项目', '未开设垂钓项目', '不设垂钓项目', '无垂钓服务']) {
+    assert.equal(sourceSafety({ source: lead.source, title: '样例生态园',
+      screeningText: '武汉市样例生态园' + phrase, publishedOn: '2026-11-20' }, now), 'access_unconfirmed')
+  }
 })
 
 test('a source-checked guesthouse can list its recorded waterside fishing', async () => {

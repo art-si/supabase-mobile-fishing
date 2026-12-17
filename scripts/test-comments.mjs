@@ -4,7 +4,7 @@ import { chromium } from 'playwright'
 import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
-import { commentsFlow } from './comments-flow.mjs'
+import { openInteractionSheet } from './interaction-sheet-contract.mjs'
 import { commentModerationFlow } from './comment-moderation-flow.mjs'
 import { notificationsFlow } from './notifications-flow.mjs'
 import { compositionFlow } from './composition-flow.mjs'
@@ -14,7 +14,8 @@ const notificationSuite = process.argv.includes('--notifications')
 const compositionSuite = process.argv.includes('--composition')
 const base = process.env.FISHING_H5_URL || 'http://127.0.0.1:5179',
   project = 'https://jupuypvmgjpnpntfetqv.supabase.co'
-const out = resolve(
+assert.ok(['127.0.0.1', 'localhost', 'fishing.workspace.localhost'].includes(new URL(base).hostname), 'Only the local H5 fixture is allowed')
+const out = process.env.UI_OUTPUT_DIR || resolve(
   compositionSuite
       ? 'artifacts/composition'
       : notificationSuite
@@ -28,11 +29,11 @@ await mkdir(out, { recursive: true })
 const db = new PGlite()
 // The same minimal managed-service stand-ins used by tests/database.mjs; NOT a Realtime test.
 await db.exec(`create role anon; create role authenticated; create role service_role bypassrls;
-create schema auth; create table auth.users(id uuid primary key);
+create schema auth; create table auth.users(id uuid primary key,phone text default '+12025550100',phone_confirmed_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 grant usage on schema auth to anon,authenticated,service_role; grant execute on function auth.uid() to anon,authenticated,service_role;
 create schema storage; create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
-create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text); alter table storage.objects enable row level security;
+create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,metadata jsonb); alter table storage.objects enable row level security;
 grant usage on schema storage to anon,authenticated,service_role; grant select on storage.objects to anon,authenticated;
 create schema realtime; create table realtime.messages(id uuid primary key default gen_random_uuid(),payload jsonb,event text,topic text,private boolean default false,extension text);
 alter table realtime.messages enable row level security; grant usage on schema realtime to anon,authenticated,service_role;
@@ -56,7 +57,7 @@ if (compositionSuite)
   data.photo = (await readFile('src/static/web/brand/logo-horizontal.png')).toString('base64')
 for (const actor of data.accounts)
   await db.query('insert into auth.users(id) values($1)', [actor.session.user.id])
-if (moderationSuite || notificationSuite) {
+if (!compositionSuite) {
   const [a, b, moderator] = data.accounts.map((x) => x.session.user.id)
   const call = async (user, action, payload) => {
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [user])
@@ -82,14 +83,24 @@ if (moderationSuite || notificationSuite) {
     count: '0',
     weight: '',
     occurred_on: '2026-11-19',
+    location_label: '隔离验收地点',
+    location_longitude: 114.18,
+    location_latitude: 30.51,
     audience: 'public',
     media: []
   })
   await db.query("update public.posts set status='published' where id=$1", [post])
   const body = '隔离验收：需要核实的评论内容。',
     replyBody = '隔离验收：保留的正常回复。'
-  await call(a, 'comment', { id: root, post_id: post, body })
-  await call(b, 'comment', { id: reply, post_id: post, body: replyBody, reply_to_id: root })
+  if (moderationSuite || notificationSuite) {
+    await db.exec('update fishing_private.comment_settings set enabled=true')
+    await call(a, 'comment', { id: root, post_id: post, body })
+    await call(b, 'comment', { id: reply, post_id: post, body: replyBody, reply_to_id: root })
+  } else {
+    await db.exec('update fishing_private.comment_settings set enabled=false')
+    await assert.rejects(call(a, 'comment', { id: root, post_id: post, body }), /COMMENTS_DISABLED/)
+    assert.equal((await db.query('select 1 from public.comments where post_id=$1', [post])).rows.length, 0)
+  }
   data.commentFixture = { post, root, reply, body, replyBody }
 }
 let queue = Promise.resolve(),
@@ -141,7 +152,7 @@ await context.routeWebSocket(/supabase\.co/, (socket) => socket.close())
 const routeRequest = async (route) => {
   const request = route.request(),
     url = new URL(request.url())
-  if (url.origin === base || !url.protocol.startsWith('http')) return route.continue()
+  if (url.origin === new URL(base).origin || !url.protocol.startsWith('http')) return route.continue()
   if (url.origin !== project) {
     unexpected.push(url.origin)
     return route.abort()
@@ -173,6 +184,7 @@ const routeRequest = async (route) => {
   const actor = data.accounts.find(
     (a) => request.headers().authorization === `Bearer ${a.session.access_token}`
   )
+  if (url.pathname === '/auth/v1/user') return actor ? reply(actor.session.user) : reply({}, 401)
   const run = async () => {
     try {
       await db.query("select set_config('request.jwt.claim.sub',$1,false)", [
@@ -221,6 +233,8 @@ const routeRequest = async (route) => {
             )
           ).rows
         )
+      if (url.pathname === '/rest/v1/rpc/fishing_comments_enabled')
+        return await reply((await db.query('select public.fishing_comments_enabled() enabled')).rows[0].enabled)
       const kind = ['write', 'read', 'reports', 'moderation', 'notifications'].find((kind) =>
         url.pathname.endsWith(`/fishing_${kind}`)
       )
@@ -340,37 +354,80 @@ try {
       offline: async (v) => (fixtureOffline = v)
     })
   } else {
-    await commentsFlow({
-      page,
-      data,
-      project,
-      button,
-      field,
-      go,
-      replyFor,
-      shot,
-      fits,
-      check,
-      setPhase: (v) => (phase = v),
-      offline: async (v) => (fixtureOffline = v)
+    phase = 'comments-disabled'
+    const { post } = data.commentFixture
+    const commentRequests = []
+    page.on('request', request => {
+      if (request.method() !== 'POST' || !request.url().includes('/rest/v1/rpc/fishing_')) return
+      const { action } = request.postDataJSON() || {}
+      if (['comment', 'comments', 'delete_comment'].includes(action)) commentRequests.push(action)
     })
+    await go(page, '/pages/post/detail?id=' + post)
+    for (const width of [375, 320, 440]) {
+      await page.setViewportSize({ width, height: 740 })
+      const { sheet, dismiss } = await openInteractionSheet(page)
+      await sheet.getByText('评论举报隔离验收', { exact: true }).waitFor()
+      await fits('Interaction sheet fits ' + width + 'px')
+      await shot('comments-disabled-' + width, page, false)
+      await dismiss()
+    }
+    check(!commentRequests.includes('comment'), 'Client cannot publish when comments are closed')
+    phase = 'open-comments'
+    await queue
+    await db.exec('update fishing_private.comment_settings set enabled=true')
+    const open = async tab => {
+      await tab.getByRole('button', { name: /^查看评论/ }).first().click()
+      const dialog = tab.getByRole('dialog', { name: '评论', exact: true })
+      await dialog.locator('.discussion-write').waitFor()
+      return dialog
+    }
+    await page.setViewportSize({width:393,height:852})
+    const sheet = await open(page)
+    await sheet.locator('.discussion-write').click()
+    await sheet.locator('textarea').fill('早上这里的水位怎么样？最近准备去试一试。')
+    await shot('writing', page, false)
+    await button(sheet,'发表评论').click()
+    await sheet.locator('.discussion-comment').first().waitFor()
+    await page.keyboard.press('Escape')
+    phase = 'write-reply'
+    const other = await accountPage('b')
+    await go(other, '/pages/post/detail?id=' + post)
+    const thread = await open(other)
+    await thread.getByText('回复', {exact:true}).first().click()
+    await thread.locator('textarea').fill('早晨水位比较稳，靠岸的浅水区可以试试。')
+    await shot('replying',other,false)
+    await button(thread,'发表回复').click()
+    await thread.locator('.discussion-row--nested').waitFor()
+    await shot('conversation',other,false)
+    await other.keyboard.press('Escape')
+    await other.close()
+    phase = 'delete-comment'
+    await open(page)
+    await sheet.locator('.discussion-row--nested').waitFor()
+    await button(sheet,'删除自己的评论').click()
+    await button(page,'删除评论').click()
+    await sheet.getByText('评论已删除',{exact:true}).waitFor()
+    await page.keyboard.press('Escape')
+    await queue
+    check((await db.query('select 1 from public.comments where post_id=$1 and deleted_at is null', [post])).rows.length === 1,
+      'Enabled comments accept a second user reply and author deletion keeps the reply')
     phase = 'comments-permission-revoked'
-    const post = new URLSearchParams(page.url().split('?').at(-1)).get('id')
-    await page.reload()
-    await page.locator('.post-comments__item').first().waitFor()
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.locator('.post-card__byline').click()
+    await page.waitForURL(/#\/pages\/people\/detail\?id=/)
     await queue
     await db.query("update public.posts set status='deleted' where id=$1", [post])
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await page.goBack()
     await page.getByText('内容不存在或你暂时无权查看', { exact: true }).waitFor()
     check(
-      (await page.locator('.post-card:visible,.post-comments:visible').count()) === 0,
-      'Contract revoked post clears previously loaded comments and content'
+      (await page.locator('.post-card:visible,.discussion-sheet:visible').count()) === 0,
+      'Contract revoked post clears previously loaded content and the interaction sheet'
     )
     pausePost = true
     await button(page, '重试').click()
     await pausedPost
     check(
-      (await page.locator('.post-card:visible,.post-comments:visible').count()) === 0,
+      (await page.locator('.post-card:visible,.discussion-sheet:visible').count()) === 0,
       'Contract retry never flashes revoked cached content while request is pending'
     )
     pausePost = false

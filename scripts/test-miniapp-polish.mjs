@@ -5,6 +5,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { readBuildFiles } from './miniapp-package.mjs'
 import { assertLocalConfig, requireLocalWechat } from './ui-contract-target.mjs'
+import { openWechatComments } from './interaction-sheet-contract.mjs'
 
 const build = resolve(process.env.MINIAPP_UI_BUILD_DIR || 'dist/ui-local/mp-weixin')
 const configuration = [...readBuildFiles(build).values()].map(data => data.toString())
@@ -43,6 +44,7 @@ try {
     }
   }
   await go('/pages/post/detail?id=a1111111-1111-4111-8111-111111111111')
+  await openWechatComments(client)
   const geometry = await client.evaluate(async () => {
     const all = [], seen = new Set()
     const visit = vm => { if (!vm || seen.has(vm)) return; seen.add(vm); all.push(vm); for (const child of vm.$children || []) visit(child) }
@@ -57,14 +59,14 @@ try {
     await new Promise(done => setTimeout(done, 250))
     return new Promise(done => {
       const query = wx.createSelectorQuery().in(comment.$scope)
-      for (const selector of ['.discussion-comment__header', '.discussion-comment__identity', '.discussion-comment__management', '.discussion-comment__text']) query.selectAll(selector).boundingClientRect()
+      for (const selector of ['.discussion-comment__identity', '.discussion-comment__text', '.discussion-comment__footer', '.discussion-comment__management', '.discussion-option--reply']) query.selectAll(selector).boundingClientRect()
       query.exec(items => done(items.map(rows => rows[0])))
     })
   })
-  const [header, identity, management, message] = geometry
-  assert.ok(identity.right <= management.left && management.right <= header.right + 1)
-  assert.ok(message.top >= header.bottom - 1)
-  await client.callWxMethod('pageScrollTo', { scrollTop: header.top - 130, duration: 0 })
+  const [identity, message, footer, management, reply] = geometry
+  assert.ok(message.top >= identity.bottom - 1 && footer.top >= message.bottom - 1)
+  assert.ok(management.right <= footer.right + 1 && management.bottom <= footer.bottom + 1)
+  assert.ok(reply.right <= management.left || reply.bottom <= management.top)
   await shot('comments-dark-long')
   results.push({ name: 'long-comment-layout', geometry, passed: true })
   for (const pick of [false, true]) {

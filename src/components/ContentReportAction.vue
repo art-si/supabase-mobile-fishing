@@ -96,6 +96,7 @@ async function submit() {
       v-model="open"
       :title="type === 'spot' ? '钓位纠错' : type === 'comment' ? '举报评论' : '举报内容'"
       close-label="关闭举报表单"
+      :z-index="type === 'comment' ? 185 : undefined"
       :busy="busy"
     >
       <view class="stack fishing-sheet-content">

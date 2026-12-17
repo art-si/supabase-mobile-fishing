@@ -28,3 +28,22 @@ export function mergeComments(existing: Comment[], older: Comment[]) {
   const ids = new Set(existing.map((item) => item.id))
   return [...existing, ...older.filter((item) => !ids.has(item.id))]
 }
+
+/** Keep a reply readable even when its parent is deleted or on another page. */
+export function commentThreads<T extends { id: string; reply_to_id?: string | null; reply_to?: unknown }>(items: T[]) {
+  const index = new Map(items.map(item => [item.id, item]))
+  const threads = new Map<string, { root: T; replies: T[] }>()
+  for (const item of items) {
+    let root = item
+    const seen = new Set([item.id])
+    while (root.reply_to && root.reply_to_id) {
+      const parent = index.get(root.reply_to_id)
+      if (!parent || seen.has(parent.id)) break
+      seen.add(parent.id)
+      root = parent
+    }
+    if (!threads.has(root.id)) threads.set(root.id, { root, replies: [] })
+    if (item !== root) threads.get(root.id)!.replies.push(item)
+  }
+  return [...threads.values()]
+}

@@ -592,7 +592,8 @@ try {
       await page.waitForURL((url) => ['#/', '#/pages/home/index'].includes(url.hash))
       assert.equal(state.requests.filter(request => request.path === '/auth/v1/token').length, 1)
       assert.ok(await page.evaluate(() => Boolean(localStorage.getItem('dyj.auth.v1'))))
-      await textIncludes(page, '请先开启位置')
+      await page.getByRole('button', { name: '推荐', exact: true }).waitFor()
+      assert.equal(await page.getByText('请先开启位置', { exact: true }).count(), 0)
     })
     await check('responsive-and-focus', async ({ page, state }) => {
       await noEmptyHeading(page)

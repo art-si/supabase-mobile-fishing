@@ -388,6 +388,7 @@ async function native() {
 }
 function switchLoginMethod(credentials: boolean) {
   if (busy.value) return
+  focusedField.value = ''
   credentialsSelected.value = credentials
   error.value = ''
   consentError.value = ''
@@ -399,6 +400,8 @@ function switchPassword() {
   identifier = nativeFieldOf(phoneControl.value)?.value ?? identifier
   // #endif
   passwordMode.value = !passwordMode.value
+  focusedField.value = ''
+  consentError.value = ''
   phone.value = !passwordMode.value && /^dy/i.test(identifier.trim()) ? '' : identifier
   password.value = ''
   code.value = ''
@@ -411,11 +414,19 @@ function switchPassword() {
 </script>
 <template>
   <view class="login-page">
-    <FishingShell title="" back narrow without-location hide-session-notice>
+    <FishingShell title="" back narrow without-session-wait hide-session-notice>
       <view class="fishing-content login-content">
-        <view class="login-brand">
-          <FishMark :size="36" />
-          <text class="login-brand-name">钓友集</text>
+        <view class="login-method-row">
+          <view class="login-brand">
+            <FishMark :size="40" />
+            <text class="login-brand-name">钓友集</text>
+          </view>
+          <MobileAction
+            v-if="showCredentials && canSendSms && phoneLoginScope === null"
+            class="text-action login-switch"
+            :disabled="busy"
+            @click="switchPassword"
+            >{{ passwordMode ? '使用短信验证码登录' : '使用密码登录' }}</MobileAction>
         </view>
 
         <view v-if="!hasOnlineLogin" class="login-main login-unavailable">
@@ -436,8 +447,8 @@ function switchPassword() {
             <text class="login-description">{{
               sessionNotice && !auth.signedIn ? sessionNotice : showCredentials
                 ? passwordMode
-                  ? '使用钓友号或手机号和登录密码。'
-                  : '首次验证自动注册，已有账号直接登录。'
+                  ? '用钓友号或绑定的手机号登录。'
+                  : '新手机号验证后自动注册。'
                 : '授权后验证本机号码，首次登录自动注册。'
             }}</text>
           </view>
@@ -458,6 +469,7 @@ function switchPassword() {
                   :disabled="busy || phoneLoginScope !== null"
                   :error="phoneError"
                   :focus="focusedField === 'phone'"
+                  @confirm="focusField(passwordMode ? 'login-password' : 'code')"
                   :show-required-mark="false"
                   surface
                   no-bottom-space
@@ -621,14 +633,8 @@ function switchPassword() {
                         : '登录 / 注册'
               }}</text></MobileAction>
             <text v-if="showCredentials" class="caption login-privacy-note">{{
-              canSendSms ? '手机号仅用于登录，不公开展示' : '短信注册和找回密码暂不可用。'
+              canSendSms ? '手机号不会公开展示' : '短信注册和找回密码暂不可用。'
             }}</text>
-            <MobileAction
-              v-if="showCredentials && canSendSms && phoneLoginScope === null"
-              class="text-action login-switch"
-              :disabled="busy"
-              @click="switchPassword"
-              >{{ passwordMode ? '使用短信验证码登录' : '使用密码登录' }}</MobileAction>
             <MobileAction
               v-if="!showCredentials"
               class="primary login-submit"
@@ -637,7 +643,7 @@ function switchPassword() {
               ><text class="login-submit__label">{{ activity === 'other' ? '正在验证…' : '本机号码一键登录' }}</text></MobileAction>
             <MobileAction
               v-if="operatorEntry && canPasswordLogin"
-              class="text-action login-switch"
+              class="text-action login-operator-switch"
               :disabled="busy"
               @click="switchLoginMethod(!showCredentials)"
               >{{
@@ -690,16 +696,28 @@ function switchPassword() {
   display: flex;
   flex-direction: column;
   width: 100%;
-  padding-block: 12px 20px;
+  padding-block: 4px 20px;
   gap: 16px;
+}
+.login-method-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  /* #ifndef APP */
+  column-gap: 12px;
+  /* #endif */
 }
 .login-brand {
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 .login-brand-name {
-  color: var(--ink);
+  color: var(--lake);
   font-size: var(--fishing-heading-size);
   font-weight: 700;
   line-height: 1.4;
@@ -718,14 +736,15 @@ function switchPassword() {
   min-width: 0;
 }
 .login-main {
-  gap: 16px;
+  gap: 12px;
 }
 .login-heading-group {
-  gap: 4px;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 .login-title {
   color: var(--ink);
-  font-size: var(--mobile-header-title-size);
+  font-size: var(--mobile-type-title, 20px);
   font-weight: var(--fishing-title-weight);
   line-height: 1.3;
   /* #ifndef APP */
@@ -736,22 +755,12 @@ function switchPassword() {
 .login-description {
   color: var(--reed);
   font-size: var(--fishing-text-size);
-  line-height: 1.7;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .login-fields {
-  --tms-line: var(--reed);
-  gap: 14px;
+  gap: 16px;
 }
-/* #ifndef APP */
-.login-fields :deep(.mobile-field) {
-  gap: 6px;
-}
-.login-fields :deep(.mobile-field__control) {
-  background: var(--paper);
-  font-size: var(--fishing-input-size);
-}
-/* #endif */
 .login-form-stack {
   display: flex;
   flex-direction: column;
@@ -771,18 +780,6 @@ function switchPassword() {
   flex-wrap: wrap;
   gap: 0 12px;
 }
-/* #ifndef APP */
-.login-fields :deep(.mobile-field__control:not(.mobile-field__control--error):focus-within) {
-  outline-offset: -1px;
-}
-.login-fields :deep(#code-input) {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.16em;
-}
-.login-fields :deep(#code-input::placeholder) {
-  letter-spacing: normal;
-}
-/* #endif */
 .login-code-block {
   display: flex;
   flex-direction: column;
@@ -803,7 +800,12 @@ function switchPassword() {
   gap: 8px;
 }
 /* #ifndef APP */
-.login-actions :deep(.login-switch) {
+.login-method-row :deep(.login-switch) {
+  padding-inline: 0;
+  min-height: 48px;
+  font-weight: 600;
+}
+.login-actions :deep(.login-operator-switch) {
   align-self: center;
   min-inline-size: 160px;
   display: flex;
@@ -848,6 +850,9 @@ function switchPassword() {
 .login-legal-links--standalone {
   justify-content: center;
 }
+.login-support-actions {
+  gap: 0 24px;
+}
 /* #ifndef APP */
 .login-content :deep(.mobile-action) {
   white-space: normal;
@@ -881,21 +886,17 @@ function switchPassword() {
 /* #ifdef APP && VUE3-VAPOR */
 .login-content {
   --tms-control-radius: 12px;
-  --mobile-field-focus-edge: -1px;
-  --mobile-field-focus-radius: 13px;
-  --mobile-field-surface-focus-radius: 13px;
-  --mobile-field-error-focus-radius: 15px;
-  --mobile-field-error-surface-focus-radius: 15px;
-  padding-top: 12px;
+  padding-top: 4px;
   padding-bottom: 20px;
 }
-.login-brand { flex-direction: row; margin-bottom: 16px; }
-.login-brand-name { margin-left: 10px; font-size: var(--mobile-type-heading, 16px); font-weight: 700; letter-spacing: .32px; }
-.login-heading-group { margin-bottom: 16px; }
+.login-method-row { margin-bottom: 16px; }
+.login-brand { margin-right: 12px; }
+.login-brand-name { margin-left: 8px; font-size: var(--mobile-type-heading, 16px); font-weight: 700; letter-spacing: .32px; }
+.login-heading-group { margin-bottom: 20px; }
 .login-title { font-size: var(--mobile-type-title, 20px); font-weight: var(--fishing-title-weight, 650); letter-spacing: -.5px; }
-.login-description { margin-top: 4px; font-size: var(--mobile-type-body, 16px); }
+.login-description { margin-top: 6px; font-size: var(--mobile-type-body, 16px); }
 .login-password-options { flex-direction: row; }
-.login-identifier { margin-bottom: 14px; }
+.login-identifier { margin-bottom: 16px; }
 .login-password-options { margin-top: 4px; }
 .login-forgot { margin-left: auto; min-height: var(--tms-control-height, 48px); padding-left: 0; padding-right: 0; }
 .login-code-label { margin-bottom: 6px; font-size: var(--mobile-type-label, 13px); }
@@ -913,16 +914,17 @@ function switchPassword() {
 .login-consent-copy { margin-left: 8px; }
 .login-terms-link, .login-privacy-link { min-height: var(--tms-control-height, 48px); padding-left: 0; padding-right: 0; }
 .login-privacy-link { margin-left: 8px; }
-.login-actions { margin-top: 16px; }
+.login-actions { margin-top: 12px; }
 .login-field-status { margin-top: 4px; }
 .login-submit-error { margin-bottom: 8px; }
 .caption { color: var(--reed); font-size: var(--mobile-type-label, 13px); line-height: 1.45; }
 .error { color: var(--danger); font-size: var(--mobile-type-caption, 12px); line-height: 1.45; }
-.login-switch { align-self: center; min-width: 160px; margin-top: 8px; }
+.login-switch { min-height: 48px; padding-left: 0; padding-right: 0; }
+.login-operator-switch { align-self: center; min-width: 160px; margin-top: 8px; }
 .login-submit { min-height: var(--tms-control-height, 48px); border-radius: 12px; background-color: var(--lake); }
 .login-submit__label { color: var(--on-lake); font-size: var(--fishing-action-size, 14px); font-weight: 650; line-height: 1.45; }
 .login-privacy-note { margin-top: 8px; font-size: var(--mobile-type-label, 13px); }
 .login-support { margin-top: 16px; }
-.login-support-link { margin-left: 8px; }
+.login-support-link { margin-left: 24px; }
 /* #endif */
 </style>

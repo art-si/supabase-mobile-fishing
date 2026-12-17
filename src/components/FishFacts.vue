@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import FishMark from './FishMark.vue'
-defineOptions({ options: { styleIsolation: 'apply-shared' } })
+defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } })
 const props = defineProps<{
   species?: string
   method?: string

@@ -47,7 +47,7 @@ onLoad((options) => {
 </script>
 
 <template>
-  <FishingShell :title="title" back without-location without-privacy>
+  <FishingShell :title="title" back without-session-wait without-privacy>
     <view class="fishing-content stack legal-page">
       <MobileAction v-if="pageType === 'contact'" class="secondary" @click="openContact">打开联系与反馈</MobileAction>
       <view v-else class="panel legal-reading">

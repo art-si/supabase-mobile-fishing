@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { onHide, onLoad, onReachBottom, onShow } from '@dcloudio/uni-app'
+import { onHide, onLoad, onShow } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import PostCard from '@/components/PostCard.vue'
@@ -9,7 +9,6 @@ import ContentOwnerActions from '@/components/ContentOwnerActions.vue'
 import ContentDetailTools from '@/components/ContentDetailTools.vue'
 import ContentDeleteAction from '@/components/ContentDeleteAction.vue'
 import ContentReportAction from '@/components/ContentReportAction.vue'
-import PostComments from './components/PostComments.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
@@ -22,12 +21,10 @@ import { useAuthStore } from '@/stores/auth'
 import { read, write } from '@/services/repository'
 import { onContentDeleted } from '@/services/content-deletion'
 import { returnToHomeTab } from '@/services/primary-navigation'
-import type { Post, Comment } from '@/domain/models'
+import type { Post } from '@/domain/models'
 const id = ref(''),
   auth = useAuthStore()
-const commentList = ref<InstanceType<typeof PostComments>>()
-onReachBottom(() => commentList.value?.reachBottom())
-type PostDetail = { post: Post; comments: Comment[]; comments_next?: string | null }
+type PostDetail = { post: Post }
 const { data, loading, error, load, invalidate } = useResource(
   () => id.value ? read<PostDetail>('post', { id: id.value }) : Promise.resolve(null),
   null as PostDetail | null
@@ -39,7 +36,7 @@ onContentDeleted(value => {
 function deleted() {
   uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/home/index' }) })
 }
-useListRefresh(load, () => !!id.value && !mutation.busy.value && commentList.value?.canRefresh() !== false)
+useListRefresh(load, () => !!id.value && !mutation.busy.value)
 onHide(() => {
   // #ifdef H5
   if (document.visibilityState === 'hidden' && preserveMediaPickerPage()) return
@@ -97,25 +94,6 @@ async function applyReaction(intent: Reaction, resumed = false) {
       uni.showToast({ title: intent.kind === 'like' ? '已点赞' : '已收藏', icon: 'none' })
   })
 }
-function updateCommentCount(count: number) {
-  if (data.value) data.value = { ...data.value, post: { ...data.value.post, comment_count: count } }
-}
-function unavailable() {
-  data.value = null
-  void load()
-}
-function showComments() {
-  // #ifdef H5
-  const heading = document.getElementById('comments-heading')
-  if (!heading) return
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  heading.focus({ preventScroll: true })
-  heading.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'instant' : 'smooth' })
-  // #endif
-  // #ifndef H5
-  void commentList.value?.reveal()
-  // #endif
-}
 </script>
 <template>
   <FishingShell title="鱼情详情" back>
@@ -142,7 +120,6 @@ function showComments() {
           full
           :busy="mutation.busy.value"
           @react="react"
-          @open="showComments"
           @deleted="deleted"
         />
         <ContentDetailTools v-if="data.post.author.id === auth.userId">
@@ -158,16 +135,6 @@ function showComments() {
           />
           <ContentDeleteAction :id="data.post.id" type="post" :owner="data.post.author.id" compact :disabled="mutation.busy.value" @deleted="deleted" />
         </ContentDetailTools>
-        <PostComments
-          ref="commentList"
-          :post="data.post.id"
-          :likes="data.post.like_count"
-          :initial="data.comments"
-          :next="data.comments_next"
-          :total="data.post.comment_count"
-          @count="updateCommentCount"
-          @unavailable="unavailable"
-        />
         <ContentReportAction :id="data.post.id" type="post" :owner="data.post.author.id" />
       </template>
       <text v-if="mutation.error.value && !error" class="error" role="alert">{{

@@ -17,9 +17,9 @@ const initialColor = computed(() => {
 </script>
 <template>
   <view class="discussion-avatar">
-    <MobileAvatar :src="person?.avatar?.url" :name="person?.nickname || '钓友'" :size="size" :decorative="decorative" :initial-color="initialColor" compact />
+    <MobileAvatar :src="person?.avatar?.url" :name="person?.nickname || '钓友'" :size="size" :decorative="decorative" :initial-color="initialColor" />
   </view>
 </template>
 <style scoped>
-.discussion-avatar { display: inline-flex; flex: none; align-self: start; }
+.discussion-avatar { display: inline-flex; flex: none; }
 </style>

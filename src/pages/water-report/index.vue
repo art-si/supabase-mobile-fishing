@@ -589,6 +589,7 @@ function copyMaterial() {
             <MobileField field="report-kind" label="疑似问题" :error="errors.category" required>
               <MobileSelect
                 v-model="draft.category"
+                :clearable="false"
                 field="report-kind"
                 label="疑似问题"
                 placeholder="选择疑似问题"
@@ -631,7 +632,7 @@ function copyMaterial() {
           <view id="report-time-group" class="mobile-stack-item">
             <MobileDateTimeField v-model:date="observedDate" v-model:time="observedTime"
               field="report-time" label="事发时间" :error="errors.observed_local"
-              :disabled="busy" disable-future required />
+              :disabled="busy" :clearable="false" disable-future required />
           </view>
           <view id="report-description-group" class="mobile-stack-item">
             <MobileField
@@ -673,9 +674,9 @@ function copyMaterial() {
       <view v-else-if="tab==='publish' && !available" class="stack mobile-stack-item">
         <view class="panel stack">
           <text class="heading">向主管部门举报</text>
-          <text class="body mobile-stack-item">无需登录，按事发地查看电话和官方入口。</text>
+          <text class="body mobile-stack-item">按事发地查询，无需登录。</text>
           <MobileAction class="primary mobile-stack-item" block aria-controls="report-public-directory"
-            :aria-expanded="publicDirectoryOpen" @click="publicDirectoryOpen = !publicDirectoryOpen">{{ publicDirectoryOpen ? '收起官方举报渠道' : '查看官方举报渠道' }}</MobileAction>
+            :aria-expanded="publicDirectoryOpen" @click="publicDirectoryOpen = !publicDirectoryOpen">{{ publicDirectoryOpen ? '收起举报渠道' : '查看举报渠道' }}</MobileAction>
         </view>
         <view v-if="publicDirectoryOpen" id="report-public-directory" class="stack mobile-stack-item">
           <view class="panel">

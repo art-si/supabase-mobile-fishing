@@ -13,9 +13,8 @@ function usesHarmonyAmap(): boolean {
 }
 
 const harmonyAmap = usesHarmonyAmap()
-const harmonyAmapUpdatedLabel = '更新日期：2026 年 12 月 5 日'
 export const PRIVACY_VERSION = harmonyAmap ? '2026-12-05-harmony-amap' : '2026-12-01-sdk-notice'
-const privacyUpdatedLabel = harmonyAmap ? harmonyAmapUpdatedLabel : '更新日期：2026 年 12 月 1 日'
+const privacyUpdatedLabel = '更新日期：2026 年 12 月 14 日'
 
 /** Operator and support details for 钓友集. */
 export const LEGAL_CONTACT = Object.freeze({
@@ -46,14 +45,15 @@ const buildPrivacySections = (harmonyAmap: boolean): readonly LegalSection[] => 
     title: '收集哪些信息，用来做什么',
     paragraphs: [
       '账号：使用账号功能时，手机号、验证码验证结果及登录会话用于验证身份、维持登录状态和保护账号。手机号不作为公开资料展示。昵称、城市、钓法和简介由你选择填写，用于个人资料和钓友交流。',
-      '内容与互动：你提交的鱼情、心得、出钓日志、钓位、照片、评论，以及关注、点赞和收藏记录，用于保存和展示内容。',
+      '内容与互动：你提交的鱼情、心得、出钓日志、钓位、照片和视频，以及关注、点赞和收藏记录，用于保存和展示内容。',
+      '评论和回复：登录后，你可以在开放评论的动态或钓位下留言。留言文字、所附图片或视频随原内容的可见范围展示，公开内容下的留言也会公开。你可以删除自己的留言，其他人的回复不会随之删除。暂停评论期间不能新增留言或回复。此前因未处理举报而隐藏的历史评论仅保留用于核查。',
       '安全与反馈：操作类型、账号标识、时间及必要的服务日志用于限制异常请求、排查故障；举报、纠错、审核及处理原因用于管理内容和回应反馈。钓友集不读取通讯录。'
     ]
   },
   {
     title: '位置、照片与设备权限',
     paragraphs: [
-      '进入钓友集时会按所在平台申请前台位置权限，用于识别所在城市、展示附近钓位、水域和距离。微信小程序读取经平台开通的大致位置。位置用于当次查询及排序，经纬度不会写入个人资料或公开内容。你可以在系统、浏览器或微信的设置中撤回位置权限。拒绝或撤回后，应用会显示位置授权提示，仍可查看隐私说明。',
+      '打开首页、浏览内容、注册和登录不要求位置权限。使用当前位置查找附近钓位、水域或在地图中定位时，应用可按平台请求前台位置权限；微信小程序使用平台允许的大致位置。拒绝或撤回权限不影响基本功能，可按地名搜索并手动选点。位置查询用于本次搜索和排序，不会自动发布。你可以在系统、浏览器或微信的设置中撤回位置权限。',
       '新建一条尚未选择位置的动态时，可将城市、区县及降低精度的坐标填入本机草稿。你可以更换地点，保存发布后才按所选范围展示。应用只在前台检查位置，不在后台持续定位。只有主动拍照或选择照片时才申请对应权限。',
       '新建钓位会尝试定位并填入该地点所属城市，你也可以在水域地图选择地点。保存后记录确认的精确坐标、地点名称和到达说明，默认公开，你可以在保存前改为仅自己可见。历史钓位保留原分享范围；历史大致或隐藏位置不会自动转成精确位置，编辑时须重新选点。',
       harmonyAmap
@@ -129,7 +129,7 @@ export const PRIVACY_SECTIONS = buildPrivacySections(harmonyAmap)
 export function privacyNoticeForPage(platform?: string) {
   // #ifdef H5
   if (platform === 'app-harmony') {
-    return { sections: buildPrivacySections(true), updatedLabel: harmonyAmapUpdatedLabel }
+    return { sections: buildPrivacySections(true), updatedLabel: privacyUpdatedLabel }
   }
   // #endif
   return { sections: PRIVACY_SECTIONS, updatedLabel: privacyUpdatedLabel }
@@ -140,7 +140,7 @@ export const TERMS_SECTIONS: readonly LegalSection[] = [
     title: '服务与账号',
     paragraphs: [
       `钓友集由${LEGAL_CONTACT.operator}运营，为钓友提供鱼情交流、出钓记录、钓位分享及水域线索上报等功能。请在使用前阅读本协议和隐私说明。`,
-      '公开内容可在完成进入时的位置授权后浏览。发布、保存私人记录和提交水域线索等账号功能需要登录。请使用你有权使用的手机号并妥善保管验证码，不冒用他人身份。首次完成手机号验证时可创建账号。'
+      '浏览公开内容无需授权位置。网页版已获位置授权时，打开或刷新「找钓位」会使用当前位置查找附近钓位。你也可以按地名搜索。发布、保存私人记录和提交水域线索等账号功能需要登录。请使用你有权使用的手机号并妥善保管验证码，不冒用他人身份。首次完成手机号验证时可创建账号。'
     ]
   },
   {

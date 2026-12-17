@@ -5,7 +5,7 @@ import FishingShell from '@/components/FishingShell.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import PostCard from '@/components/PostCard.vue'
 import SpotCard from '@/components/SpotCard.vue'
-import SpotCommentsSheet from '@/components/SpotCommentsSheet.vue'
+import CommentsSheet from '@/components/CommentsSheet.vue'
 import TripCard from '@/components/TripCard.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
@@ -18,7 +18,7 @@ import { useListRefresh } from '@/composables/useListRefresh'
 import { useMutation } from '@/composables/useMutation'
 import { useAuthStore } from '@/stores/auth'
 import { useSpotCommunity } from '@/composables/useSpotCommunity'
-import { leadCommunityKey, savedSpotLeads } from '@/services/spot-community'
+import { leadCommunityKey, savedSpotLeads, spotCommunityKey } from '@/services/spot-community'
 import { prepareTripDraft, discardTripDraft } from '@/services/draft-handoff'
 import { editRoute } from '@/domain/content-edit'
 import type { Page, Post, Spot, Trip } from '@/domain/models'
@@ -60,8 +60,6 @@ onContentDeleted(value => {
 })
 const more = useMutation()
 const hasMore = computed(() => Boolean(data.value.posts.next || data.value.spots.next || data.value.trips.next))
-const itemCount = computed(() => data.value.posts.items.length + data.value.spots.items.length +
-  data.value.trips.items.length + data.value.leads.length)
 async function loadMore() {
   const previous = data.value
   const category = type.value
@@ -93,9 +91,14 @@ watch([type, () => auth.context], () => {
   savedSpotTarget.value = ''
   savedSpotMutation.error.value = ''
 })
-const { summaries, busy: communityBusy, apply: updateCommunity, react: reactToSpot,
-  openComments, commentsOpen, commentTarget } = useSpotCommunity(
-  computed(() => data.value.leads.map(leadCommunityKey))
+const spotCards = computed(() => data.value.spots.items.map(spot => ({
+  spot,
+  target: type.value === 'saved' && spot.audience === 'public' && spot.status === 'published'
+    ? spotCommunityKey(spot.id) : ''
+})))
+const { summaries, busy: communityBusy, react: reactToSpot,
+  openComments, commentsOpen, commentTarget, applySummary } = useSpotCommunity(
+  computed(() => [...spotCards.value.map(card => card.target).filter(Boolean), ...data.value.leads.map(leadCommunityKey)])
 )
 const visibleLeads = computed(() => data.value.leads.flatMap(lead => {
   const target = leadCommunityKey(lead)
@@ -106,6 +109,8 @@ const visibleLeads = computed(() => data.value.leads.flatMap(lead => {
     fishing_status: community?.status === 'prohibited' ? 'prohibited' as const : undefined
   } }]
 }))
+const itemCount = computed(() => data.value.posts.items.length + data.value.spots.items.length +
+  data.value.trips.items.length + visibleLeads.value.length)
 onLoad((options) => {
   type.value = libraryTypes.find((kind) => kind === options?.type) ?? 'trips'
   void load()
@@ -152,7 +157,7 @@ async function unsaveSpot(id: string) {
     const { spots } = data.value
     data.value = { ...data.value, spots: { ...spots, items: spots.items.filter(spot => spot.id !== id) } }
     if (active) {
-      uni.showToast({ title: '已取消收藏', icon: 'none' })
+      if (!empty.value || hasMore.value) uni.showToast({ title: '已取消收藏', icon: 'none' })
       if (reload) void load()
     }
   })
@@ -206,13 +211,16 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
         </template
       >
       <template v-if="type === 'spots' || type === 'saved'"
-        ><view v-for="(spot, index) in data.spots.items" :key="spot.id" class="stack stack--tight"
+        ><view v-for="(card, index) in spotCards" :key="card.spot.id" class="stack stack--tight"
           :class="{ 'mobile-stack-item': index > 0 || !!error || (type === 'saved' && data.posts.items.length > 0) }"
-          ><SpotCard :spot="spot" :can-unsave="type === 'saved'"
-            :busy="mutation.busy.value || savedSpotMutation.busy.value"
-            :unsaving="savedSpotTarget === spot.id && savedSpotMutation.busy.value"
-            :unsave-error="savedSpotTarget === spot.id ? savedSpotMutation.error.value : ''"
-            @unsave="unsaveSpot(spot.id)" /></view
+          ><SpotCard :spot="card.spot" :can-unsave="type === 'saved'"
+            :interactive="!!summaries[card.target]?.saved" :community="summaries[card.target]"
+            :busy="mutation.busy.value || savedSpotMutation.busy.value || communityBusy.has(card.target)"
+            :unsave-error="savedSpotTarget === card.spot.id ? savedSpotMutation.error.value : undefined"
+            :unsaving="savedSpotTarget === card.spot.id && savedSpotMutation.busy.value"
+            @react="kind => kind === 'bookmark' ? unsaveSpot(card.spot.id) : reactToSpot(card.target, kind)"
+            @comments="openComments(card.target, card.spot.name)"
+            @unsave="unsaveSpot(card.spot.id)" /></view
         ></template
       >
       <template v-if="type === 'saved'">
@@ -223,8 +231,8 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
             :busy="communityBusy.has(card.target)" @react="kind => reactToSpot(card.target, kind)"
             @comments="openComments(card.target, card.spot.name)" />
         </view>
-        <SpotCommentsSheet v-model="commentsOpen" :target="commentTarget.id" :title="commentTarget.title"
-          @summary="updateCommunity" />
+        <CommentsSheet v-model="commentsOpen" :target="commentTarget.id" :title="commentTarget.title"
+          :likes="summaries[commentTarget.id]?.likes" @summary="applySummary" />
       </template>
       <MobileEmptyState show-actions
         v-if="empty && !loading && !error && (type !== 'saved' || !hasMore)"

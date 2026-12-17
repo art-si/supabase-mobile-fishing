@@ -254,28 +254,17 @@ test('a fresh guest with no stored session has no restoration error', async () =
   assert.equal(api.session.value, null)
   assert.equal(api.sessionNotice.value, '')
 })
-test('waiting for startup location cannot release a request from a previous account', async () => {
-  const checking = deferred<void>()
-  const ready = deferred<void>()
+test('requests do not wait for startup location', async () => {
   const calls: string[] = []
   const { api } = harness(async (_path, options) => {
     calls.push(options.token)
     return { items: [] }
-  }, {
-    waitForEntryLocation: () => {
-      checking.resolve()
-      return ready.promise
-    }
   })
   await api.saveSession(session('A'))
-  const pending = api.sessionRequest('/rest/v1/rpc/fishing_read')
-  await checking.promise
-  assert.deepEqual(calls, [])
-  await api.saveSession(session('B'))
-  ready.resolve()
-  await assert.rejects(pending, { code: 'SESSION_CHANGED' })
   await api.sessionRequest('/rest/v1/rpc/fishing_read')
-  assert.deepEqual(calls, ['access-B'])
+  await api.saveSession(session('B'))
+  await api.sessionRequest('/rest/v1/rpc/fishing_read')
+  assert.deepEqual(calls, ['access-A', 'access-B'])
 })
 test('a hydrated expired access token renews through its persisted refresh token', async () => {
   let calls = 0

@@ -53,7 +53,7 @@ function copyNumber(label: string, value: string) {
 </script>
 
 <template>
-  <FishingShell title="联系与反馈" back without-location without-privacy>
+  <FishingShell title="联系与反馈" back without-session-wait without-privacy>
     <view class="fishing-content stack contact-page">
       <view class="contact-codes">
         <MobileAction
