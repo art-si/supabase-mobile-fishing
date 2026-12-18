@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { optionLabel } from '@/services/dictionaries'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onHide } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -14,7 +15,7 @@ import { useResource } from '@/composables/useResource'
 import { useMutation } from '@/composables/useMutation'
 import { useAuthStore } from '@/stores/auth'
 import { read, write } from '@/services/repository'
-import { reportCategories, localReportTime, type WaterReport } from '@/domain/water-report'
+import { localReportTime, type WaterReport } from '@/domain/water-report'
 import { unknownErrorMessage } from '@/domain/user-errors'
 import type { Page } from '@/domain/models'
 
@@ -92,7 +93,7 @@ async function remove(){
         <MobileAction class="report-records__content" aria-label="查看详情" :aria-describedby="'report-place-' + item.id"
           :disabled="mutation.busy.value" @click="emit('open',item)">
           <view class="report-records__header">
-            <text class="name report-records__line">{{ reportCategories.find(category=>category.id===item.category)?.name }}</text>
+            <text class="name report-records__line">{{ optionLabel('waterReportCategory', item.category) }}</text>
             <text class="caption report-records__details" aria-hidden="true">查看详情</text>
           </view>
           <text class="caption report-records__line report-records__line--next">{{ localReportTime(new Date(item.observed_at)) }} · 私密保存</text>

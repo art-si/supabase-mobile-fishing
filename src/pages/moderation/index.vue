@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { optionLabel } from '@/services/dictionaries'
 import { ref, watch } from 'vue'
 import { onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
@@ -12,7 +13,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useListRefresh } from '@/composables/useListRefresh'
 import { isTransientRequestError } from '@/services/http'
 import { moderation } from '@/services/moderation'
-import { errorText, relativeTime, audienceLabels } from '@/domain/rules'
+import { errorText, relativeTime } from '@/domain/rules'
 import type { ReviewQueue, ReviewSummary, ReviewCursor } from '@/domain/moderation'
 import { reportTypeLabels } from '@/domain/content-reports'
 const auth = useAuthStore(),
@@ -137,7 +138,7 @@ onUnload(clear)
             <view class="stack stack--tight grow">
               <text class="caption"
                 >{{ reportTypeLabels[item.type] }} ·
-                {{ audienceLabels[item.audience] }}{{ item.is_update ? ' · 修改' : '' }}</text
+                {{ optionLabel('audience', item.audience) }}{{ item.is_update ? ' · 修改' : '' }}</text
               >
               <text class="name">{{ item.title }}</text>
               <text class="caption"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { optionLabel } from '@/services/dictionaries'
 import { computed } from 'vue'
 import FishMark from './FishMark.vue'
 defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } })
@@ -19,12 +20,12 @@ const catchSummary = computed(() => {
   if (props.count != null) parts.push(`${props.count} 尾`)
   if (props.weight != null) parts.push(`${props.weight} kg`)
   if (props.length != null) parts.push(`${(props.count ?? 0) > 1 ? '最长 ' : ''}${props.length} cm`)
-  return props.species || parts.length ? [props.species || '渔获', ...parts].join(' · ') : ''
+  return props.species || parts.length ? [optionLabel('fishSpecies', props.species) || '渔获', ...parts].join(' · ') : ''
 })
 const details = computed(() => [
-  props.method && '钓法：' + props.method,
-  props.bait && '饵料：' + props.bait,
-  props.additives && '小药：' + props.additives,
+  props.method && '钓法：' + optionLabel('fishingMethod', props.method),
+  props.bait && '饵料：' + optionLabel('fishingBait', props.bait),
+  props.additives && '小药：' + optionLabel('fishingAdditive', props.additives),
   props.date, props.location
 ].filter((detail): detail is string => !!detail))
 </script>

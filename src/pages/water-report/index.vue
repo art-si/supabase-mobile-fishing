@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { waterReportOptions, reportTabs as tabs } from '@/services/dictionaries'
+import { optionLabel, waterReportOptions, reportTabs as tabs } from '@/services/dictionaries'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
@@ -26,7 +26,6 @@ import { useListRefresh } from '@/composables/useListRefresh'
 import type { MediaUploadEntry } from '@mobile-core/media-upload'
 import {
   freshWaterReport,
-  reportCategories,
   validateWaterReport,
   waterReportPayload,
   reportMaterial,
@@ -540,7 +539,7 @@ function copyMaterial() {
         <view class="panel stack mobile-stack-item">
           <text class="heading">上报材料</text>
           <text class="name mobile-stack-item">{{
-            reportCategories.find((c) => c.id === report!.category)?.name
+            optionLabel('waterReportCategory', report!.category)
           }}</text>
           <text class="caption mobile-stack-item"
             >{{ localReportTime(new Date(report.observed_at)) }} · {{ regionLabel(submissionReport || report) }}</text

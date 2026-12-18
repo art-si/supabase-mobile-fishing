@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { optionLabel } from '@/services/dictionaries'
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
@@ -129,7 +130,7 @@ async function react(post: Post, kind: 'like' | 'bookmark') {
             <view class="grow stack stack--tight people-profile__copy"
               ><text class="heading">{{ data.profile.nickname }}</text
               ><text class="caption mobile-stack-item--tight">{{ data.profile.handle }}</text
-              ><text v-if="data.profile.city || data.profile.method" class="muted mobile-stack-item--tight">{{ [data.profile.city, data.profile.method].filter(Boolean).join(' · ') }}</text></view
+              ><text v-if="data.profile.city || data.profile.method" class="muted mobile-stack-item--tight">{{ [data.profile.city, optionLabel('fishingMethod', data.profile.method)].filter(Boolean).join(' · ') }}</text></view
             ></view
           ><text class="body mobile-stack-item">{{ data.profile.bio || '这位钓友还没写简介。' }}</text
           ><template v-if="id !== auth.userId"

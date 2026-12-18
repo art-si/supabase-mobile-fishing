@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { optionLabel, spotTags } from '@/services/dictionaries'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 
@@ -20,7 +21,7 @@ import SpotStatusStamp from './SpotStatusStamp.vue'
 import SpotReactionBar from './SpotReactionBar.vue'
 import SpotSourceActions from './SpotSourceActions.vue'
 import type { SpotCommunitySummary, SpotReaction } from '@/services/spot-community'
-import { governmentNoticeUrl, leadSourceName, mediaSource, parseShareSource, preferences, preferenceKeys, shareSources,
+import { governmentNoticeUrl, leadSourceName, mediaSource, parseShareSource, shareSources,
   type LeadSource, type SpotLead, type SpotLabels } from '../../supabase/functions/_shared/discovery-contract'
 type CardSpot = Pick<Spot, 'id' | 'city' | 'name' | 'water_type' | 'observed_on'> &
   Partial<Pick<Spot, 'author' | 'description' | 'status' | 'distance_m' | 'distance_approximate' | 'fishing_status' | 'species' | 'fee_note'>>
@@ -58,15 +59,15 @@ function unsave() { if (!props.busy && longPress.allowClick()) emit('unsave') }
 const medals = ['🥇', '🥈', '🥉'] as const
 const medal = computed(() => props.rank ? medals[props.rank - 1] : undefined)
 const recommended = computed(() => Boolean(medal.value) && (props.community?.rank_likes ?? props.community?.likes ?? 0) >= 3)
-const tags = computed(() => preferenceKeys.filter(key => props.labels?.[key]))
+const tags = computed(() => spotTags.value.filter(tag => props.labels?.[tag.key]))
 const sharedPlatforms = computed(() => props.lead ? [] :
   [...new Set(shareSources(props.spot.description || '').map(leadSourceName))])
 const distance = computed(() => spotDistanceLabel(props.spot.distance_m))
 const statusLabel = computed(() => {
   if (props.spot.fishing_status === 'prohibited')
-    return props.community?.status === 'prohibited' ? '钓友标记禁钓' : '记录标为禁钓'
+    return props.community?.status === 'prohibited' ? '钓友标记禁钓' : '记录标为' + optionLabel('fishingStatus', 'prohibited')
   if (props.community?.status === 'open') return '钓友反馈可钓'
-  if (props.spot.fishing_status === 'allowed') return '记录标为可钓'
+  if (props.spot.fishing_status === 'allowed') return '记录标为' + optionLabel('fishingStatus', 'allowed')
   return '开放待核实'
 })
 const placeHint = computed(() => {
@@ -128,7 +129,7 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
             <view class="spot-card__type">
               <text v-if="medal" class="spot-card__medal" role="img" aria-role="img"
                 :aria-label="`第${rank}名`">{{ medal }}</text>
-              <text v-if="spot.water_type" class="badge">{{ spot.water_type }}</text>
+              <text v-if="spot.water_type" class="badge">{{ optionLabel('waterType', spot.water_type) }}</text>
             </view>
             <text v-if="recommended" class="badge badge--warm">推荐</text>
           </view>
@@ -140,7 +141,7 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
         <SpotStatusStamp v-if="spot.fishing_status === 'prohibited'" class="spot-card__stamp" prohibited />
       </view>
       <view v-if="tags.length || sharedPlatforms.length" class="spot-card__details-tags spot-card__muted-content spot-card__spaced">
-        <text v-for="tag in tags" :key="tag" class="badge spot-card__recommendation-tag">{{ preferences[tag] }}</text>
+        <text v-for="tag in tags" :key="tag.key" class="badge spot-card__recommendation-tag">{{ tag.name }}</text>
         <text v-for="platform in sharedPlatforms" :key="platform" class="badge">{{ platform }}</text>
       </view>
       <text v-if="spot.status === 'hidden'" class="badge badge--warm spot-card__muted-content spot-card__spaced">暂不可见</text>
@@ -154,8 +155,8 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
       <MobileMediaGallery v-if="primarySource && frame" class="spot-card__media" :media="frame.media" :label="frame.label" compact />
       <view v-if="spot.species || (spot.fee_note && spot.fee_note !== '未核实')" class="spot-card__footer">
         <view class="fish-facts">
-          <text v-if="spot.species" class="fish-facts__main">{{ spot.species }}</text>
-          <text v-if="spot.fee_note && spot.fee_note !== '未核实'">{{ spot.fee_note }}</text>
+          <text v-if="spot.species" class="fish-facts__main">{{ optionLabel('fishSpecies', spot.species) }}</text>
+          <text v-if="spot.fee_note && spot.fee_note !== '未核实'">{{ optionLabel('spotFee', spot.fee_note) }}</text>
         </view>
       </view>
     </view>

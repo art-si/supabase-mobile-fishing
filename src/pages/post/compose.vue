@@ -27,7 +27,6 @@ import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import {
   draftAudience,
-  audienceLabels,
   freshDraft,
   validateDraft,
   errorText
@@ -36,6 +35,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useMutation } from '@/composables/useMutation'
 import { photoUploadRecoveryWithLogin, uploadPhoto, resolvePhotos, uploadVideo } from '@/services/media'
 import {
+  optionLabel,
   audienceOptions,
   postKindOptions,
   fishSpeciesOptions,
@@ -864,7 +864,7 @@ async function confirmBack() {
             <text class="compose-privacy__label">{{
               mode === 'trip'
                 ? '这份日志仅自己可见。之后分享时，会另建一份草稿，不会自动带出私人钓位。'
-                : `发布范围：${audienceLabels[draft.audience]}。展示所选地点的大致位置。`
+                : `发布范围：${optionLabel('audience', draft.audience)}。展示所选地点的大致位置。`
             }}</text>
           </view>
         </view>

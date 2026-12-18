@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { optionLabel } from '@/services/dictionaries'
 import { computed, nextTick, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
@@ -37,6 +38,7 @@ const sheet = ref(false),
   busy = ref(false),
   stale = ref(false),
   photosReady = ref(false)
+const decisionTitle = (key: ContentReportDecision) => optionLabel('fishingDecision', key, reportDecisionLabels[key])
 const choices = computed(() => (item.value ? reportDecisions(item.value) : []))
 let version = 0,
   visible = false,
@@ -239,7 +241,7 @@ onUnload(() => {
               busy || (choice === 'dismiss' && Boolean(item.content?.media.length) && !photosReady)
             "
             @click="prepare(choice)"
-            >{{ reportDecisionLabels[choice] }}</MobileAction
+            >{{ decisionTitle(choice) }}</MobileAction
           >
         </view>
         <MobileAction
@@ -264,7 +266,7 @@ onUnload(() => {
     <MobileBottomSheet
       v-if="item"
       v-model="sheet"
-      :title="reportDecisionLabels[decision]"
+      :title="decisionTitle(decision)"
       close-label="取消处理举报"
       :busy="busy"
     >
@@ -290,7 +292,7 @@ onUnload(() => {
         <text v-if="saveError" class="error mobile-stack-item" role="alert">{{ saveError }}</text>
         <MobileAction v-if="stale" class="primary mobile-stack-item" @click="reread">重新读取内容</MobileAction>
         <MobileAction v-else class="primary mobile-stack-item" :disabled="busy" @click="submit">{{
-          busy ? '正在保存…' : `确认${reportDecisionLabels[decision]}`
+          busy ? '正在保存…' : `确认${decisionTitle(decision)}`
         }}</MobileAction>
       </view>
     </MobileBottomSheet>

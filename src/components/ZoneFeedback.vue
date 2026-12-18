@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { optionLabel, zoneFeedbackOptions } from '@/services/dictionaries'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
@@ -99,22 +100,16 @@ async function vote(choice: 'can_fish' | 'cannot_fish') {
       >
       <view class="mobile-action-group" role="group" aria-label="水域垂钓反馈">
         <MobileAction
-          :class="state.mine === 'can_fish' ? 'primary' : 'secondary'"
-          :aria-pressed="state.mine === 'can_fish'"
+          v-for="option in zoneFeedbackOptions" :key="option.value"
+          :class="state.mine === option.value ? 'primary' : 'secondary'"
+          :aria-pressed="state.mine === option.value"
           :disabled="busy || loading || stale"
-          @click="vote('can_fish')"
-          >可以垂钓</MobileAction
-        >
-        <MobileAction
-          :class="state.mine === 'cannot_fish' ? 'primary' : 'secondary'"
-          :aria-pressed="state.mine === 'cannot_fish'"
-          :disabled="busy || loading || stale"
-          @click="vote('cannot_fish')"
-          >仍需禁钓</MobileAction
+          @click="vote(option.value)"
+          >{{ option.label }}</MobileAction
         >
       </view>
       <text v-if="state.mine" class="caption" role="status"
-        >你的反馈：{{ state.mine === 'can_fish' ? '可以垂钓' : '仍需禁钓'
+        >你的反馈：{{ optionLabel('zoneFeedback', state.mine)
         }}{{ busy ? ' · 正在保存…' : ' · 已计入' }}</text
       >
       <MobileAction

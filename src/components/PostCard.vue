@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { optionLabel } from '@/services/dictionaries'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 
@@ -15,7 +16,7 @@ import FishingPlaceLink from './FishingPlaceLink.vue'
 import ContentDeleteAction from './ContentDeleteAction.vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Post } from '@/domain/models'
-import { audienceLabels, createId, relativeTime } from '@/domain/rules'
+import { createId, relativeTime } from '@/domain/rules'
 import { postCaption } from '@/domain/composition'
 const props = defineProps<{ post: Post; busy?: boolean; full?: boolean }>()
 const emit = defineEmits<{ react: [kind: 'like' | 'bookmark']; open: []; deleted: [id: string] }>()
@@ -109,9 +110,9 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
       :count="post.count"
       :length="post.length_cm"
     />
-    <text v-if="post.kind === 'experience' && post.topic" class="badge post-card__section">{{ post.topic }}</text>
+    <text v-if="post.kind === 'experience' && post.topic" class="badge post-card__section">{{ optionLabel('experienceTopic', post.topic) }}</text>
     <view v-if="post.location_label" class="post-card__section post-card__place">
-      <text v-if="inlineMethod" class="post-card__method">钓法：{{ post.method }}</text>
+      <text v-if="inlineMethod" class="post-card__method">钓法：{{ optionLabel('fishingMethod', post.method) }}</text>
       <view class="post-card__place-link">
         <FishingPlaceLink
           :label="post.location_label"
@@ -122,7 +123,7 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
     </view>
     <view v-if="post.audience !== 'public' || post.status === 'hidden'" class="row row--wrap post-card__section">
       <text v-if="post.audience !== 'public'" class="badge">{{
-        audienceLabels[post.audience]
+        optionLabel('audience', post.audience)
       }}</text>
       <text v-if="post.status === 'hidden'" class="badge badge--warm">暂不可见</text>
     </view>

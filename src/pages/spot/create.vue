@@ -152,6 +152,14 @@ async function loadEdit(discard = false) {
   }
 }
 let draftRestored = false
+function checkNewDefaults() {
+  if (editor.editing.value) return
+  if (draft.value.water_type === '自然水域' && !waterTypeOptions.value.some(o => o.id === draft.value.water_type))
+    draft.value.water_type = ''
+  if (draft.value.fee_note === '未核实' && !feeOptions.value.some(o => o.id === draft.value.fee_note))
+    draft.value.fee_note = ''
+}
+watch([waterTypeOptions, feeOptions], checkNewDefaults)
 function restore() {
   try {
     const existing = uni.getStorageSync(draftKey())
@@ -166,6 +174,7 @@ function restore() {
   } catch {
     /* keep a fresh draft */
   } finally {
+    checkNewDefaults()
     draftRestored = true
   }
 }
@@ -357,6 +366,8 @@ async function submit() {
   if (!exactPoint.value && !editor.onlyFishingStatusChanged.value)
     errors.value.location = '请先确认实际钓位位置和所在城市，再保存。'
   if (prohibited.value) errors.value.location = '此位置已标记为禁钓，不能创建钓位。'
+  if (!editor.editing.value && !waterTypeOptions.value.some(o => o.id === draft.value.water_type))
+    errors.value.location = '请选择可用的水域类型。'
   if (errors.value.location) {
     void revealControl('spot-location-group')
     return

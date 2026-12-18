@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { optionLabel } from '@/services/dictionaries'
 import { computed, ref } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import { catchSummary, tripCatches } from '@/domain/trip-catches'
@@ -13,7 +14,7 @@ const visible = computed(() => (expanded.value ? rows.value : rows.value.slice(0
 <template>
   <view v-if="rows.length" class="trip-catch-list">
     <view v-for="(row, index) in visible" :key="index" class="trip-catch-list__row">
-      <text class="name">{{ row.species || `渔获 ${index + 1}` }}</text>
+      <text class="name">{{ optionLabel('fishSpecies', row.species) || `渔获 ${index + 1}` }}</text>
       <text class="caption"
         >{{
           row.count === null ? '尾数未记' : row.count === 0 ? '0 尾（空军）' : `${row.count} 尾`

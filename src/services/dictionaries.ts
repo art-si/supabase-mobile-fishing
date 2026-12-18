@@ -6,9 +6,12 @@ import { weightUnits } from '@/domain/catch-measurements'
 import { audienceOptions as audiences } from '@/domain/rules'
 import { reportCategories } from '@/domain/water-report'
 import { request } from './http'
+import { preferences, preferenceKeys } from '../../supabase/functions/_shared/discovery-contract'
 import { notificationSections } from '@/domain/notifications'
 
 const fallback: Record<string, readonly WebDictionaryOption[]> = {
+  spotTag: preferenceKeys.map(id => ({ id, name: preferences[id] })),
+  zoneFeedback: [{id:'can_fish',name:'可以垂钓'}, {id:'cannot_fish',name:'仍需禁钓'}],
   feedFilter: [{ id: 'recommended', name: '推荐' }, { id: 'following', name: '关注' }, { id: 'city', name: '同城' }],
   mapSearchScope: [{ id: 'water', name: '水域' }, { id: 'all', name: '全部地点' }],
   reportSection: [{ id: 'publish', name: '举报指引' }, { id: 'records', name: '我的上报记录' }],
@@ -29,6 +32,19 @@ const fallback: Record<string, readonly WebDictionaryOption[]> = {
   fishingStatus: [{ id: 'allowed', name: '可钓' }, { id: 'prohibited', name: '禁钓' }]
 }
 const choices = shallowReactive({ ...fallback })
+const labels = shallowReactive<Record<string, Map<string, string>>>({})
+// Persist codes, resolve the latest names on read, including retired options on historical records.
+export function optionLabel(code: string, value?: string | null, offline?: string) {
+  if (!value) return ''
+  const name = (id: string) => labels[code]?.get(id) ?? fallback[code]?.find(item => item.id === id)?.name
+  return name(value) || offline || value.split('、').map(id => name(id) || id).join('、')
+}
+export const spotTags = computed(() => choices.spotTag!.map(({id,name}) => ({
+  key: id as keyof typeof preferences, name
+})))
+export const zoneFeedbackOptions = computed(() => choices.zoneFeedback!.map(({id,name}) => ({
+  value: id as 'can_fish' | 'cannot_fish', label: name
+})))
 const options = (code: string) => computed(() => choices[code]!)
 const segments = (code: string) => computed(() => choices[code]!.map(o => ({ value: o.id, label: o.name })))
 
@@ -69,12 +85,18 @@ export function refreshDictionaries() {
       for (const group of data) {
         if (!group || !Array.isArray(group.options)) continue
         const code = String(group.code)
-        const items = group.options.filter((v: { status?: string }) => v?.status === '1')
-        if (!Object.prototype.hasOwnProperty.call(fallback, code) || !items.length) continue
-        const list = parseWebDictionary(items)
+        const known = Object.prototype.hasOwnProperty.call(fallback, code)
+        if (!known && !['fishingState', 'fishingDecision', 'fishingKind'].includes(code)) continue
+        const all = parseWebDictionary(group.options)
+        const list = parseWebDictionary(group.options.filter((v: { status?: string }) => v?.status === '1'))
+        if (!known) {
+          labels[code] = new Map(list.map(item => [item.id, item.name]))
+          continue
+        }
         // Closed enums control privacy, conversions and API payloads. Only labels and order vary.
         if (group.editable !== true && (fallback[code]!.length !== list.length ||
           !fallback[code]!.every(item => list.some(v => v.id === item.id)))) continue
+        labels[code] = new Map(all.map(item => [item.id, item.name]))
         choices[code] = list
       }
     })

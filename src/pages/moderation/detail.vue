@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { comparisonOptions } from '@/services/dictionaries'
+import { comparisonOptions, optionLabel } from '@/services/dictionaries'
 import { computed, nextTick, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { commentAccess } from '@/services/discussion'
@@ -14,7 +14,7 @@ import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import { useAuthStore } from '@/stores/auth'
 import { moderation } from '@/services/moderation'
-import { createId, errorText, audienceLabels } from '@/domain/rules'
+import { createId, errorText } from '@/domain/rules'
 import {
   decisionLabels,
   reviewLabels,
@@ -89,7 +89,9 @@ function actionLabel(value: ReviewDecision) {
   if (isUpdate.value) return value === 'published' ? '通过修改' : '退回修改'
   if (item.value?.type === 'comment' && value === 'hidden') return '隐藏评论'
   if (item.value?.type === 'comment' && value === 'published') return '恢复评论'
-  return decisionLabels[value]
+  const code = value === 'published' ? (item.value?.status === 'pending' ? 'approve' : 'restore')
+    : value === 'hidden' ? 'unpublish' : 'reject'
+  return optionLabel('fishingDecision', code, decisionLabels[value])
 }
 function invalidate() {
   version++
@@ -282,12 +284,12 @@ watch(
                 ? '当前展示版本'
                 : item.type === 'comment' && item.status === 'published'
                   ? '正常展示'
-                  : reviewLabels[item.status]
+                  : optionLabel('fishingState', item.status, reviewLabels[item.status])
             }}</text></view
           >
           <text class="heading">{{ displayed.title }}</text
           ><text class="caption"
-            >{{ displayed.author.nickname }} · {{ audienceLabels[displayed.audience] }}</text
+            >{{ displayed.author.nickname }} · {{ optionLabel('audience', displayed.audience) }}</text
           >
           <text class="body review-body">{{ displayed.body }}</text>
           <FishingPhotos

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { optionLabel } from '@/services/dictionaries'
 
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
@@ -34,7 +35,7 @@ import { useAuthStore } from '@/stores/auth'
 import { spotCommunityKey } from '@/services/spot-community'
 import { onContentDeleted } from '@/services/content-deletion'
 import { returnToHomeTab } from '@/services/primary-navigation'
-import { audienceLabels, canNavigate, validCoordinates } from '@/domain/rules'
+import { canNavigate, validCoordinates } from '@/domain/rules'
 import { describeSpotLocation } from '@/platforms/spot-location'
 import type { Spot } from '@/domain/models'
 import { splitSpotShareText } from '../../../supabase/functions/_shared/discovery-contract'
@@ -141,7 +142,7 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
           :owner="data.author.id"
         /><view class="panel stack spot-summary"
           ><view class="row row--between row--wrap spot-summary__meta"
-            ><text class="badge spot-summary__badge">{{ data.water_type }}</text
+            ><text class="badge spot-summary__badge">{{ optionLabel('waterType', data.water_type) }}</text
             ><text class="caption spot-summary__city">{{ data.city }}</text></view
           ><text class="heading spot-summary__title">{{ data.name }}</text
           ><text v-if="community?.status === 'unavailable'" class="badge badge--warm">钓友反馈点位已失效</text
@@ -180,7 +181,7 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
             <view class="spot-summary__author-copy"
               ><text class="name">{{ data.author.nickname }}</text
               ><text v-if="data.audience !== 'public'" class="caption">{{
-                audienceLabels[data.audience]
+                optionLabel('audience', data.audience)
               }}</text></view
             >
           </MobileAction>
@@ -190,7 +191,7 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
           class="panel stack"
         >
           <text v-if="data.fee_note && data.fee_note !== '未核实'" class="body"
-            >费用：{{ data.fee_note }}</text
+            >费用：{{ optionLabel('spotFee', data.fee_note) }}</text
           >
           <text v-if="data.access_note" class="body">到达说明：{{ data.access_note }}</text>
         </view>
