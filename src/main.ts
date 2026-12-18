@@ -1,4 +1,7 @@
-import { createSSRApp } from 'vue'
+import { appForeground } from '@/services/app-activity'
+import { entryPrivacyReady } from '@/services/entry-privacy'
+import { refreshDictionaries } from '@/services/dictionaries'
+import { createSSRApp, watch } from 'vue'
 import App from './App.vue'
 import { installMobilePlugins } from '@mobile-core/app'
 
@@ -24,6 +27,9 @@ export function createApp() {
   // #endif
   const app = createSSRApp(App)
   installMobilePlugins(app)
+  watch([appForeground, entryPrivacyReady], ([active, approved]) => {
+    if (active && approved) void refreshDictionaries()
+  }, { immediate: true })
   app.config.globalProperties.uni = uni
   return { app }
 }

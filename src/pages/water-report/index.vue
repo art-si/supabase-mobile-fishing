@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { waterReportOptions } from '@/services/dictionaries'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
@@ -593,7 +594,7 @@ function copyMaterial() {
                 field="report-kind"
                 label="疑似问题"
                 placeholder="选择疑似问题"
-                :options="reportCategories"
+                :options="waterReportOptions"
                 :disabled="busy"
                 @update:model-value="delete errors.category"
               />

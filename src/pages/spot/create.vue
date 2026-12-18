@@ -23,14 +23,13 @@ import { revealControl } from '@mobile-core/form-focus'
 import { locateSpot, describeSpotWater } from '@/platforms/spot-location'
 import { spotEntryName, canSaveSpotPoint } from '@/domain/spot-entry'
 import type { SelectedPlace } from '@/domain/map'
-import { fishSpeciesOptions } from '@/domain/fishing-presets'
+import { fishSpeciesOptions, audienceOptions, waterTypeOptions, feeOptions, fishingStatusOptions } from '@/services/dictionaries'
 import type { CompositionPhoto } from '@/domain/composition'
 import { uploadPhoto, photoUploadRecoveryWithLogin, resolvePhotos } from '@/services/media'
 import { sessionScope, assertSession } from '@/services/session'
 import {
   freshSpot,
   createId,
-  audienceOptions,
   draftAudience,
   validCoordinates,
   validDate,
@@ -454,7 +453,7 @@ async function submit() {
               field="water-type"
               label="水域类型"
               placeholder="选择水域类型"
-              :options="['自然水域', '水库', '钓场', '其他'].map((id) => ({ id, name: id }))"
+              :options="waterTypeOptions"
           /></MobileField>
           <view v-if="editor.editing.value" class="stack stack--tight mobile-stack-item">
             <text class="name">垂钓状态</text>
@@ -462,10 +461,7 @@ async function submit() {
               class="mobile-stack-item--tight"
               label="垂钓状态"
               :model-value="draft.fishing_status || 'allowed'"
-              :options="[
-                { value: 'allowed', label: '可钓' },
-                { value: 'prohibited', label: '禁钓' }
-              ]"
+              :options="fishingStatusOptions"
               :disabled="busy"
               @update:model-value="draft.fishing_status = $event as 'allowed' | 'prohibited'"
             />
@@ -547,9 +543,7 @@ async function submit() {
               field="spot-fee"
               label="费用与来源"
               :maxlength="200"
-              :options="
-                ['未核实', '免费', '收费，出行前向经营方核实'].map((name) => ({ id: name, name }))
-              "
+              :options="feeOptions"
               placeholder="选择或补充费用说明"
             /></view>
             <view id="spot-date-group" class="mobile-stack-item"><MobileDateTimeField

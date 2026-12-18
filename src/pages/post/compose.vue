@@ -26,7 +26,6 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import {
-  audienceOptions,
   draftAudience,
   audienceLabels,
   freshDraft,
@@ -37,12 +36,14 @@ import { useAuthStore } from '@/stores/auth'
 import { useMutation } from '@/composables/useMutation'
 import { photoUploadRecoveryWithLogin, uploadPhoto, resolvePhotos, uploadVideo } from '@/services/media'
 import {
+  audienceOptions,
+  postKindOptions,
   fishSpeciesOptions,
   fishingMethodOptions,
   fishingBaitOptions,
   fishingAdditiveOptions,
   experienceTopicOptions
-} from '@/domain/fishing-presets'
+} from '@/services/dictionaries'
 import { validSelection } from '@/domain/map'
 import { consumeSelection, pickMap } from '@/platforms/map-navigation'
 import { capturePostLocation } from '@/platforms/post-location'
@@ -572,10 +573,7 @@ async function confirmBack() {
             v-model="draft.kind"
             label="记录类型"
             :disabled="busy"
-            :options="[
-              { value: 'catch', label: '晒渔获' },
-              { value: 'experience', label: '分享心得' }
-            ]"
+            :options="postKindOptions"
           />
         </view>
         <view v-for="section in composeSections" :key="section.id" class="panel stack compose-panel">

@@ -10,7 +10,7 @@ import {
 } from './session'
 import { normalizePhone } from '@/domain/rules'
 import { authSessionFromResponse } from '@/domain/auth-errors'
-import { passwordIssue, normalizeLoginIdentifier } from '@/domain/account-security'
+import { passwordIssue, normalizeEmail, normalizeLoginIdentifier } from '@/domain/account-security'
 import { config } from '@/config'
 import { smsLoginUnavailable } from '@/domain/auth-errors'
 import { rememberedLogin } from './login-memory'
@@ -35,6 +35,36 @@ export async function accountIdentity() {
   return { id: owner, phone: normalizePhone(user.phone) }
 }
 
+type AccountEmail = { id?: string; email?: string; email_confirmed_at?: string; new_email?: string }
+export async function emailIdentity() {
+  const owner = session.value?.user.id
+  const user = await sessionRequest<AccountEmail>('/auth/v1/user')
+  if (!owner || user.id !== owner) throw new ApiError('账号已切换，请重新登录', 401, 'SESSION_CHANGED')
+  const email = user.email_confirmed_at ? user.email || '' : ''
+  return { email, pending: user.new_email || (!email ? user.email || '' : '') }
+}
+export async function requestEmail(value: string) {
+  const owner = session.value?.user.id
+  const email = normalizeEmail(value)
+  if (!owner) throw new ApiError('请先登录', 401, 'NOT_AUTHENTICATED')
+  const user = await sessionRequest<AccountEmail>('/auth/v1/user', { method: 'PUT', data: { email } })
+  if (user.id !== owner) throw new ApiError('账号已切换，请重新登录', 401, 'SESSION_CHANGED')
+  return email
+}
+export async function verifyEmail(email: string, code: string) {
+  const owner = session.value?.user.id
+  const scope = sessionScope.value
+  if (!owner || !email || !/^\d{6,10}$/.test(code.trim()))
+    throw new ApiError('请填写邮件中的验证码', 400, 'INVALID_EMAIL_CODE')
+  const data = await request<{ user?: AccountEmail }>('/auth/v1/verify', {
+    method: 'POST', data: { type: 'email_change', email: normalizeEmail(email), token: code.trim() }
+  })
+  assertSession(scope)
+  if (data.user && data.user.id !== owner)
+    throw new ApiError('邮箱与当前账号不匹配，请重新验证', 409, 'SESSION_CHANGED')
+  // A first confirmation may return only a message. Never replace the signed-in account.
+}
+
 export async function passwordLogin(identifier: string, password: string, isActive = () => true) {
   const scope = sessionScope.value
   const check = () => {
@@ -51,7 +81,11 @@ export async function passwordLogin(identifier: string, password: string, isActi
       account ? '/functions/v1/account-login' : '/auth/v1/token?grant_type=password',
       {
         method: 'POST',
-        data: account ? { identifier: normalized, password } : { phone: normalized, password }
+        data: account
+          ? { identifier: normalized, password }
+          : normalized.includes('@')
+            ? { email: normalized, password }
+            : { phone: normalized, password }
       }
     ).finally(check)
   } catch (error) {
@@ -59,7 +93,7 @@ export async function passwordLogin(identifier: string, password: string, isActi
       error instanceof ApiError &&
       ['invalid_credentials', 'PASSWORD_INCORRECT'].includes(error.code)
     )
-      throw new ApiError('账号、手机号或密码不正确，可使用短信登录', 400, 'PASSWORD_INCORRECT')
+      throw new ApiError('账号或密码不正确，可使用短信登录', 400, 'PASSWORD_INCORRECT')
     throw error
   }
   const next = authSessionFromResponse(data)

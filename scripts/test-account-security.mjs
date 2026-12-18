@@ -173,6 +173,10 @@ async function setup(signedIn = false) {
       'sb_publishable_contract_test_only',
       'isolated fixture key required'
     )
+    if (url.pathname === '/rest/v1/rpc/fishing_dictionaries')
+      return json(200, [{code:'fishingMethod', editable:true, options:[
+        {label:'台钓',value:'台钓',status:'1'}, {label:'同步钓法',value:'同步钓法',status:'1'}
+      ]}])
     const data = request.postDataJSON()
     state.requests.push({ path: url.pathname + url.search, method: request.method(), data })
     if (url.pathname === '/auth/v1/token') {
@@ -196,6 +200,11 @@ async function setup(signedIn = false) {
       if (state.verifyGate) await state.verifyGate
       if (state.wrongCode)
         return json(403, { error_code: 'otp_expired', msg: 'PRIVATE_UPSTREAM_SENTINEL' })
+      if (data.type === 'email_change') {
+        assert.equal(data.email,state.pendingEmail)
+        state.email = state.pendingEmail
+        state.pendingEmail = ''
+      }
       if (data.type === 'phone_change') {
         assert.equal(data.phone, '+86' + newPhone)
         state.phone = newPhone
@@ -210,6 +219,7 @@ async function setup(signedIn = false) {
         if (state.updateGate) await state.updateGate
         if (data.phone && state.conflict)
           return json(422, { error_code: 'phone_exists', msg: 'PRIVATE_UPSTREAM_SENTINEL' })
+        if (data.email) state.pendingEmail = data.email
         if (data.password) {
           state.password = data.password
           state.passwordConfigured = true
@@ -219,6 +229,9 @@ async function setup(signedIn = false) {
         id,
         phone: '86' + state.phone,
         phone_confirmed_at: '2026-11-18T00:00:00Z',
+        email: state.email || '',
+        new_email: state.pendingEmail || '',
+        email_confirmed_at: state.email ? '2026-12-18T00:00:00Z' : null,
         new_phone: data?.phone || ''
       })
     }
@@ -427,10 +440,21 @@ try {
     }
     assert.equal(state.requests.length, 0, 'review must not send OTP requests')
   })
+  await check('email-binding-and-verification', true, async ({page, state}) => {
+    await open(page, 'pages/account/security')
+    await page.getByText('登录邮箱',{exact:true}).click()
+    await field(page,'邮箱地址').fill('angler@example.test')
+    await button(page,'发送验证邮件').click()
+    await field(page,'邮箱验证码').fill('123456')
+    await button(page,'验证邮箱').click()
+    await text(page,'已绑定邮箱')
+    assert.equal(state.email,'angler@example.test')
+    assert.equal(state.requests.filter(r=>r.path==='/auth/v1/otp').length,0)
+  })
   await check('password-login-visibility-errors-and-session', false, async ({ page, state }) => {
     await open(page, 'pages/login/index')
     await button(page, '使用密码登录').click()
-    await field(page, '账号或手机号').fill(oldPhone)
+    await field(page, '登录账号').fill(oldPhone)
     const password = field(page, '登录密码')
     assert.equal(await password.getAttribute('autocomplete'), 'current-password')
     await password.fill('FixturePassword1')
@@ -447,7 +471,7 @@ try {
     await agreeToLoginTerms(page)
     state.passwordError = true
     await button(page, '登录').click()
-    await text(page, '账号、手机号或密码不正确，可使用短信登录')
+    await text(page, '账号或密码不正确，可使用短信登录')
     assert.equal(await password.inputValue(), 'FixturePassword1')
     await shot(page, 'password-login-error-375')
     state.passwordError = false
@@ -501,14 +525,14 @@ try {
       await button(page, '使用密码登录').click()
       const remember = page.getByRole('checkbox', { name: '记住密码', exact: true })
       assert.equal(await remember.getAttribute('aria-checked'), 'false')
-      await field(page, '账号或手机号').fill(oldPhone)
+      await field(page, '登录账号').fill(oldPhone)
       await field(page, '登录密码').fill('FixturePassword1')
       await remember.getByText('记住密码', { exact: true }).click()
       assert.equal(await remember.getAttribute('aria-checked'), 'true')
       await agreeToLoginTerms(page)
       state.passwordError = true
       await button(page, '登录').click()
-      await text(page, '账号、手机号或密码不正确，可使用短信登录')
+      await text(page, '账号或密码不正确，可使用短信登录')
       assert.equal(state.browserPasswordWrites, 0, 'failed authentication must not save a password')
       assert.equal(await page.evaluate(() => localStorage.getItem('dyj.login.preference.v1')), null)
       state.passwordError = false
@@ -532,7 +556,7 @@ try {
       await page.waitForFunction(
         () => document.querySelector('input[aria-label="登录密码"]')?.value === 'FixturePassword1'
       )
-      assert.equal(await field(page, '账号或手机号').inputValue(), oldPhone)
+      assert.equal(await field(page, '登录账号').inputValue(), oldPhone)
       assert.equal(await field(page, '登录密码').getAttribute('type'), 'password')
       assert.equal(
         await page
@@ -588,14 +612,14 @@ try {
       await page.waitForFunction(() => !localStorage.getItem('dyj.login.preference.v1'))
       await page.reload({ waitUntil: 'networkidle' })
       await text(page, '密码登录')
-      assert.equal(await field(page, '账号或手机号').inputValue(), '')
+      assert.equal(await field(page, '登录账号').inputValue(), '')
       assert.equal(await field(page, '登录密码').inputValue(), '')
     }
   )
   await check('handle-password-login-and-switch-back-to-sms', false, async ({ page, state }) => {
     await open(page, 'pages/login/index')
     await button(page, '使用密码登录').click()
-    const identifier = field(page, '账号或手机号')
+    const identifier = field(page, '登录账号')
     assert.equal(await identifier.getAttribute('autocomplete'), 'username')
     assert.equal(await identifier.getAttribute('inputmode'), 'text')
     await identifier.fill('dy000000000001')
@@ -608,12 +632,12 @@ try {
       'a handle cannot become an SMS destination'
     )
     await button(page, '使用密码登录').click()
-    await field(page, '账号或手机号').fill('dy000000000001')
+    await field(page, '登录账号').fill('dy000000000001')
     await field(page, '登录密码').fill('FixturePassword1')
     await agreeToLoginTerms(page)
     state.passwordError = true
     await button(page, '登录').click()
-    await text(page, '账号、手机号或密码不正确，可使用短信登录')
+    await text(page, '账号或密码不正确，可使用短信登录')
     state.passwordError = false
     await button(page, '登录').click()
     await page.waitForFunction(() =>
@@ -799,7 +823,7 @@ try {
       await page.waitForFunction(
         () => document.querySelector('input[aria-label="登录密码"]')?.value === 'FixturePassword1'
       )
-      assert.equal(await field(page, '账号或手机号').inputValue(), oldPhone)
+      assert.equal(await field(page, '登录账号').inputValue(), oldPhone)
       await shot(page, 'registration-returning-password-375')
       await agreeToLoginTerms(page)
       await button(page, '登录').click()
@@ -824,7 +848,7 @@ try {
       await open(page, 'pages/login/index')
       await text(page, '密码登录')
       assert.equal(await field(page, '登录密码').inputValue(), '')
-      assert.equal(await field(page, '账号或手机号').inputValue(), '')
+      assert.equal(await field(page, '登录账号').inputValue(), '')
       await button(page, '使用短信验证码登录').click()
       await text(page, '手机号登录')
     }

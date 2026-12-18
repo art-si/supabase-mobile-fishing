@@ -1,6 +1,14 @@
 import { normalizePhone } from './rules'
 
+export function normalizeEmail(value: string) {
+  const email = value.trim().toLowerCase()
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    throw new Error('请输入有效的邮箱地址')
+  return email
+}
+
 export function normalizeLoginIdentifier(value: string) {
+  if (value.includes('@')) return normalizeEmail(value)
   const handle = value.trim().toUpperCase()
   if (/^DY[0-9A-F]{12}$/.test(handle)) return handle
   return normalizePhone(value)

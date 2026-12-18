@@ -201,6 +201,7 @@ await context.route('**/*', async (route) => {
       size: 1128375
     })
   }
+  if (url.pathname.endsWith('fishing_dictionaries')) return reply([])
   const body = req.postDataJSON() || {},
     p = body.payload || {}
   if (url.pathname === '/functions/v1/amap') {
@@ -447,7 +448,7 @@ try {
   await shot('upload-auth-recovery-375')
   await button('登录后继续上传').click()
   await button('使用密码登录').click()
-  await field('账号或手机号').fill('13800000000')
+  await field('登录账号').fill('13800000000')
   await field('登录密码').fill('Fixture-only-password-7!')
   const recoveredUpload = page.waitForResponse(
     response => response.url().endsWith('/functions/v1/media-upload') && response.status() === 200

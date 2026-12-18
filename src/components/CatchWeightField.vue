@@ -3,7 +3,8 @@ import { computed, ref } from 'vue'
 import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileSelect from '@mobile-core/components/MobileSelect.vue'
-import { changeWeightUnit, weightUnits, type WeightUnit } from '@/domain/catch-measurements'
+import { weightUnitOptions } from '@/services/dictionaries'
+import { changeWeightUnit, type WeightUnit } from '@/domain/catch-measurements'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = defineProps<{
   field: string
@@ -56,7 +57,7 @@ const selection = computed({
           :field="`${field}-unit`"
           :label="`${inputLabel || label}单位`"
           placeholder="选择单位"
-          :options="weightUnits"
+          :options="weightUnitOptions"
           :disabled="disabled"
         />
       </MobileField>

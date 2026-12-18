@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { authSessionFromResponse, smsLoginUnavailable } from '../src/domain/auth-errors'
-import { passwordIssue, maskPhone, normalizeLoginIdentifier } from '../src/domain/account-security'
+import { passwordIssue, maskPhone, normalizeEmail, normalizeLoginIdentifier } from '../src/domain/account-security'
 import { normalizePhone } from '../src/domain/rules'
 
 const A = '11111111-1111-4111-8111-111111111111',
@@ -64,7 +64,7 @@ function harness(
     },
     '@/domain/rules': { normalizePhone },
     '@/domain/auth-errors': { authSessionFromResponse, smsLoginUnavailable },
-    '@/domain/account-security': { passwordIssue, normalizeLoginIdentifier },
+    '@/domain/account-security': { passwordIssue, normalizeEmail, normalizeLoginIdentifier },
     '@/config': { config: flags },
     './login-memory': { rememberedLogin: { forgetOwner: async () => undefined } }
   }
@@ -106,6 +106,36 @@ function harness(
     }
   }
 }
+
+test('email login and binding keep the mobile UUID and never register another user', async () => {
+  const email = 'angler@example.test'
+  assert.equal(normalizeLoginIdentifier(' Angler@Example.Test '), email)
+  assert.throws(() => normalizeLoginIdentifier('invalid@'))
+  const h = harness(async (path, options) => {
+    if (path === '/auth/v1/token?grant_type=password') {
+      assert.equal(options.data.email, email)
+      assert.ok(!options.data.phone)
+      return session()
+    }
+    if (path === '/auth/v1/user' && options?.method === 'PUT') {
+      assert.equal(options.data.email, email)
+      return { id:A, new_email:email }
+    }
+    if (path === '/auth/v1/verify') {
+      assert.equal(options.data.type, 'email_change')
+      return {user: {id: options.data.token === '111111' ? B : A}}
+    }
+    assert.equal(path,'/auth/v1/user')
+    return {id:A,email,email_confirmed_at:'2026-12-18'}
+  })
+  await h.api.passwordLogin(email,'fixture-secret')
+  assert.equal(h.current.value?.user.id,A)
+  assert.equal(await h.api.requestEmail(email),email)
+  await assert.rejects(h.api.verifyEmail(email,'111111'), {code:'SESSION_CHANGED'})
+  await h.api.verifyEmail(email,'222222')
+  assert.equal((await h.api.emailIdentity()).email,email)
+  assert.equal(h.saved.length,1)
+})
 
 test('password validation and phone masking preserve user input and enforce the service limits', () => {
   for (const bad of ['short1', '12345678', 'onlyletters', 'A1' + '中'.repeat(30), 'a1'.repeat(33)])
@@ -243,7 +273,7 @@ test('wrong password and stale password responses offer recovery without replaci
   })
   await assert.rejects(failed.api.passwordLogin(phone, 'wrong'), {
     code: 'PASSWORD_INCORRECT',
-    message: '账号、手机号或密码不正确，可使用短信登录'
+    message: '账号或密码不正确，可使用短信登录'
   })
   let release!: (value: unknown) => void
   const h = harness(

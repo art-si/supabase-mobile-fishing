@@ -223,7 +223,7 @@ function validate(withCode: boolean) {
       : normalizePhone(visible.phone)
   } catch {
     phoneError.value = passwordMode.value
-      ? '请输入正确的钓友号或中国大陆手机号'
+      ? '请输入正确的钓友号、手机号或邮箱'
       : visible.phone.trim()
         ? '请输入正确的中国大陆手机号'
         : '请输入手机号码'
@@ -267,7 +267,7 @@ async function run(kind: 'send' | 'login' | 'other', task: () => Promise<void>) 
     )
       return
     if (passwordMode.value && e instanceof ApiError && e.code === 'PASSWORD_INCORRECT') {
-      passwordError.value = canSendSms ? e.message : '账号、手机号或密码不正确，请重新填写'
+      passwordError.value = canSendSms ? e.message : '账号或密码不正确，请重新填写'
       void focusField('login-password')
       return
     }
@@ -447,7 +447,7 @@ function switchPassword() {
             <text class="login-description">{{
               sessionNotice && !auth.signedIn ? sessionNotice : showCredentials
                 ? passwordMode
-                  ? '用钓友号或绑定的手机号登录。'
+                  ? '用钓友号、手机号或已验证邮箱登录。'
                   : '新手机号验证后自动注册。'
                 : '授权后验证本机号码，首次登录自动注册。'
             }}</text>
@@ -461,11 +461,11 @@ function switchPassword() {
                   ref="phoneControl"
                   v-model="phone"
                   field="phone"
-                  :label="passwordMode ? '账号或手机号' : '手机号码'"
+                  :label="passwordMode ? '登录账号' : '手机号码'"
                   :inputmode="passwordMode ? 'text' : 'tel'"
                   :autocomplete="passwordMode ? 'username' : 'tel'"
-                  :maxlength="passwordMode ? 32 : 16"
-                  :placeholder="passwordMode ? '钓友号或手机号' : '中国大陆手机号'"
+                  :maxlength="passwordMode ? 254 : 16"
+                  :placeholder="passwordMode ? '钓友号、手机号或邮箱' : '中国大陆手机号'"
                   :disabled="busy || phoneLoginScope !== null"
                   :error="phoneError"
                   :focus="focusedField === 'phone'"

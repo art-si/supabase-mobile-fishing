@@ -86,7 +86,7 @@ watch(
       <template v-else-if="auth.signedIn">
         <view class="account-heading account-section"
           ><text class="account-title" role="heading" aria-level="1">登录方式</text
-          ><text class="account-description">手机号、钓友号都登录同一个账号。</text></view
+          ><text class="account-description">钓友号、手机号和已验证邮箱共用同一个账号。</text></view
         >
         <view v-if="phone" class="account-list account-section">
           <view v-if="handle" class="list-row account-handle-row account-row">
@@ -104,6 +104,13 @@ watch(
               ><text class="caption account-caption account-row-value">{{ maskPhone(phone) }}</text></view
             ><text class="caption account-caption account-row-tail">更换</text><MobileIcon name="chevron" :size="18"
           /></MobileAction>
+          <MobileAction class="list-row account-row" @click="uni.navigateTo({ url: '/pages/account/email' })">
+            <view class="account-row-copy">
+              <text class="menu-label">登录邮箱</text>
+              <text class="caption account-caption account-row-value">绑定或更换邮箱</text>
+            </view>
+            <MobileIcon name="chevron" :size="18" />
+          </MobileAction>
           <MobileAction
             class="list-row account-row account-row--last"
             @click="uni.navigateTo({ url: '/pages/account/password?mode=set' })"
@@ -115,7 +122,7 @@ watch(
         </view>
         <text v-if="copyFeedback" class="caption account-section account-caption" role="status">{{ copyFeedback }}</text>
         <text class="caption account-section account-caption"
-          >设置密码后，可用钓友号或手机号登录。钓友号固定，昵称可在个人资料中修改。更换手机号后，记录、收藏和关注关系都会保留。</text
+          >设置密码后，以上登录方式都可以使用。钓友号固定，昵称可在个人资料中修改。更换手机号后，记录、收藏和关注关系都会保留。</text
         >
         <text class="caption account-section account-caption"
           >登录状态会自动保存。主动退出、登录失效或更换设备后，需要重新登录。</text

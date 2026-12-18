@@ -150,6 +150,7 @@ async function setup({ useClock = false, located = true, expiredSession = false 
         body: JSON.stringify(body)
       })
     if (request.method() === 'OPTIONS') return json(200, {})
+    if (url.pathname === '/rest/v1/rpc/fishing_dictionaries') return json(200, [])
     const record = { method: request.method(), path: url.pathname, body: request.postDataJSON() }
     state.requests.push(record)
     if (expiredSession && url.pathname === '/auth/v1/token')
@@ -543,7 +544,7 @@ try {
       assert.equal(await page.getByRole('button', { name: '忘记密码', exact: true }).count(), 0)
       assert.equal(state.requests.length, 0)
       await profileScreens(page, heading)
-      await page.getByRole('textbox', { name: '账号或手机号' }).fill(fixturePhone)
+      await page.getByRole('textbox', { name: '登录账号' }).fill(fixturePhone)
       const password = page.locator('input[aria-label="登录密码"]')
       const submit = page.getByRole('button', { name: '登录', exact: true })
       await password.fill('wrong-test-password')
@@ -564,7 +565,7 @@ try {
       assert.equal(requests(state, 'token').length, 1)
       releasePassword()
       state.passwordGate = null
-      await textIncludes(page, '账号、手机号或密码不正确，请重新填写')
+      await textIncludes(page, '账号或密码不正确，请重新填写')
       assert.equal(await submit.isEnabled(), true)
       assert.notEqual(await submit.getAttribute('aria-busy'), 'true')
       await password.fill('test-only-password')
@@ -584,7 +585,7 @@ try {
     })
     await check('password-login-without-location', async ({ page, state }) => {
       await page.getByRole('button', { name: '使用密码登录', exact: true }).click()
-      await page.getByRole('textbox', { name: '账号或手机号' }).fill(fixturePhone)
+      await page.getByRole('textbox', { name: '登录账号' }).fill(fixturePhone)
       await page.locator('input[aria-label="登录密码"]').fill('test-only-password')
       await shot(page, 'password-without-location-375')
       await consent(page).click()

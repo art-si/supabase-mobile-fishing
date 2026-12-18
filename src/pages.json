@@ -7,6 +7,7 @@
     { "path": "pages/home/index", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/login/index" },
     { "path": "pages/account/security" },
+    { "path": "pages/account/email" },
     { "path": "pages/account/connections" },
     { "path": "pages/account/password" },
     { "path": "pages/account/phone" },

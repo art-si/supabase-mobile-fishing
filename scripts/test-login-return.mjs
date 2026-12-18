@@ -130,6 +130,7 @@ async function fixture(options = {}) {
       escaped.push(url.pathname)
       return route.abort()
     }
+    if (url.pathname.endsWith('fishing_dictionaries')) return reply([])
     if (url.pathname.endsWith('fishing_moderation')) return reply({ allowed: false })
     if (url.pathname.endsWith('fishing_read')) {
       const { action, payload } = request.postDataJSON()
@@ -173,7 +174,7 @@ async function login(page) {
   await page.waitForURL(/pages\/login\/index/)
   // Route changes precede component mount; wait for the actual entry before switching.
   await button(page, '使用密码登录').click()
-  await page.locator('input[aria-label="账号或手机号"]:visible').fill('13800000000')
+  await page.locator('input[aria-label="登录账号"]:visible').fill('13800000000')
   await page.locator('input[aria-label="登录密码"]:visible').fill('ContractOnly!234')
   const consent = page
     .getByRole('checkbox', { name: '同意用户协议与隐私说明', exact: true })
