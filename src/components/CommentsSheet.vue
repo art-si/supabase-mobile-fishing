@@ -2,12 +2,12 @@
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import ContentReportAction from './ContentReportAction.vue'
 import ContentReviewStatus from './ContentReviewStatus.vue'
-import { commentsEnabled, discussionPage, publishComment, removeComment, type DiscussionItem } from '@/services/discussion'
+import { commentAccess, discussionPage, publishComment, removeComment, type CommentAccess, type DiscussionItem } from '@/services/discussion'
 import { ApiError } from '@/services/http'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
-import { onHide, onUnload } from '@dcloudio/uni-app'
+import { onHide, onShow, onUnload } from '@dcloudio/uni-app'
 import { useSystemInsets } from '@mobile-core/system-insets'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
@@ -54,7 +54,10 @@ const items = ref<DiscussionItem[]>([])
 const next = ref<string | null>(null)
 const total = ref<number>()
 const isPost = computed(() => props.target.startsWith('post:'))
-const enabled = ref<boolean>()
+const access = ref<CommentAccess>()
+const enabled = computed(() => access.value?.write)
+const canReply = computed(() => access.value?.reply === true)
+const ownOnly = computed(() => access.value?.enabled && !access.value.read)
 const likesTab = ref(false)
 const likesList = ref<InstanceType<typeof DiscussionLikes>>()
 const editing = ref(false)
@@ -78,7 +81,7 @@ const replyName = computed(() => replyTarget.value?.author?.nickname || '钓友'
 const media = ref<MediaUploadEntry[]>([])
 const uploader = ref<InstanceType<typeof MobileMediaUploader>>()
 const showCamera = canUseCamera()
-const canSend = computed(() => enabled.value === true && (!reply.value || !!replyTarget.value) && !!(draft.value.trim() || media.value.length)
+const canSend = computed(() => enabled.value === true && (!reply.value || (canReply.value && !!replyTarget.value)) && !!(draft.value.trim() || media.value.length)
   && !uploader.value?.choosing && media.value.every(item => item.asset))
 const keyboardHeight = ref(0)
 const focus = ref(false)
@@ -123,7 +126,7 @@ function clearDraft() {
   request = undefined
 }
 
-async function load(more = false) {
+async function load(more = false): Promise<void> {
   if (!open.value || !props.target || (more && (!next.value || loading.value || busy.value))) return
   const current = ++version
   loading.value = true
@@ -132,13 +135,19 @@ async function load(more = false) {
   try {
     const [result, allowed] = await Promise.all([
       discussionPage(props.target, more ? next.value : null, auth.userId || ''),
-      commentsEnabled().catch(() => undefined)
+      commentAccess(isPost.value ? 'posts' : 'spots')
     ])
     if (version !== current) return
-    enabled.value = allowed === undefined ? undefined : allowed === true
-    if (!enabled.value) editing.value = false
+    const reset = !more || access.value?.read !== allowed.read || access.value?.enabled !== allowed.enabled
+    access.value = allowed
+    if (!enabled.value) editing.value = focus.value = emojiOpen.value = false
+    if (!canReply.value) reply.value = undefined
+    if (!allowed.read) reporting.value = undefined
+    if (more && reset) return await load()
     const ids = new Set(items.value.map(item => item.id))
-    items.value = more ? [...items.value, ...result.items.filter(item => !ids.has(item.id))] : result.items
+    const visible = !allowed.enabled ? [] : allowed.read ? result.items :
+      result.items.filter(item => item.own).map(item => ({ ...item, reply_to: null, reply_to_id: null }))
+    items.value = more ? [...items.value, ...visible.filter(item => !ids.has(item.id))] : visible
     next.value = result.next ?? null
     total.value = result.total
     emit('count', result.total)
@@ -185,14 +194,12 @@ watch([open, () => props.target], ([visible, target], previous) => {
   actionError.value = notice.value = ''
   likesTab.value = editing.value = false
   reporting.value = undefined
-  enabled.value = undefined
+  access.value = undefined
   expanded.value = []
-  if (target !== previous?.[1]) {
-    items.value = []
-    next.value = null
-    total.value = undefined
-    clearDraft()
-  }
+  items.value = []
+  next.value = null
+  total.value = undefined
+  if (target !== previous?.[1]) clearDraft()
   if (visible) void load().then(() => {
     if (open.value && props.target === target && items.value.length) analyse(target)
   })
@@ -205,8 +212,15 @@ watch(() => auth.context, () => {
   items.value = []
   next.value = null
   total.value = undefined
-  enabled.value = undefined
+  access.value = undefined
   if (open.value) void load()
+})
+onShow(() => {
+  if (open.value && !busy.value && !loading.value && !uploader.value?.choosing) {
+    access.value = undefined
+    items.value = []
+    void load()
+  }
 })
 watch(() => auth.userId, (user, previous) => {
   if (previous && user !== previous) {
@@ -254,7 +268,7 @@ async function focusComposer() {
   focus.value = true
 }
 function selectReply(item: DiscussionItem) {
-  if (busy.value || !enabled.value || !signedIn(item.id)) return
+  if (busy.value || !canReply.value || !signedIn(item.id)) return
   reply.value = item
   actionError.value = notice.value = ''
   void focusComposer()
@@ -319,7 +333,12 @@ async function submit() {
     if (body) analyse(target, true)
   } catch (cause) {
     if (scope === auth.context && props.target === target) {
-      if (cause instanceof ApiError && cause.code === 'COMMENTS_DISABLED') enabled.value = false
+      if (cause instanceof ApiError && ['COMMENTS_DISABLED', 'COMMENT_REPLIES_DISABLED'].includes(cause.code)) {
+        access.value = undefined
+        items.value = []
+        editing.value = focus.value = false
+        await load()
+      }
       actionError.value = errorText(cause)
     }
   } finally {
@@ -385,16 +404,17 @@ async function remove() {
         <text class="discussion-sheet__title muted" :max-lines="2">{{ title }}</text>
         <text v-if="total && total > 1" class="caption">最新在前</text>
       </view>
+      <text v-if="ownOnly" class="caption">当前只能查看自己的评论</text>
       <MobileLoadError v-if="error" inline :message="error" title="评论暂时无法更新" @retry="load()" />
       <MobileSkeleton v-if="loading && !items.length" label="正在读取评论…" bare />
       <view v-else-if="!items.length && !error" class="discussion-empty">
         <view class="discussion-empty__icon"><MobileIcon name="message" :size="30" color="var(--lake)" /></view>
-        <text class="heading">还没有评论</text>
+        <text class="heading">{{ access?.enabled === false ? '评论区已关闭' : ownOnly ? '你还没有发表评论' : '还没有评论' }}</text>
         <text v-if="enabled" class="muted discussion-empty__hint">来聊聊你的垂钓经验吧</text>
       </view>
       <view v-for="row in rows" :key="row.item.id" class="discussion-row" :class="{ 'discussion-row--nested': row.nested }">
         <DiscussionComment :item="row.item" :nested="row.nested" :author-id="authorId"
-          :can-reply="!!enabled && row.item.status !== 'hidden'" :disabled="busy" :inactive="!open"
+          :can-reply="canReply && row.item.status !== 'hidden'" :disabled="busy" :inactive="!open"
           :reply-label="'回复 ' + (row.item.author?.nickname || '钓友')" media-label="评论附件"
           @reply="selectReply(row.item)">
           <template #management>
@@ -422,7 +442,7 @@ async function remove() {
     </view>
     <template #footer>
       <view v-if="!likesTab" class="discussion-composer" :style="nativeComposerStyle">
-        <view v-if="enabled === false" class="discussion-sheet__notice"><text class="muted">评论和回复已关闭</text></view>
+        <view v-if="access?.enabled && !enabled" class="discussion-sheet__notice"><text class="muted">当前仅可查看评论</text></view>
         <MobileAction v-else-if="enabled == null && !loading" class="text-action" @click="load()">重新加载评论</MobileAction>
         <MobileAction v-else-if="enabled && !editing" class="discussion-write" @click="beginComment">
           <MobileIcon name="message" :size="18" color="var(--reed)" />

@@ -5,10 +5,16 @@ import * as presets from '@/domain/fishing-presets'
 import { weightUnits } from '@/domain/catch-measurements'
 import { audienceOptions as audiences } from '@/domain/rules'
 import { reportCategories } from '@/domain/water-report'
-import { updateCityOptions } from '@/domain/cities'
 import { request } from './http'
+import { notificationSections } from '@/domain/notifications'
 
 const fallback: Record<string, readonly WebDictionaryOption[]> = {
+  feedFilter: [{ id: 'recommended', name: '推荐' }, { id: 'following', name: '关注' }, { id: 'city', name: '同城' }],
+  mapSearchScope: [{ id: 'water', name: '水域' }, { id: 'all', name: '全部地点' }],
+  reportSection: [{ id: 'publish', name: '举报指引' }, { id: 'records', name: '我的上报记录' }],
+  reviewComparison: [{ id: 'proposal', name: '本次修改' }, { id: 'current', name: '当前版本' }],
+  notificationSection: notificationSections.map(o => ({ id: o.value, name: o.label })),
+  notificationReminder: [{ id: 'likes', name: '点赞提醒' }, { id: 'comments', name: '评论与回复' }],
   fishSpecies: presets.fishSpeciesOptions,
   fishingMethod: presets.fishingMethodOptions,
   fishingBait: presets.fishingBaitOptions,
@@ -39,6 +45,21 @@ export const waterReportOptions = options('waterReportCategory')
 export const postKindOptions = segments('postKind')
 export const fishingStatusOptions = segments('fishingStatus')
 
+export const feedFilters = segments('feedFilter')
+export const searchScopes = segments('mapSearchScope')
+export const comparisonOptions = segments('reviewComparison')
+export const reportTabs = segments('reportSection')
+export const notificationTabs = computed(() => choices.notificationSection!.map(({ id, name }) => ({
+  value: id as typeof notificationSections[number]['value'], label: name
+})))
+export const reminderOptions = computed(() => choices.notificationReminder!.flatMap(({ id, name }) =>
+  id === 'likes' || id === 'comments' ? [{ key: id as 'likes' | 'comments', label: name }] : []
+))
+export const waterFilters = computed(() => [
+  { value: '', label: '全部' },
+  ...waterTypeOptions.value.map(({ id, name }) => ({ value: id, label: name }))
+])
+
 let pending: Promise<void> | undefined
 export function refreshDictionaries() {
   if (!backendReady || pending) return pending
@@ -49,10 +70,6 @@ export function refreshDictionaries() {
         if (!group || !Array.isArray(group.options)) continue
         const code = String(group.code)
         const items = group.options.filter((v: { status?: string }) => v?.status === '1')
-        if (code === 'fishingCity') {
-          updateCityOptions(items)
-          continue
-        }
         if (!Object.prototype.hasOwnProperty.call(fallback, code) || !items.length) continue
         const list = parseWebDictionary(items)
         // Closed enums control privacy, conversions and API payloads. Only labels and order vary.

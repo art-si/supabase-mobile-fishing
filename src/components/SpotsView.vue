@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { waterFilters } from '@/services/dictionaries'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVisible: true })
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
@@ -394,12 +395,7 @@ defineExpose({ refresh, reachBottom })
         class="mobile-stack-item"
         label="水域类型"
         single-row
-        :options="[
-          { value: '', label: '全部' },
-          { value: '自然水域', label: '自然水域' },
-          { value: '水库', label: '水库' },
-          { value: '钓场', label: '钓场' }
-        ]"
+        :options="waterFilters"
       />
       <MobileLoadError v-if="error" class="mobile-stack-item" title="钓位暂未加载" :message="error" @retry="refresh" />
       <MobileSkeleton v-if="readingSpots && !cards.length" class="mobile-stack-item" label="正在读取钓位…" />

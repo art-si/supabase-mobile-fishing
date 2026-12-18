@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { waterReportOptions } from '@/services/dictionaries'
+import { waterReportOptions, reportTabs as tabs } from '@/services/dictionaries'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
@@ -56,7 +56,6 @@ const auth = useAuthStore(),
   id = ref('')
 const tab = ref('publish')
 const safetyOpen = ref(false), publicDirectoryOpen = ref(false)
-const tabs = [{ value: 'publish', label: '举报指引' }, { value: 'records', label: '我的上报记录' }]
 const editing = ref<WaterReport | null>(null)
 const recordsVersion = ref(0)
 const records = ref<InstanceType<typeof ReportRecords>>()

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { searchScopes } from '@/services/dictionaries'
 import { computed, ref, watch } from 'vue'
 // #ifdef H5
 import { nextTick } from 'vue'
@@ -34,7 +35,6 @@ const auth = useAuthStore(),
   allResults = ref(false),
   scope = ref<'water' | 'all'>('water')
 const waterContext = computed(() => !pick.value || waterPick.value)
-const searchScopes = [{ value: 'water', label: '水域' }, { value: 'all', label: '全部地点' }] as const
 const items = ref<MapPlace[]>([]),
   selected = ref<MapPlace | null>(null),
   page = ref(1)

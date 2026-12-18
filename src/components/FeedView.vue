@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { feedFilters as options } from '@/services/dictionaries'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVisible: true })
 import { computed, onScopeDispose, ref, watch } from 'vue'
@@ -46,11 +47,7 @@ const emptyFeed = computed(() => {
   if (filter.value === 'city') return { title: '当前城市暂无鱼情', description: '可以切换城市查看其他地方的分享。' }
   return { title: '暂无鱼情分享', description: '点右上角的加号，分享你的鱼情。' }
 })
-const options = [
-  { value: 'recommended', label: '推荐' },
-  { value: 'following', label: '关注' },
-  { value: 'city', label: '同城' }
-]
+
 const snapshot = (keyword: string, page = emptyPage()) => ({ ...page, keyword })
 const { data, loading, error, load, invalidate } = useResource(async () => {
   const keyword = submitted.value

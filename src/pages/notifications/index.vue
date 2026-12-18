@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { notificationTabs as notificationSections, reminderOptions } from '@/services/dictionaries'
 
 import { computed, ref, watch } from 'vue'
 import { onLoad, onReachBottom } from '@dcloudio/uni-app'
@@ -25,7 +26,6 @@ import { notifications } from '@/services/notifications'
 import { isTransientRequestError } from '@/services/http'
 import { errorText, relativeTime } from '@/domain/rules'
 import {
-  notificationSections,
   notificationCount,
   notificationUrl,
   hasNewNotification,
@@ -194,10 +194,6 @@ async function open(item: InboxNotification) {
     })
   })
 }
-const reminderOptions = [
-  { key: 'likes', label: '点赞提醒' },
-  { key: 'comments', label: '评论与回复' }
-] as const
 async function toggleReminder(key: keyof NotificationPreferences) {
   if (!preferences.value) return
   const enabled = !preferences.value[key]

@@ -8,8 +8,14 @@ import {
 } from './spot-community'
 
 export type DiscussionItem = SpotDiscussion & { status?: 'published' | 'hidden' }
-export function commentsEnabled() {
-  return sessionRequest<boolean>('/rest/v1/rpc/fishing_comments_enabled', { method: 'POST', data: {} }, false)
+export interface CommentAccess {
+  enabled: boolean
+  read: boolean
+  write: boolean
+  reply: boolean
+}
+export function commentAccess(scope: 'posts' | 'spots') {
+  return sessionRequest<CommentAccess>('/rest/v1/rpc/fishing_comment_access', { method: 'POST', data: { scope } }, false)
 }
 
 export async function discussionPage(target: string, cursor: string | null, userId: string): Promise<{

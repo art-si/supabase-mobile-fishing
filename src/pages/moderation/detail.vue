@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { comparisonOptions } from '@/services/dictionaries'
 import { computed, nextTick, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
-import { commentsEnabled } from '@/services/discussion'
+import { commentAccess } from '@/services/discussion'
 import FishingShell from '@/components/FishingShell.vue'
 import FishingPhotos from '@/components/FishingPhotos.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
@@ -53,10 +54,6 @@ const missing = computed(() => !id.value || !type.value)
 const details = computed(() =>
   Object.entries(displayed.value?.details || {}).filter(([, value]) => Boolean(value))
 )
-const comparisonOptions = [
-  { value: 'proposal', label: '本次修改' },
-  { value: 'current', label: '当前版本' }
-] as const
 const photoKey = computed(
   () => `${item.value?.id}-${item.value?.revision}-${photoGeneration.value}`
 )
@@ -125,7 +122,7 @@ async function load() {
       id: id.value,
       type: type.value
     })
-    const permit = data?.type === 'comment' && await commentsEnabled().catch(() => false)
+    const permit = data?.type === 'comment' && await commentAccess('posts').then(access => access.enabled).catch(() => false)
     if (current === version) {
       commentsOpen.value = permit
       item.value = data

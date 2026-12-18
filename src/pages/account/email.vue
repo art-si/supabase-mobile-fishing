@@ -19,7 +19,7 @@ function clear() {
   busy.value = false
   verified.value = pending.value = address.value = code.value = error.value = notice.value = ''
 }
-async function run(action: 'read' | 'send' | 'verify') {
+async function run(action: 'read' | 'send' | 'verify' | 'verifyCurrent') {
   if (busy.value) return
   const current = ++version
   busy.value = true
@@ -36,16 +36,21 @@ async function run(action: 'read' | 'send' | 'verify') {
       notice.value = '验证邮件已发送。如同时收到两封确认邮件，请分别确认。'
       return
     }
-    if (action === 'verify') await verifyEmail(pending.value, code.value)
+    const submitting = action === 'verify' || action === 'verifyCurrent'
+    if (submitting) await verifyEmail(action === 'verifyCurrent' ? verified.value : pending.value, code.value)
     if (version !== current) return
     const user = await emailIdentity()
     if (version !== current) return
-    if (pending.value !== user.pending) code.value = ''
+    if (submitting || pending.value !== user.pending) code.value = ''
+    if (pending.value && !user.pending && user.email.toLowerCase() === pending.value.toLowerCase()) {
+      address.value = ''
+      notice.value = '邮箱已验证，可使用原登录密码。'
+    }
     verified.value = user.email
     pending.value = user.pending
     if (!ready.value || !address.value) address.value = user.pending
     ready.value = true
-    if (action === 'verify' && user.pending) notice.value = '还需完成邮箱确认，请查看邮件后刷新。'
+    if (submitting && user.pending) notice.value = '请继续验证另一个邮箱。'
   } catch (e) {
     if (version === current) error.value = errorText(e)
   } finally {
@@ -74,11 +79,15 @@ onHide(() => { version++; busy.value = false; code.value = '' })
             pending && address.trim().toLowerCase() === pending ? '重新发送验证邮件' : '发送验证邮件'
           }}</MobileAction>
         <template v-if="pending">
-          <text class="caption account-section account-caption break-email">待验证邮箱 {{ pending }}。请点击邮件中的链接，返回后刷新。如果收到验证码，也可以在下方输入。</text>
+          <text class="caption account-section account-caption break-email">待验证邮箱 {{ pending }}。收到验证码请在下方填写。若邮件只有链接，请点击后返回刷新，即使跳转失败也可核对结果。</text>
           <MobileField v-model="code" class="account-section" field="login-email-code" label="邮箱验证码"
             inputmode="numeric" autocomplete="one-time-code" :maxlength="10" placeholder="请输入邮件中的验证码"
             :disabled="busy" no-bottom-space />
-          <MobileAction class="primary account-section" :disabled="busy || !code.trim()" @click="run('verify')">验证邮箱</MobileAction>
+          <MobileAction class="primary account-section" :disabled="busy || !code.trim()" @click="run('verify')">{{
+            verified ? '验证新邮箱' : '验证邮箱'
+          }}</MobileAction>
+          <MobileAction v-if="verified" class="secondary account-section" :disabled="busy || !code.trim()"
+            @click="run('verifyCurrent')">验证原邮箱</MobileAction>
         </template>
       </template>
       <text v-if="notice" class="caption account-section account-caption" role="status">{{ notice }}</text>
