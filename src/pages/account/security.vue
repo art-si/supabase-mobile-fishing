@@ -106,7 +106,7 @@ watch(
           /></MobileAction>
           <MobileAction class="list-row account-row" @click="uni.navigateTo({ url: '/pages/account/email' })">
             <view class="account-row-copy">
-              <text class="menu-label">登录邮箱</text>
+              <text class="name">登录邮箱</text>
               <text class="caption account-caption account-row-value">绑定或更换邮箱</text>
             </view>
             <MobileIcon name="chevron" :size="18" />
