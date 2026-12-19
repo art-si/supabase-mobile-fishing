@@ -64,7 +64,7 @@ function copyNumber(label: string, value: string) {
           @click="preview(code)"
         >
           <view class="row">
-            <text class="grow name">{{ code.title }}</text>
+            <text class="grow menu-label">{{ code.title }}</text>
             <MobileIcon name="chevron" :size="16" />
           </view>
           <image class="contact-code__image mobile-stack-item--tight" :style="nativeCodeStyle" :src="code.image" mode="aspectFit" show-menu-by-longpress aria-hidden="true" />

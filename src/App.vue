@@ -8,7 +8,6 @@ import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
 import { useAuthStore } from '@/stores/auth'
 import { resumeSession, watchExternalSessions } from '@/services/session'
 import { useAppearanceStore, watchSystemAppearance } from '@/stores/appearance'
-import { initializeLiveUpdates, setLiveForeground } from '@/services/live-updates'
 import { appForeground, setAppForeground } from '@/services/app-activity'
 import { checkEntryLocation, disposeEntryLocation, startEntryLocation, suspendEntryLocation } from '@/services/entry-location'
 import { disposeEntryPrivacy, entryPrivacyReady, startEntryPrivacy } from '@/services/entry-privacy'
@@ -26,7 +25,6 @@ function startApprovedServices() {
   privateServicesStarted = true
   void useAuthStore().hydrate()
   watchExternalSessions()
-  initializeLiveUpdates()
 }
 watch(entryPrivacyReady, approved => {
   if (!launched) return
@@ -58,9 +56,6 @@ onLaunch(() => {
     { native }
   )
 })
-watch([appForeground, entryPrivacyReady], ([foreground, approved]) => {
-  setLiveForeground(foreground && approved)
-}, { flush: 'sync' })
 onShow(() => activity?.setVisible(true))
 onHide(() => activity?.setVisible(false))
 onUnmounted(() => {

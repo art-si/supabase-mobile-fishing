@@ -157,7 +157,7 @@ async function unlink() {
         <view v-if="accounts.length" class="account-list account-section">
           <view v-for="(account, index) in accounts" :class="{ 'account-row--last': index === accounts.length - 1 }" :key="account.platform" class="list-row connection-row account-row">
             <view class="account-row-copy connection-row-copy">
-              <text class="name">{{ platforms[account.platform] }}</text>
+              <text class="menu-label">{{ platforms[account.platform] }}</text>
               <text class="caption account-caption account-row-value">{{ account.boundAt ? '已绑定' : account.available ? '未绑定' : '暂不可绑定' }}</text>
             </view>
             <MobileAction v-if="account.boundAt" class="text-action" :aria-label="'解绑' + platforms[account.platform]"

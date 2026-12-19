@@ -4,7 +4,22 @@ import { captureNativeGcj02, nativeLocationPermission } from '@mobile-core/locat
 // #endif
 // #ifdef H5
 import { captureBrowserGcj02, captureCapacitorGcj02 } from '@mobile-core/location'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
+type LocationSetting = 'denied' | 'service-off'
+const androidSettings = registerPlugin<{ open(options: { target: LocationSetting }): Promise<void> }>('FishingLocationSettings')
+
+export async function openAndroidLocationSettings(target: LocationSetting) {
+  if (Capacitor.getPlatform() !== 'android') return false
+  try {
+    await androidSettings.open({ target })
+  } catch {
+    uni.showToast({
+      title: target === 'service-off' ? '请在手机设置中开启定位服务' : '请在手机设置中允许钓友集访问位置',
+      icon: 'none'
+    })
+  }
+  return true
+}
 // #endif
 // #ifdef MP-WEIXIN
 declare const wx: {
@@ -31,6 +46,18 @@ export type EntryLocation = LocationCoordinates & { crs: 'GCJ-02'; coarse: boole
 let observedPermission: PermissionStatus | undefined
 let permissionListener: (() => void) | undefined
 
+// A native bridge can lose a callback when a system dialog backgrounds the app.
+async function boundedLocation<T>(operation: Promise<T>, timeout: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([operation, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('LOCATION_TIMEOUT')), timeout)
+    })])
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
+  }
+}
+
 export function releaseEntryPermissionListener() {
   // #ifdef H5
   if (permissionListener) observedPermission?.removeEventListener?.('change', permissionListener)
@@ -47,7 +74,7 @@ export async function readEntryPermission(
     // The native bridge distinguishes a disabled system switch from denied permission.
     // Let the entry service classify its structured errors instead of erasing them.
     const { Geolocation } = await import('@capacitor/geolocation')
-    const result = await Geolocation.checkPermissions()
+    const result = await boundedLocation(Geolocation.checkPermissions(), 8000)
     if (result.location === 'granted' || result.coarseLocation === 'granted') return 'granted'
     return result.location === 'denied' ? 'denied' : 'prompt'
   }
@@ -81,7 +108,7 @@ export async function captureEntryLocation(requestLocationService = false): Prom
   // #ifdef H5
   if (Capacitor.isNativePlatform()) {
     const { Geolocation } = await import('@capacitor/geolocation')
-    const result = await captureCapacitorGcj02(Geolocation)
+    const result = await boundedLocation(captureCapacitorGcj02(Geolocation), 30000)
     return { ...result, crs: 'GCJ-02', coarse: (result.accuracyM ?? 0) >= 1000 }
   }
   const result = await captureBrowserGcj02()
@@ -124,7 +151,7 @@ export async function captureEntryLocation(requestLocationService = false): Prom
   })
   // #endif
   // #ifdef APP && VUE3-VAPOR
-  const fix = await captureNativeGcj02({ requestLocationService })
+  const fix = await boundedLocation(captureNativeGcj02({ requestLocationService }), 30000)
   const coarse = (fix.accuracyM ?? 0) >= 1000 ||
     (fix.reducedAccuracy ?? (uni.getAppAuthorizeSetting().locationAccuracy === 'reduced'))
   return { longitude: fix.longitude, latitude: fix.latitude, accuracyM: fix.accuracyM, crs: 'GCJ-02', coarse }

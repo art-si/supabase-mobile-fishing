@@ -2,7 +2,7 @@
 import { feedFilters as options } from '@/services/dictionaries'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVisible: true })
-import { computed, onScopeDispose, ref, watch } from 'vue'
+import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import { onHide, onShow } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 // #ifndef APP && VUE3-VAPOR
@@ -24,6 +24,7 @@ import { useMutation } from '@/composables/useMutation'
 import { useLoginAction } from '@/composables/useLoginAction'
 import { useAuthStore } from '@/stores/auth'
 import { read, write } from '@/services/repository'
+import { resolveContentMedia } from '@/services/media'
 import { onContentDeleted } from '@/services/content-deletion'
 import type { Page, Post } from '@/domain/models'
 const auth = useAuthStore(),
@@ -48,13 +49,23 @@ const emptyFeed = computed(() => {
   return { title: '暂无鱼情分享', description: '点右上角的加号，分享你的鱼情。' }
 })
 
-const snapshot = (keyword: string, page = emptyPage()) => ({ ...page, keyword })
+const snapshot = (keyword: string, page = emptyPage()) => ({ ...page, keyword, mediaPending: ref(false) })
 const { data, loading, error, load, invalidate } = useResource(async () => {
   const keyword = submitted.value
-  const page = canReadFeed.value
-    ? await read<Page<Post>>('feed', { filter: filter.value, query: keyword, city: city.value })
-    : emptyPage()
-  return snapshot(keyword, page)
+  if (!canReadFeed.value) return snapshot(keyword)
+  const scope = auth.context
+  const page = await read<Page<Post>>('feed', { filter: filter.value, query: keyword, city: city.value }, 'defer')
+  const result = snapshot(keyword, page)
+  if (auth.context !== scope || !page.items.length) return result
+  // Publish the text immediately. Late signatures can only update their own
+  // snapshot, never replace a newer search, reaction, deletion or account.
+  result.items = reactive(page.items)
+  result.mediaPending.value = true
+  void resolveContentMedia(result.items, true).catch(failure => {
+    if (auth.context === scope && data.value.mediaPending === result.mediaPending)
+      mutation.error.value = errorText(failure)
+  }).finally(() => { result.mediaPending.value = false })
+  return result
 }, snapshot(''))
 const currentPage = computed(() => !searchPending.value && data.value.keyword === submitted.value)
 const visiblePosts = computed(() => currentPage.value ? data.value.items : [])
@@ -234,6 +245,7 @@ defineExpose({ refresh, reachBottom })
       :key="post.id"
       class="mobile-stack-item"
       :post="post"
+      :media-pending="data.mediaPending.value"
       :busy="mutation.busy.value"
       @react="react(post, $event)"
       @open="uni.navigateTo({ url: `/pages/post/detail?id=${post.id}` })"
@@ -271,8 +283,8 @@ defineExpose({ refresh, reachBottom })
 /* #ifdef APP && VUE3-VAPOR */
 .fishing-feed__tabs { display: flex; flex-direction: row; margin-top: 6px; margin-bottom: -10px; }
 .fishing-feed__tab { flex: 1; flex-direction: column; align-items: center; justify-content: center; min-height: 48px; padding: 0; }
-.fishing-feed__tab-label { font-size: var(--fishing-text-size); font-weight: 600; color: var(--reed); margin-top: 9px; }
-.fishing-feed__tab-label--selected { color: var(--lake); font-weight: 700; }
+.fishing-feed__tab-label { font-size: var(--fishing-name-size); font-weight: 500; color: var(--reed); margin-top: 9px; }
+.fishing-feed__tab-label--selected { color: var(--lake); font-weight: 600; }
 .fishing-feed__mark { width: 24px; height: 3px; margin-top: 6px; border-radius: 2px; }
 .fishing-feed__mark--selected { background-color: var(--lake); }
 /* #endif */

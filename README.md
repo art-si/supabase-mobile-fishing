@@ -19,6 +19,10 @@ pnpm dev:h5
 
 构建后用 `pnpm preview:h5` 预览。端口固定为 5178，预览时若已被占用会直接提示。手机须与电脑联网互通；如果访问不到，检查 Wi-Fi 客户端隔离或 Windows 防火墙的专用网络规则。普通局域网 HTTP 下浏览器可能禁用定位和相机等安全上下文能力，完整真机测试应使用 HTTPS。
 
+## 应用图标
+
+鱼形源文件是 `assets/brand/fish-symbol.svg`。运行 `pnpm brand:generate` 会从同一个三点鱼和渐变底板生成 `assets/brand/miniapp-avatar.png`、工作台用的 `src/static/brand/app-mark.png` 以及 Android、鸿蒙和 iOS 桌面图标。换图后同步工作台本地资源，并用 `app-mark.png` 更新系统参数 `mobile.workspace_icons` 中 `fishing` 的图片地址。
+
 ## 构建与验证
 
 | 目标 | 命令 | 产物／说明 |

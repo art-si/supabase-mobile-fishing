@@ -275,8 +275,36 @@ export async function resolvePhotos(posts: { media: Media[] }[]) {
   return posts
 }
 
-/** Sign avatars and attachments in the same batch, deduplicating shared paths. */
-export async function resolveContentMedia<T>(result: T): Promise<T> {
+/** Keep the feed's private URLs short-lived, even when several cards share an avatar. */
+async function signFeedAssets(assets: Media[], expiresIn: number) {
+  const paths = [...new Set(assets.map(asset => asset.path))]
+  if (!paths.length) return
+  if (paths.length === 1) {
+    await resolvePhotos([{ media: assets }])
+    return
+  }
+  const scope = sessionScope.value
+  const expiresAt = Date.now() + expiresIn * 1000
+  const signed = new Map<string, string>()
+  const rows = await sessionRequest<unknown>('/storage/v1/object/sign/fishing-media', {
+    method: 'POST', data: { paths, expiresIn }
+  }, false).catch(() => undefined)
+  assertSession(scope)
+  if (Array.isArray(rows)) {
+    for (const row of rows) {
+      if (row && !row.error && typeof row.path === 'string' && typeof row.signedURL === 'string' &&
+          row.signedURL.startsWith('/object/sign/fishing-media/'))
+        signed.set(row.path, config.supabaseUrl + '/storage/v1' + row.signedURL)
+    }
+  }
+  // Denied or missing paths stay unavailable, with the gallery's single-item retry.
+  for (const asset of assets) {
+    asset.url = signed.get(asset.path)
+    asset.urlExpiresAt = asset.url ? expiresAt : undefined
+  }
+}
+
+export async function resolveContentMedia<T>(result: T, batch = false): Promise<T> {
   const groups: { media: Media[] }[] = []
   function collect(value: unknown) {
     if (Array.isArray(value)) { value.forEach(collect); return }
@@ -287,6 +315,12 @@ export async function resolveContentMedia<T>(result: T): Promise<T> {
     for (const [key, child] of Object.entries(value)) if (key !== 'media' && key !== 'avatar') collect(child)
   }
   collect(result)
-  if (groups.length) await resolvePhotos(groups)
+  if (batch) {
+    const assets = groups.flatMap(group => group.media)
+    await Promise.all([
+      signFeedAssets(assets.filter(asset => asset.kind !== 'video'), 60),
+      signFeedAssets(assets.filter(asset => asset.kind === 'video'), 300)
+    ])
+  } else if (groups.length) await resolvePhotos(groups)
   return result
 }

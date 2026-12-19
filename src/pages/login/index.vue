@@ -718,8 +718,8 @@ function switchPassword() {
 }
 .login-brand-name {
   color: var(--lake);
-  font-size: var(--fishing-heading-size);
-  font-weight: 700;
+  font-size: var(--fishing-name-size);
+  font-weight: 600;
   line-height: 1.4;
   /* #ifndef APP */
   letter-spacing: 0.02em;
@@ -744,7 +744,7 @@ function switchPassword() {
 }
 .login-title {
   color: var(--ink);
-  font-size: var(--mobile-type-title, 20px);
+  font-size: var(--mobile-type-title, 17px);
   font-weight: var(--fishing-title-weight);
   line-height: 1.3;
   /* #ifndef APP */
@@ -754,7 +754,7 @@ function switchPassword() {
 }
 .login-description {
   color: var(--reed);
-  font-size: var(--fishing-text-size);
+  font-size: var(--fishing-name-size);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -891,10 +891,10 @@ function switchPassword() {
 }
 .login-method-row { margin-bottom: 16px; }
 .login-brand { margin-right: 12px; }
-.login-brand-name { margin-left: 8px; font-size: var(--mobile-type-heading, 16px); font-weight: 700; letter-spacing: .32px; }
+.login-brand-name { margin-left: 8px; font-size: var(--mobile-type-name, 14px); font-weight: 600; letter-spacing: .32px; }
 .login-heading-group { margin-bottom: 20px; }
-.login-title { font-size: var(--mobile-type-title, 20px); font-weight: var(--fishing-title-weight, 650); letter-spacing: -.5px; }
-.login-description { margin-top: 6px; font-size: var(--mobile-type-body, 16px); }
+.login-title { font-size: var(--mobile-type-title, 17px); font-weight: 600; letter-spacing: -.5px; }
+.login-description { margin-top: 6px; font-size: var(--mobile-type-name, 14px); }
 .login-password-options { flex-direction: row; }
 .login-identifier { margin-bottom: 16px; }
 .login-password-options { margin-top: 4px; }

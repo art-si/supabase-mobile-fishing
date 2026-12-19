@@ -10,6 +10,8 @@ export async function allowPublicReads(context, base) {
     if (url.origin === new URL(base).origin || !['https:', 'http:'].includes(url.protocol)) return route.continue()
     if (url.origin !== project) return route.abort()
     const method = request.method()
+    if (url.pathname === '/storage/v1/object/sign/fishing-media' &&
+      ['POST', 'OPTIONS'].includes(method)) return route.continue()
     if (url.pathname.startsWith('/storage/v1/object/sign/fishing-media/') &&
       ['GET', 'HEAD', 'POST', 'OPTIONS'].includes(method)) return route.continue()
     if (url.pathname === readPath && (method === 'OPTIONS' || (method === 'POST' &&

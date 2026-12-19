@@ -45,7 +45,7 @@
     "format": "prettier --write --no-error-on-unmatched-pattern src scripts tests *.json *.ts *.mjs *.html *.yaml",
     "check": "pnpm typecheck && pnpm test && pnpm test:db",
     "native:add": "mobile-pro cap add",
-    "native:sync": "pnpm build:h5 && mobile-pro cap sync",
+    "native:sync": "pnpm build:h5 && node scripts/check-native-imports.mjs && mobile-pro cap sync",
     "android:open": "mobile-pro cap open android",
     "ios:open": "mobile-pro cap open ios",
     "release:check": "node scripts/release-check.mjs",
@@ -63,7 +63,7 @@
     "libheif-js": "1.23.5",
     "mediabunny": "1.66.2",
     "pbf": "5.2.0",
-    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/af78052178d70a7d4a99a427dc80a2c3cd07a5fe.tar.gz"
+    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/4c176a9f0e5606f9076739eb45d846ce89649d76.tar.gz"
   },
   "devDependencies": {
     "@capacitor/ios": "8.6.2",

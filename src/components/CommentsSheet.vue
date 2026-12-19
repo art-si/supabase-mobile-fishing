@@ -490,8 +490,8 @@ async function remove() {
 
 <style scoped>
 .discussion-tabs { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
-.discussion-tab__label { color: var(--reed); font-size: var(--fishing-heading-size); font-weight: 600; }
-.discussion-tab__label--active { color: var(--ink); }
+.discussion-tab__label { color: var(--reed); font-size: var(--fishing-name-size); font-weight: 500; }
+.discussion-tab__label--active { color: var(--ink); font-weight: 600; }
 .discussion-management { color: var(--reed); font-size: var(--fishing-label-size); }
 .discussion-tab__count { color: var(--reed); font-size: var(--fishing-label-size); font-weight: 500; margin-left: 5px; font-variant-numeric: tabular-nums; }
 .discussion-list { padding: 0 16px 12px; min-width: 0; }

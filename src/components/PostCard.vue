@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue'
 import { onHide } from '@dcloudio/uni-app'
 import { useLongPressAction } from '@mobile-core/long-press-action'
 import MobileAvatar from '@mobile-core/components/MobileAvatar.vue'
+import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import CommentsSheet from './CommentsSheet.vue'
 import DiscussionActions from './DiscussionActions.vue'
@@ -18,7 +19,7 @@ import { useAuthStore } from '@/stores/auth'
 import type { Post } from '@/domain/models'
 import { createId, relativeTime } from '@/domain/rules'
 import { postCaption } from '@/domain/composition'
-const props = defineProps<{ post: Post; busy?: boolean; full?: boolean }>()
+const props = defineProps<{ post: Post; busy?: boolean; full?: boolean; mediaPending?: boolean }>()
 const emit = defineEmits<{ react: [kind: 'like' | 'bookmark']; open: []; deleted: [id: string] }>()
 const auth = useAuthStore(), card = ref<unknown>(), deletion = ref<InstanceType<typeof ContentDeleteAction>>()
 // Mount on first use, then let the sheet finish dismissal and restore focus.
@@ -91,8 +92,16 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
       <text v-if="post.title.trim()" class="heading">{{ post.title }}</text>
       <text v-if="post.body.trim()" class="body post-card__summary" :class="{ 'post-card__summary--titled': !!post.title.trim() }" :max-lines="3">{{ post.body }}</text>
     </MobileAction>
+    <MobileSkeleton
+      v-if="mediaPending && post.media.length"
+      class="post-card__section"
+      bare
+      row="text"
+      :row-height="112"
+      label="正在加载鱼情附件"
+    />
     <FishingPhotos
-      v-if="post.media.length"
+      v-else-if="post.media.length"
       class="post-card__section"
       :media="post.media"
       :label="`${postCaption(post)}的附件`"

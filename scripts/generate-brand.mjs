@@ -48,6 +48,18 @@ async function render(path, width, height, html, background = 'transparent') {
 }
 const centered = (color, width = '72%') =>
   `<div style="width:${width};height:100%;margin:auto;display:flex;align-items:center">${glyph(color)}</div>`
+// Keep the workspace gradient and the original speech-bubble fish together.
+const launcherBackground = (adaptive = false) =>
+  `<svg viewBox="0 0 96 96" style="position:absolute;inset:0" aria-hidden="true">
+    <defs><linearGradient id="water" x2=".25" y2="1"${adaptive ? ' gradientTransform="translate(.166667 .166667) scale(.666667)"' : ''}>
+      <stop stop-color="#1CBEAA"/><stop offset=".54" stop-color="#068578"/><stop offset="1" stop-color="#084757"/>
+    </linearGradient></defs>
+    <rect width="96" height="96" fill="url(#water)"/>
+  </svg>`
+const launcher = (radius = '0') =>
+  `<div style="position:relative;height:100%;overflow:hidden;border-radius:${radius}">${launcherBackground()}
+    <div style="position:relative;height:100%">${centered('#fff', '78%')}</div>
+  </div>`
 try {
   // This board is for optical checking, not an application screen.
   await render(
@@ -57,7 +69,7 @@ try {
     `
     <div style="font-family:'Microsoft YaHei',sans-serif;color:#182d27;padding:48px">
       <div style="display:flex;gap:64px;align-items:center">
-        <div style="width:300px;height:300px;border-radius:64px;background:#0f6b5b">${centered('#ffffff', '78%')}</div>
+        <div style="width:300px;height:300px">${launcher('21.875%')}</div>
         <div><div style="width:400px;height:240px">${glyph('#0f6b5b')}</div><div style="font-size:46px;font-weight:700;letter-spacing:4px;text-align:center">钓友集</div></div>
       </div>
       <div style="display:flex;gap:48px;align-items:center;margin-top:68px">
@@ -105,10 +117,11 @@ try {
       ['src/static/brand/favicon.png', 64],
       ['ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png', 1024]
     ])
-      await render(path, size, size, centered('#ffffff', '78%'), '#0f6b5b')
+      await render(path, size, size, launcher())
+    await render('src/static/brand/app-mark.png', 192, 192, launcher('21.875%'))
     const harmonyMedia = 'harmony-configs/AppScope/resources/base/media'
     await render(`${harmonyMedia}/fishing_icon_foreground.png`, 1024, 1024, centered('#ffffff', '78%'))
-    await render(`${harmonyMedia}/fishing_icon_background.png`, 1024, 1024, '', '#0f6b5b')
+    await render(`${harmonyMedia}/fishing_icon_background.png`, 1024, 1024, launcherBackground())
     await render(`${harmonyMedia}/fishing_start_icon.png`, 216, 216, centered('#0f6b5b', '78%'))
     // Use the same glyph and the installed project font family for a transparent lockup.
     for (const [path, width, height] of [
@@ -123,6 +136,7 @@ try {
       )
     }
     const res = 'android/app/src/main/res'
+    await render(`${res}/drawable-nodpi/fishing_background.png`, 432, 432, launcherBackground(true))
     for (const [density, size, foreground] of [
       ['mdpi', 48, 108],
       ['hdpi', 72, 162],
@@ -134,20 +148,19 @@ try {
         `${res}/mipmap-${density}/ic_launcher.png`,
         size,
         size,
-        centered('#fff', '78%'),
-        '#0f6b5b'
+        launcher()
       )
       await render(
         `${res}/mipmap-${density}/ic_launcher_round.png`,
         size,
         size,
-        `<div style="height:100%;border-radius:50%;background:#0f6b5b">${centered('#fff', '78%')}</div>`
+        launcher('50%')
       )
       await render(
         `${res}/mipmap-${density}/ic_launcher_foreground.png`,
         foreground,
         foreground,
-        centered('#fff', '58%')
+        centered('#fff', '52%')
       )
     }
     // Keep existing canvas dimensions, so no native layout/configuration changes are needed.

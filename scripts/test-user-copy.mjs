@@ -190,6 +190,7 @@ async function textCheck(page, item) {
 async function audit(page, name) {
   const value = await page.evaluate(() => {
     const surface = [...document.querySelectorAll('.fishing-page')].at(-1)
+    const paragraph = surface.querySelector('.mobile-document__paragraph')
     const controls = [...surface.querySelectorAll('[role="button"]')].filter(
       (el) => el.getBoundingClientRect().width
     )
@@ -198,9 +199,7 @@ async function audit(page, name) {
       height: innerHeight,
       scrollWidth: document.documentElement.scrollWidth,
       rootFont: getComputedStyle(document.documentElement).fontSize,
-      bodyFont:
-        surface.querySelector('.legal-section .body') &&
-        getComputedStyle(surface.querySelector('.legal-section .body')).fontSize,
+      bodyFont: paragraph && getComputedStyle(paragraph).fontSize,
       controls: controls.map((el) => ({
         label: el.getAttribute('aria-label') || el.textContent.trim(),
         width: el.getBoundingClientRect().width,
@@ -215,7 +214,9 @@ async function audit(page, name) {
       control.width >= 43.9 && control.height >= 43.9,
       name + ': small target ' + JSON.stringify(control)
     )
-  if (value.bodyFont) assert.ok(parseFloat(value.bodyFont) >= 16, name + ': legal body below 16px')
+  if (/^(privacy|terms)-/.test(name)) {
+    assert.ok(parseFloat(value.bodyFont) >= 14, name + ': legal text missing or below 14px')
+  }
 }
 async function shot(page, name, fullPage = true) {
   await page.evaluate(() => document.fonts.ready)

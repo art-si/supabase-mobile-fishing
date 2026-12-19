@@ -7,6 +7,7 @@ import { ref, watch } from 'vue'
 import { serviceErrorMessage, userErrorText } from '../src/domain/user-errors'
 import type { UploadOptions } from '../src/_mobile-core/upload-progress'
 import { VideoPreparationError } from '../src/_mobile-core/video-prepare'
+import type { Media } from '../src/domain/models'
 
 const uploadProgressCode = ts.transpileModule(
   readFileSync(new URL('../src/_mobile-core/upload-progress.ts', import.meta.url), 'utf8'),
@@ -21,6 +22,7 @@ function harness(
     changed?: boolean
     prepFailure?: boolean
     videoPrepare?: (options: UploadOptions) => Promise<void>
+    sign?: (path: string, options: { data: { paths?: string[]; expiresIn: number } }, required: boolean) => Promise<unknown>
   } = {}
 ) {
   let uploads = 0,
@@ -63,6 +65,7 @@ function harness(
     },
     './session': {
       sessionScope: scope,
+      sessionRequest: options.sign,
       accessToken: async () => 'fixture-token',
       assertSession(snapshot: number) {
         if (scope.value !== snapshot)
@@ -119,6 +122,55 @@ function harness(
   )
   return { api: exports, scope, requests, stats: () => ({ uploads, disposed }) }
 }
+
+test('feed signatures match paths, deduplicate avatars and preserve image and video expiry', async () => {
+  const calls: number[] = []
+  const { api } = harness({
+    async sign(path, { data }, required) {
+      calls.push(data.expiresIn)
+      assert.equal(required, false)
+      assert.equal(path, '/storage/v1/object/sign/fishing-media')
+      assert.equal(data.paths?.length, 2)
+      const [first, second] = data.paths!
+      return [
+        { path: second, signedURL: '/object/sign/fishing-media/' + second },
+        first === 'private' ? { path: first, error: 'denied' }
+          : { path: first, signedURL: '/object/sign/fishing-media/' + first }
+      ]
+    }
+  })
+  const asset = (path: string, kind: Media['kind'] = 'image'): Media =>
+    ({ id: path, path, width: 10, height: 10, kind })
+  const avatar = asset('avatar')
+  const duplicate = asset('avatar')
+  const blocked = asset('private')
+  const videos = [asset('first', 'video'), asset('second', 'video')]
+  const before = Date.now()
+  await api.resolveContentMedia([
+    { media: [blocked, ...videos], author: { avatar } },
+    { media: [], author: { avatar: duplicate } }
+  ], true)
+  assert.deepEqual(calls, [60, 300])
+  assert.equal(blocked.url, undefined)
+  assert.equal(duplicate.url, avatar.url)
+  assert.ok(avatar.url?.endsWith('/avatar'))
+  assert.ok(avatar.urlExpiresAt! >= before + 60000 && avatar.urlExpiresAt! <= Date.now() + 60000)
+  assert.ok(videos[0].url?.endsWith('/first'))
+  assert.ok(videos[1].url?.endsWith('/second'))
+  assert.ok(videos[1].urlExpiresAt! >= before + 300000)
+})
+
+test('an account change during batch signing cannot publish obsolete URLs', async () => {
+  const { api, scope } = harness({
+    async sign() {
+      scope.value++
+      return [{ path: 'one', signedURL: '/object/sign/fishing-media/one' }]
+    }
+  })
+  const media = [{ path: 'one' }, { path: 'two' }]
+  await assert.rejects(api.resolveContentMedia({ media }, true), { code: 'SESSION_CHANGED' })
+  assert.equal('url' in media[0], false)
+})
 test('upload uses the prepared copy and disposes it after success or service failure', async () => {
   for (const options of [{}, { status: 503 }, { fail: true }, { body: 'invalid' }]) {
     const m = harness(options)

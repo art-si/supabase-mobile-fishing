@@ -67,7 +67,7 @@
   /* #endif */
 }
 .account-title {
-  font-size: var(--mobile-header-title-size);
+  font-size: var(--fishing-heading-size);
   line-height: 1.35;
   font-weight: var(--fishing-title-weight);
   color: var(--ink);
@@ -75,7 +75,7 @@
 }
 .account-description {
   color: var(--reed);
-  font-size: var(--fishing-text-size);
+  font-size: var(--fishing-name-size);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -197,8 +197,8 @@
 }
 .account-section, .account-form-item { margin-bottom: 16px; }
 .account-step { font-size: var(--mobile-type-label, 13px); margin-bottom: 6px; }
-.account-title { font-size: var(--mobile-type-title, 20px); }
-.account-description { font-size: var(--mobile-type-body, 16px); margin-top: 6px; }
+.account-title { font-size: var(--mobile-type-heading, 16px); }
+.account-description { font-size: var(--mobile-type-name, 14px); margin-top: 6px; }
 .account-label { font-size: var(--mobile-type-label, 13px); }
 .account-code-label { margin-bottom: 6px; }
 .account-phone-value { font-size: var(--mobile-type-body, 16px); margin-top: 10px; }

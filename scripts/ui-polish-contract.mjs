@@ -3,6 +3,31 @@ import { openInteractionSheet } from './interaction-sheet-contract.mjs'
 import { setH5TextScale } from './h5-text-scale.mjs'
 
 // Layout stress cases in the isolated local API sandbox only.
+export async function checkFeedTypography(page, width, rootSize) {
+  const metrics = await page.locator('.post-card').first().evaluate(node => {
+    const avatar = node.querySelector('.post-card__author').getBoundingClientRect()
+    const body = getComputedStyle(node.querySelector('.body'))
+    const size = selector => parseFloat(getComputedStyle(document.querySelector(selector)).fontSize)
+    return {
+      avatar: { width: avatar.width, height: avatar.height },
+      bodySize: parseFloat(body.fontSize), leading: parseFloat(body.lineHeight), family: body.fontFamily,
+      title: size('.fishing-wordmark__name'), tab: size('.mobile-segmented__label'),
+      input: size('.mobile-search input'),
+      pageWidth: document.querySelector('.fishing-page').getBoundingClientRect().width,
+      targets: [...document.querySelectorAll('.mobile-segmented__option')].map(el => el.getBoundingClientRect().height)
+    }
+  })
+  assert.ok(metrics.avatar.width >= 48 && metrics.avatar.height >= 48)
+  assert.ok(metrics.bodySize >= 15 && !metrics.family.includes('TMS Sans SC'))
+  assert.ok(Math.abs(metrics.leading / metrics.bodySize - 1.55) < 0.01)
+  assert.ok(metrics.input >= 16)
+  if (rootSize === 16) {
+    assert.deepEqual([metrics.title, metrics.bodySize, metrics.tab], [17, 15, 14])
+  }
+  assert.ok(metrics.targets.length > 0 && metrics.targets.every(height => height >= 48))
+  if (width <= 600) assert.equal(metrics.pageWidth, width, 'H5 mobile content uses the same available width as WeChat')
+}
+
 export async function uiPolishContract({ page, go, screenshot, pass, overflow }) {
   await go('/pages/home/index')
   await page.getByRole('heading', { name: '钓友集', exact: true }).waitFor()
@@ -37,17 +62,7 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
     await page.reload()
     await page.locator('.post-card').first().waitFor()
     await setH5TextScale(page, size)
-    const metrics = await page.locator('.post-card').first().evaluate(node => {
-      const avatar = node.querySelector('.post-card__author').getBoundingClientRect()
-      const body = getComputedStyle(node.querySelector('.body'))
-      return { avatar: { width: avatar.width, height: avatar.height }, bodySize: parseFloat(body.fontSize), family: body.fontFamily,
-        pageWidth: document.querySelector('.fishing-page').getBoundingClientRect().width,
-        targets: [...document.querySelectorAll('.mobile-segmented__option')].map(node => node.getBoundingClientRect().height) }
-    })
-    assert.ok(metrics.avatar.width >= 48 && metrics.avatar.height >= 48)
-    assert.ok(metrics.bodySize >= 16 && !metrics.family.includes('TMS Sans SC'))
-    assert.ok(metrics.targets.every(height => height >= 48))
-    if (width <= 600) assert.equal(metrics.pageWidth, width, 'H5 mobile content uses the same available width as WeChat')
+    await checkFeedTypography(page, width, size)
     // A reactive test post with long names, city and unbroken metadata.
     await page.locator('.post-card').first().evaluate(node => {
       let component = node.__vueParentComponent
@@ -160,8 +175,8 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
 
   await setH5TextScale(page, 12)
   await go('/pages/post/detail?id=a1111111-1111-4111-8111-111111111111')
-  assert.ok(await page.locator('.post-card .body').first().evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 16))
-  pass('post body retains a 16px minimum with smaller browser text')
+  assert.ok(await page.locator('.post-card .body').first().evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 15))
+  pass('post body retains a 15px minimum with smaller browser text')
 
   await page.setViewportSize({ width: 375, height: 812 })
   await setH5TextScale(page, 16)

@@ -91,7 +91,7 @@ watch(
         <view v-if="phone" class="account-list account-section">
           <view v-if="handle" class="list-row account-handle-row account-row">
             <view class="account-row-copy"
-              ><text class="name">钓友号</text
+              ><text class="menu-label">钓友号</text
               ><text class="caption account-caption account-row-value" selectable>{{ handle }}</text></view
             >
             <MobileAction class="text-action" aria-label="复制钓友号" @click="copyHandle"
@@ -100,13 +100,13 @@ watch(
           </view>
           <MobileAction class="list-row account-row" @click="uni.navigateTo({ url: '/pages/account/phone' })"
             ><view class="account-row-copy"
-              ><text class="name">绑定手机号</text
+              ><text class="menu-label">绑定手机号</text
               ><text class="caption account-caption account-row-value">{{ maskPhone(phone) }}</text></view
             ><text class="caption account-caption account-row-tail">更换</text><MobileIcon name="chevron" :size="18"
           /></MobileAction>
           <MobileAction class="list-row account-row" @click="uni.navigateTo({ url: '/pages/account/email' })">
             <view class="account-row-copy">
-              <text class="name">登录邮箱</text>
+              <text class="menu-label">登录邮箱</text>
               <text class="caption account-caption account-row-value">绑定或更换邮箱</text>
             </view>
             <MobileIcon name="chevron" :size="18" />
@@ -115,7 +115,7 @@ watch(
             class="list-row account-row account-row--last"
             @click="uni.navigateTo({ url: '/pages/account/password?mode=set' })"
             ><view class="account-row-copy"
-              ><text class="name">登录密码</text
+              ><text class="menu-label">登录密码</text
               ><text class="caption account-caption account-row-value">通过短信验证设置或重置</text></view
             ><MobileIcon name="chevron" :size="18"
           /></MobileAction>
@@ -129,7 +129,7 @@ watch(
         >
         <view class="account-list account-section">
           <MobileAction class="list-row account-row account-row--last" @click="uni.navigateTo({ url: '/pages/account/connections' })">
-            <text class="name">第三方账号</text>
+            <text class="menu-label">第三方账号</text>
             <MobileIcon name="chevron" :size="18" aria-hidden="true" />
           </MobileAction>
         </view>

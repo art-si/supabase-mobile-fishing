@@ -7,11 +7,11 @@ import ts from 'typescript'
 class ApiError extends Error {
   constructor(message: string, public status: number, public code = '') { super(message) }
 }
-function harness(send: (path: string, options: any) => Promise<unknown>) {
+function harness(send: (path: string, options: any) => Promise<unknown>, resolveContentMedia = async () => {}) {
   const scope = { value: 1 }
   const exports: Record<string, any> = {}
   const dependencies: Record<string, unknown> = {
-    './http': { ApiError }, './media': { resolveContentMedia: async () => {} },
+    './http': { ApiError }, './media': { resolveContentMedia },
     './session': { sessionScope: scope, sessionRequest: send, assertSession: (expected: number) => {
       if (expected !== scope.value) throw new ApiError('changed', 409, 'SESSION_CHANGED')
     } }
@@ -59,6 +59,17 @@ test('removal invalidation prevents a new reader from joining an older snapshot 
   pending[1]!.resolve({ items: [] })
   assert.deepEqual(await afterRemoval, { items: [] })
   assert.equal(pending.length, 2)
+})
+
+test('only matching feed media modes share a request and deferred reads skip signing', async () => {
+  let signed = 0
+  const h = harness(async () => ({ items: [] }), async () => { signed++ })
+  const plain = h.read('feed', {}, 'defer')
+  assert.equal(h.read('feed', {}, 'defer'), plain)
+  const resolved = h.read('feed')
+  assert.notEqual(resolved, plain)
+  await Promise.all([plain, resolved])
+  assert.equal(signed, 1)
 })
 
 test('transport failures recover once for fishing reads and do not loop', async () => {

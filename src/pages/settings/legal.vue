@@ -4,6 +4,10 @@ import { onLoad } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileDocument from '@mobile-core/components/MobileDocument.vue'
+// #ifdef APP && VUE3-VAPOR
+import { useSystemInsets } from '@mobile-core/system-insets'
+const nativeInsets = useSystemInsets()
+// #endif
 import type { MobileDocumentReference } from '@mobile-core/document-content'
 import { privacyNoticeForPage, TERMS_SECTIONS } from '@/domain/legal'
 import { openExternalPage } from '@/platforms/open-external-page'
@@ -19,6 +23,14 @@ const title = computed(
     })[pageType.value]
 )
 const privacyNotice = computed(() => privacyNoticeForPage(privacyPlatform.value))
+const readingStyle = computed(() => {
+  // #ifdef APP && VUE3-VAPOR
+  return { '--mobile-type-body': nativeInsets.value['--mobile-type-name'] || '14px' }
+  // #endif
+  // #ifndef APP && VUE3-VAPOR
+  return { '--mobile-type-body': 'var(--mobile-type-name)' }
+  // #endif
+})
 const sections = computed(() => (pageType.value === 'terms' ? TERMS_SECTIONS : privacyNotice.value.sections))
 const feedback = ref(''), failedReference = ref('')
 
@@ -50,7 +62,7 @@ onLoad((options) => {
   <FishingShell :title="title" back without-session-wait without-privacy>
     <view class="fishing-content stack legal-page">
       <MobileAction v-if="pageType === 'contact'" class="secondary" @click="openContact">打开联系与反馈</MobileAction>
-      <view v-else class="panel legal-reading">
+      <view v-else class="panel legal-reading" :style="readingStyle">
         <MobileDocument :sections="sections" :updated-label="pageType === 'privacy' ? privacyNotice.updatedLabel : undefined" @open-reference="openReference" />
       </view>
       <text v-if="feedback" class="legal-feedback" role="status" aria-live="polite">{{ feedback }}</text>

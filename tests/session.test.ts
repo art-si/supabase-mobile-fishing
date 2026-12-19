@@ -150,8 +150,6 @@ function appHarness(api: Record<string, any>, privacyReady = ref(true)) {
         return resumed
       }
     },
-    // Session lifecycle tests never open the independent Realtime transport.
-    '@/services/live-updates': { initializeLiveUpdates() {}, setLiveForeground() {} },
     '@/services/app-activity': { appForeground: foreground, setAppForeground(value: boolean) { foreground.value = value } },
     '@/services/entry-privacy': { entryPrivacyReady: privacyReady, startEntryPrivacy() {}, disposeEntryPrivacy() {} },
     '@mobile-core/system-insets': { refreshSystemInsets() {} },

@@ -3,7 +3,8 @@ import type { Payload } from '@/domain/models'
 import { resolveContentMedia } from './media'
 import { ApiError } from './http'
 
-async function execute<T>(kind: 'read' | 'write', action: string, payload: Payload): Promise<T> {
+type MediaMode = 'resolve' | 'defer'
+async function execute<T>(kind: 'read' | 'write', action: string, payload: Payload, media: MediaMode = 'resolve'): Promise<T> {
   const scope = sessionScope.value
   const send = () => sessionRequest<T>(`/rest/v1/rpc/fishing_${kind}`, {
     method: 'POST', data: { action, payload }
@@ -22,7 +23,7 @@ async function execute<T>(kind: 'read' | 'write', action: string, payload: Paylo
     if (kind !== 'read' || !transient) throw error
     result = await send()
   }
-  await resolveContentMedia(result)
+  if (media === 'resolve') await resolveContentMedia(result)
   assertSession(scope)
   return result
 }
@@ -31,11 +32,11 @@ async function execute<T>(kind: 'read' | 'write', action: string, payload: Paylo
 const reading = new Map<string, Promise<unknown>>()
 /** A successful removal must not let the next reader join a pre-removal snapshot. */
 export function invalidatePendingReads() { reading.clear() }
-export function read<T>(action: string, payload: Payload = {}): Promise<T> {
-  const key = JSON.stringify([sessionScope.value, action, payload])
+export function read<T>(action: string, payload: Payload = {}, media: MediaMode = 'resolve'): Promise<T> {
+  const key = JSON.stringify([sessionScope.value, action, payload, media])
   const pending = reading.get(key)
   if (pending) return pending as Promise<T>
-  const result = execute<T>('read', action, payload).finally(() => {
+  const result = execute<T>('read', action, payload, media).finally(() => {
     if (reading.get(key) === result) reading.delete(key)
   })
   reading.set(key, result)

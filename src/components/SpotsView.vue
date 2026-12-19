@@ -54,17 +54,19 @@ const locating = ref(false)
 const locationUnsupported = computed(() => ['insecure', 'unsupported'].includes(entryLocationStatus.value))
 // #ifdef H5
 const browser = !Capacitor.isNativePlatform()
-if (browser) void restoreNearbyLocation()
 // #endif
+// Nearby is mounted only after the user opens the tab. This checks an existing grant without prompting.
+void restoreNearbyLocation()
 function searchByName() {
-  // #ifdef H5
-  if (browser) suspendEntryLocation()
-  // #endif
+  suspendEntryLocation()
   uni.navigateTo({ url: '/pages/map/search' })
 }
 const locationTitle = computed(() => {
   if (outsideCoverage.value) return '当前位置超出检索范围'
   if (entryPosition.value) return '定位精度不足'
+  if (entryLocationStatus.value === 'service-off') return '系统定位服务已关闭'
+  if (entryLocationStatus.value === 'not-enabled') return '附近定位暂未开放'
+  if (entryLocationStatus.value === 'devtools-unavailable') return '请在手机上使用定位'
   if (entryLocationStatus.value === 'timeout') return '定位超时'
   if (entryLocationStatus.value === 'unavailable') return '暂时无法定位'
   if (locationUnsupported.value) return '当前页面无法定位'
@@ -72,6 +74,9 @@ const locationTitle = computed(() => {
 })
 const locationDescription = computed(() => {
   if (outsideCoverage.value) return '可按地名查看其他地区的水域。'
+  if (entryLocationStatus.value === 'service-off') return '请在手机设置中开启定位服务，返回后会自动检查。也可以按地名搜索。'
+  if (entryLocationStatus.value === 'not-enabled' || entryLocationStatus.value === 'devtools-unavailable')
+    return '可以先按地名搜索水域。'
   if (entryLocationStatus.value === 'unsupported') return '当前环境不支持定位，可以按地名搜索水域。'
   if (entryPosition.value || ['timeout', 'unavailable'].includes(entryLocationStatus.value))
     return '请到开阔处重试，也可以按地名搜索。'
@@ -79,12 +84,24 @@ const locationDescription = computed(() => {
   if (entryLocationStatus.value === 'insecure') return '请使用 HTTPS 链接打开，或按地名搜索。'
   if (browser && entryLocationStatus.value === 'denied') return '可按地名搜索，或在浏览器的网站设置中允许使用位置。'
   // #endif
+  if (entryLocationStatus.value === 'denied') return '请在权限设置中允许钓友集使用位置，也可以按地名搜索。'
   return '可以直接按地名搜索，使用附近推荐时再开启位置。'
 })
 const locationAction = computed(() => {
+  if (entryLocationStatus.value === 'service-off') {
+    // #ifdef H5
+    if (Capacitor.getPlatform() === 'android') return '开启定位服务'
+    // #endif
+    // #ifdef APP-HARMONY && VUE3-VAPOR
+    return '开启定位服务'
+    // #endif
+    return '重新检查'
+  }
+  if (entryLocationStatus.value === 'not-enabled' || entryLocationStatus.value === 'devtools-unavailable') return '重新检查'
   if (entryLocationStatus.value === 'denied') {
     // #ifdef H5
     if (browser) return '重新检查'
+    if (Capacitor.getPlatform() !== 'android') return '重新检查'
     // #endif
     return '位置权限设置'
   }

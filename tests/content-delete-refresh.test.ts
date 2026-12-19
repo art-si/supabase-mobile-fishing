@@ -6,7 +6,7 @@ import ts from 'typescript'
 import * as vue from 'vue'
 import { createLatestRequest } from '../src/_mobile-core/latest-request'
 
-function controller() {
+function controller(resolveContentMedia = async (_items: { id: string }[]) => {}) {
   const resource: any = {}, exported: any = {}, calls: any[] = [], hooks: Record<string, () => void> = {}
   const scope = vue.effectScope(), sessionScope = vue.ref(1)
   let deleted: (value: { type: string; id: string }) => void = () => {}
@@ -29,11 +29,38 @@ function controller() {
     '@/composables/useLoginAction': { useLoginAction: () => ({ requireLogin: () => true }) },
     '@/stores/auth': { useAuthStore: () => ({ userId: 'owner', context: 1, signedIn: true }) },
     '@/services/content-deletion': { onContentDeleted: (fn: typeof deleted) => { deleted = fn } },
+    '@/services/media': { resolveContentMedia },
     '@/services/repository': { read: (action: string, payload: unknown) => new Promise(resolve => calls.push({ action, payload, resolve })), write: () => { throw new Error('Unexpected fixture write') } }
   }))
   const drain = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); await vue.nextTick() }
   return { api: exported.api, calls, drain, deleted: (type: string, id: string) => deleted({ type, id }), hide: () => hooks.hide(), stop: () => scope.stop() }
 }
+
+test('feed publishes text before signatures and late media cannot replace a newer search', async () => {
+  const finish = new Map<string, () => void>()
+  const state = controller(items => new Promise<void>(resolve => finish.set(items[0].id, resolve)))
+  try {
+    state.calls[0].resolve({ items: [{ id: 'first' }], next: null })
+    await state.drain()
+    const first = state.api.data.value
+    assert.equal(first.items[0].id, 'first')
+    assert.equal(state.api.loading.value, false)
+    assert.equal(first.mediaPending.value, true)
+    state.api.search('鲫鱼')
+    state.calls[1].resolve({ items: [{ id: 'second' }], next: null })
+    await state.drain()
+    finish.get('first')!()
+    await state.drain()
+    assert.equal(first.mediaPending.value, false)
+    assert.equal(state.api.data.value.items[0].id, 'second')
+    assert.equal(state.api.data.value.mediaPending.value, true)
+    state.deleted('post', 'second')
+    finish.get('second')!()
+    await state.drain()
+    assert.equal(state.api.data.value.items.length, 0)
+    assert.equal(state.api.data.value.mediaPending.value, false)
+  } finally { state.stop() }
+})
 
 test('deleting during a filtered first-page read reloads that query and rejects the older response', async () => {
   const state = controller()

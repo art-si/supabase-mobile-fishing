@@ -140,14 +140,14 @@ $list-row-border: 1px;
   }
   .heading {
     font-size: var(--fishing-heading-size);
-    font-weight: 650;
+    font-weight: 600;
     line-height: 1.4;
     color: var(--ink);
     overflow-wrap: anywhere;
   }
   .body {
     font-size: var(--fishing-text-size);
-    line-height: 1.7;
+    line-height: 1.55;
     color: var(--ink);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -330,20 +330,21 @@ $list-row-border: 1px;
     height: 72px;
     font-size: var(--fishing-value-size);
   }
-  .name {
+  .name, .menu-label {
     color: var(--ink);
     font-size: var(--fishing-name-size);
-    font-weight: 650;
+    font-weight: 600;
     line-height: 1.4;
     overflow-wrap: anywhere;
   }
+  .menu-label { font-weight: 500; }
   /* #ifdef APP && VUE3-VAPOR */
   .panel { padding: var(--fishing-card-padding, 20px); }
   .caption, .badge { font-size: var(--mobile-type-caption, 12px); }
   .muted { font-size: var(--mobile-type-label, 13px); }
-  .name { font-size: var(--mobile-type-name, 14px); }
+  .name, .menu-label { font-size: var(--mobile-type-name, 14px); }
   .heading { font-size: var(--mobile-type-heading, 16px); }
-  .body { font-size: var(--mobile-type-body, 16px); }
+  .body { font-size: var(--mobile-type-body, 15px); }
   /* #endif */
   .section-head {
     display: flex;
@@ -528,7 +529,10 @@ flex-shrink: 1;
     box-shadow: none;
     background: transparent;
   }
-  .fishing-feed .mobile-segmented .mobile-segmented__label { font-size: var(--fishing-text-size); }
+  .fishing-page .mobile-segmented .mobile-segmented__label { font-size: var(--fishing-name-size); font-weight: 500; }
+  .fishing-page .mobile-segmented .mobile-segmented__label--selected { font-weight: 600; }
+  .fishing-page .mobile-document .mobile-document__heading { font-weight: 600; }
+  .fishing-page .mobile-document .mobile-document__paragraph { line-height: 1.6; }
   .fishing-feed .mobile-segmented .mobile-segmented__option--selected::before {
     content: '';
     position: absolute;
@@ -768,8 +772,8 @@ flex-shrink: 1;
     margin-right: 16px;
     min-height: 48px;
     min-width: 52px;
-    font-size: var(--fishing-heading-size);
-    font-weight: 600;
+    font-size: var(--fishing-name-size);
+    font-weight: 500;
     color: var(--reed);
     border-radius: 0;
     border-bottom: 3px solid transparent;
@@ -874,7 +878,7 @@ flex-shrink: 1;
   }
   .record-masthead__title {
     font-size: var(--fishing-title-size);
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.5;
   }
   .float-mark {

@@ -359,7 +359,7 @@ onLoad((options) => {
             :disabled="busy"
             @click="toggleReminder(option.key)"
           >
-            <text class="grow name">{{ option.label }}</text>
+            <text class="grow menu-label">{{ option.label }}</text>
             <text class="caption" role="status" aria-live="polite">{{ preferences[option.key] ? '已开启' : '已关闭' }}</text>
             <view class="notification-toggle" :class="{ 'notification-toggle--on': preferences[option.key] }" aria-hidden="true">
               <view class="notification-toggle__thumb" />

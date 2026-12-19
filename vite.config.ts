@@ -47,6 +47,16 @@ export default defineConfig(async ({ mode, isPreview }) => {
   )
   if (process.env.UNI_PLATFORM === 'h5') {
     mobileConfig.plugins.push({
+      name: 'fishing-h5-chunks',
+      apply: 'build',
+      enforce: 'post',
+      outputOptions(options) {
+        // Uni derives names like "..-node_modules-..." for lazy plugins. These become
+        // bare import specifiers in the WebView, so the native call never starts.
+        return { ...options, chunkFileNames: 'assets/chunk-[hash].js' }
+      }
+    })
+    mobileConfig.plugins.push({
       name: 'fishing-map-service-worker',
       generateBundle() {
         const fileName = 'amap-service-worker.js'

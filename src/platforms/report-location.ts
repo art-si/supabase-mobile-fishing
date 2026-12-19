@@ -1,5 +1,7 @@
 import { validCoordinates } from '@/domain/rules'
+// #ifndef APP-HARMONY && VUE3-VAPOR
 import { districtOptions } from '@/domain/regions'
+// #endif
 import { lookupMapRegion } from '@/services/amap'
 // #ifdef MP-WEIXIN
 import { entryPosition } from '@/services/entry-location'
@@ -68,7 +70,15 @@ export async function describeReportLocation(point: [number, number]): Promise<R
   // #endif
   const address = await lookupMapRegion(longitude, latitude)
   if (!address?.province) throw new Error('无法识别所选水域的地区。')
-  const district = districtOptions.find(item => item.id === address.adcode)
+  let district: { city: string; name: string } | undefined
+  if (address.adcode && (!address.city || !address.district)) {
+    // City selection is on the home route. Only an incomplete geocoder
+    // response needs the packaged district index.
+    // #ifdef APP-HARMONY && VUE3-VAPOR
+    const { districtOptions } = await import('@/domain/regions')
+    // #endif
+    district = districtOptions.find(item => item.id === address.adcode)
+  }
   return {
     longitude, latitude, province: address.province, city: address.city || district?.city || address.province,
     district: address.district || district?.name || '', areaCode: address.citycode, location_label: ''

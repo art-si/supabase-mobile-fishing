@@ -5,8 +5,8 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as vue from 'vue'
 
-// Exercise the actual mini-program adapter without calling WeChat or using GPS.
-function nativeSource(source: string) {
+// Run one platform's conditional code without a device, GPS or permission dialogs.
+function nativeSource(source: string, platform = 'MP-WEIXIN') {
   const enabled = [true]
   return source
     .split('\n')
@@ -17,7 +17,7 @@ function nativeSource(source: string) {
       else
         enabled.push(
           Boolean(enabled.at(-1)) &&
-            (directive[1] === 'ifdef' ? directive[2] === 'MP-WEIXIN' : directive[2] !== 'MP-WEIXIN')
+            (directive[1] === 'ifdef' ? directive[2] === platform : directive[2] !== platform)
         )
       return false
     })
@@ -94,6 +94,7 @@ test('a disabled system switch is explained and opens its system prompt only aft
     '@/domain/rules': { validCoordinates: () => true },
     '@/platforms/entry-location': {
       readEntryPermission: async () => 'granted',
+      openAndroidLocationSettings: async () => false,
       captureEntryLocation: async (requestSwitch: boolean) => {
         requests.push(requestSwitch)
         if (!requestSwitch) throw { message: 'LOCATION_SERVICE_OFF' }
@@ -186,6 +187,106 @@ test('nearby restore never prompts, respects manual search and ignores a late fi
   changed('granted')
   await entry.checkEntryLocation()
   assert.equal(captures, 1)
+})
+
+function nearbyDevice(platform: 'H5' | 'APP') {
+  const actions: string[] = []
+  let permission = 'prompt', service = true, hang = false
+  const point = { longitude: 120, latitude: 31, accuracyM: 1600, reducedAccuracy: true }
+  const modules: Record<string, unknown> = {
+    vue,
+    './entry-privacy': { entryPrivacyReady: vue.ref(true) },
+    '@/domain/rules': { validCoordinates: () => true },
+    '@capacitor/core': {
+      Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
+      registerPlugin: () => ({ open: ({ target }: { target: string }) => actions.push(target) })
+    },
+    '@capacitor/geolocation': {
+      Geolocation: {
+        async checkPermissions() {
+          if (hang) return new Promise(() => {})
+          if (!service) throw { code: 'OS-PLUG-GLOC-0007' }
+          return { location: permission, coarseLocation: permission }
+        }
+      }
+    },
+    '@mobile-core/location': {
+      nativeLocationPermission: () => permission,
+      async captureCapacitorGcj02() { actions.push('android-fix'); return point },
+      async captureNativeGcj02({ requestLocationService }: { requestLocationService: boolean }) {
+        if (requestLocationService) { actions.push('harmony-switch'); service = true }
+        if (!service) throw new Error('LOCATION_SERVICE_OFF')
+        actions.push('harmony-fix')
+        return point
+      }
+    }
+  }
+  function load(file: string) {
+    const source = nativeSource(readFileSync(new URL(file, import.meta.url), 'utf8'), platform)
+    const compiled = ts.transpileModule(source, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+    }).outputText
+    const exports: Record<string, unknown> = {}
+    runInNewContext(compiled, {
+      exports, require: (id: string) => modules[id],
+      setTimeout: (fn: () => void) => setTimeout(fn, 10), clearTimeout,
+      uni: { openAppAuthorizeSetting: () => actions.push('harmony-settings') }
+    })
+    return exports
+  }
+  modules['@/platforms/entry-location'] = load('../src/platforms/entry-location.ts')
+  const entry = load('../src/services/entry-location.ts') as typeof import('../src/services/entry-location')
+  entry.startEntryLocation()
+  return { entry, actions, grant: (value: string) => { permission = value },
+    enable: (value: boolean) => { service = value }, stall: () => { hang = true } }
+}
+
+test('Android nearby distinguishes a disabled switch from app permission and resumes with the new grant', async () => {
+  const device = nearbyDevice('H5')
+  const { entry, actions } = device
+  device.enable(false)
+  await entry.restoreNearbyLocation()
+  assert.equal(entry.entryLocationStatus.value, 'service-off')
+  assert.deepEqual(actions, [])
+  await entry.retryEntryLocation()
+  assert.deepEqual(actions, ['service-off'])
+  device.enable(true)
+  device.grant('denied')
+  await entry.checkEntryLocation()
+  assert.equal(entry.entryLocationStatus.value, 'denied')
+  await entry.retryEntryLocation()
+  assert.deepEqual(actions, ['service-off', 'denied'])
+  device.grant('granted')
+  await entry.checkEntryLocation()
+  assert.equal(entry.entryLocationStatus.value, 'ready')
+  assert.equal(entry.entryPosition.value?.coarse, true)
+  assert.deepEqual(actions, ['service-off', 'denied', 'android-fix'])
+})
+
+test('Android permission check cannot leave nearby stuck when the bridge never responds', async () => {
+  const device = nearbyDevice('H5')
+  device.stall()
+  await device.entry.restoreNearbyLocation()
+  assert.equal(device.entry.entryLocationStatus.value, 'timeout')
+  assert.deepEqual(device.actions, [])
+})
+
+test('Harmony nearby restores permission without prompting and requests the system switch only on tap', async () => {
+  const device = nearbyDevice('APP')
+  const { entry, actions } = device
+  await entry.restoreNearbyLocation()
+  assert.equal(entry.entryLocationStatus.value, 'prompt')
+  device.grant('denied')
+  await entry.checkEntryLocation()
+  await entry.retryEntryLocation()
+  assert.deepEqual(actions, ['harmony-settings'])
+  device.grant('granted')
+  device.enable(false)
+  await entry.checkEntryLocation()
+  assert.equal(entry.entryLocationStatus.value, 'service-off')
+  await entry.retryEntryLocation()
+  assert.deepEqual(actions, ['harmony-settings', 'harmony-switch', 'harmony-fix'])
+  assert.equal(entry.entryLocationStatus.value, 'ready')
 })
 
 test('a simulator permission failure is reported separately without bypassing real-device location', async () => {

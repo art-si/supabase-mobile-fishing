@@ -1,6 +1,9 @@
 import { computed, readonly, ref, shallowRef } from 'vue'
 import { validCoordinates } from '@/domain/rules'
 import { entryPrivacyReady } from './entry-privacy'
+// #ifdef H5
+import { openAndroidLocationSettings } from '@/platforms/entry-location'
+// #endif
 import {
   captureEntryLocation,
   readEntryPermission,
@@ -51,7 +54,7 @@ function classifyFailure(error: unknown): EntryStatus {
   const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
   const message = typeof error === 'string' ? error
     : error && typeof error === 'object' && 'message' in error ? String(error.message) : ''
-  if (['OS-PLUG-GLOC-0007', 'OS-PLUG-GLOC-0009', 'OS-PLUG-GLOC-0017'].includes(code) || message === 'LOCATION_SERVICE_OFF') return 'service-off'
+  if (['OS-PLUG-GLOC-0007', 'OS-PLUG-GLOC-0009', 'OS-PLUG-GLOC-0017'].includes(code) || message.includes('LOCATION_SERVICE_OFF')) return 'service-off'
   if (code === 'OS-PLUG-GLOC-0010' || /LOCATION_TIMEOUT|定位超时/.test(message)) return 'timeout'
   if (code === 'OS-PLUG-GLOC-0003' || /LOCATION_DENIED|权限未开启/.test(message)) return 'denied'
   if (message === 'LOCATION_DEVTOOLS_UNAVAILABLE') return 'devtools-unavailable'
@@ -113,6 +116,10 @@ export function checkEntryLocation(interactive = false) {
 }
 
 export async function retryEntryLocation() {
+  if (!started || !entryPrivacyReady.value) return
+  // #ifdef H5
+  if ((status.value === 'denied' || status.value === 'service-off') && await openAndroidLocationSettings(status.value)) return
+  // #endif
   if (status.value === 'denied') {
     // #ifdef APP && VUE3-VAPOR
     uni.openAppAuthorizeSetting({

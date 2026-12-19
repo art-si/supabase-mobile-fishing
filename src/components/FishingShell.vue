@@ -55,9 +55,18 @@ const nativePageStyle = computed(() => {
   // #ifdef APP && VUE3-VAPOR
   const { mist, paper, inset, ink, reed, lake, lakeRgb, lakeSoft, onLake, line, danger, float, floatSoft, discussionName } = theme.palette
   const actionScale = Number.parseFloat(nativeInsets.value['--mobile-type-action'] || '15') / 15
+  // The input role is 16px at both widths. Preserve the system scale for
+  // fishing's title and body before resolving the native header and aliases.
+  const textScale = Number.parseFloat(nativeInsets.value['--mobile-type-input'] || '16') / 16
+  const readingSizes = {
+    '--mobile-type-title': `${Math.round(17 * textScale * 100) / 100}px`,
+    '--mobile-type-subtitle': nativeInsets.value['--mobile-type-heading'] || '16px',
+    '--mobile-type-body': `${Math.round(15 * textScale * 100) / 100}px`
+  }
   const cardPadding = Number.parseFloat(nativeInsets.value['--mobile-window-width'] || '390') <= 360 ? '16px' : '20px'
   return {
-    ...resolveNativeStyleAliases(nativeInsets.value, nativeAliases),
+    ...readingSizes,
+    ...resolveNativeStyleAliases({ ...nativeInsets.value, ...readingSizes }, nativeAliases),
     backgroundColor: mist, color: ink,
     '--mist': mist, '--paper': paper, '--inset': inset, '--ink': ink, '--reed': reed,
     '--lake': lake, '--lake-rgb': lakeRgb, '--lake-soft': lakeSoft, '--on-lake': onLake,
@@ -241,6 +250,6 @@ defineEmits<{ action: [] }>()
 /* #ifdef APP && VUE3-VAPOR */
 .fishing-wordmark { min-height: 44px; align-self: stretch; flex-direction: row; justify-content: flex-start; align-items: center; gap: 0; }
 .fishing-wordmark__name { margin-left: 10px; }
-.fishing-wordmark__name, .fishing-shell-title { font-size: var(--mobile-type-title, 20px); font-weight: 700; }
+.fishing-wordmark__name, .fishing-shell-title { font-size: var(--mobile-type-title, 17px); font-weight: 600; }
 /* #endif */
 </style>

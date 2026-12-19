@@ -3,7 +3,9 @@ import { spotLabelBatchSize, type Platform, type SpotLabelBatch, type SpotLabels
 import { spotLabelText, verifiedSpotLabels } from '../../supabase/functions/_shared/spot-labels'
 import { matchLeadPlace, sharedLeadPlace } from '@/domain/spot-lead-place'
 import type { MapPlace } from '@/domain/map'
+// #ifndef APP-HARMONY && VUE3-VAPOR
 import { districtOptions } from '@/domain/regions'
+// #endif
 // #ifdef H5
 import { searchPlacePage } from '@/platforms/amap'
 // #endif
@@ -105,21 +107,27 @@ export function loadSpotLeadPlace(lead: SpotLead) {
   const key = [sessionScope.value, lead.city, lead.district, lead.name, lead.poiQuery].join(':')
   const prior = leadPlaces.get(key)
   if (prior && prior.expires > Date.now()) return prior.result
-  const districtCode = lead.district
-    ? districtOptions.find(region => region.city === lead.city && region.name === lead.district)?.id
-    : undefined
-  const region = districtCode || lead.city
-  const query = lead.poiQuery || lead.name
-  const slot = waitForLeadLookup()
-  let result: Promise<MapPlace | undefined>
-  // #ifdef H5
-  result = slot.then(() => searchPlacePage(query, region)).then(({ items, hasMore }) =>
-    hasMore ? undefined : matchLeadPlace(lead, items, districtCode))
-  // #endif
-  // #ifndef H5
-  result = slot.then(() => searchMapPlaces(query, region)).then(({ items, hasMore }) =>
-    hasMore ? undefined : matchLeadPlace(lead, items, districtCode))
-  // #endif
+  const result = waitForLeadLookup().then(async () => {
+    let districtCode: string | undefined
+    if (lead.district) {
+      // The home route also imports SpotsView. Build the district index only
+      // when a spot actually needs a district-specific place lookup.
+      // #ifdef APP-HARMONY && VUE3-VAPOR
+      const { districtOptions } = await import('@/domain/regions')
+      // #endif
+      districtCode = districtOptions.find(region => region.city === lead.city && region.name === lead.district)?.id
+    }
+    const query = lead.poiQuery || lead.name
+    const region = districtCode || lead.city
+    let page: { items: MapPlace[]; hasMore: boolean }
+    // #ifdef H5
+    page = await searchPlacePage(query, region)
+    // #endif
+    // #ifndef H5
+    page = await searchMapPlaces(query, region)
+    // #endif
+    return page.hasMore ? undefined : matchLeadPlace(lead, page.items, districtCode)
+  })
   const cached = { expires: Date.now() + 15 * 60_000, result: result.catch(() => {
     // Allow another attempt after a temporary provider outage.
     leadPlaces.delete(key)

@@ -6,7 +6,15 @@ $gap-small: 8px;
 $target: 48px;
 
 @mixin text-tokens() {
-  --fishing-title-weight: 650;
+  // Keep the shared input and small-print sizes, with a lighter reading scale.
+  --mobile-type-title: 17px;
+  --mobile-type-subtitle: var(--mobile-type-heading);
+  --mobile-type-body: 15px;
+  /* #ifdef MP-WEIXIN */
+  --mobile-type-title: calc(9px + 8px * var(--mobile-text-scale, 1));
+  --mobile-type-body: calc(5px + 10px * var(--mobile-text-scale, 1));
+  /* #endif */
+  --fishing-title-weight: 600;
   --fishing-title-size: var(--mobile-type-title);
   --fishing-heading-size: var(--mobile-type-heading);
   --fishing-text-size: var(--mobile-type-body);

@@ -17,7 +17,9 @@ function platformSource(source: string, platform: string) {
     if (!directive) return enabled.at(-1)
     if (directive[1] === 'endif') enabled.pop()
     else {
-      const matches = directive[2]?.split(/\s*\|\|\s*/).includes(platform)
+      const enabledFlags = platform === 'APP-HARMONY' ? ['APP-HARMONY', 'APP', 'VUE3-VAPOR'] : [platform]
+      const matches = directive[2]?.split(/\s*\|\|\s*/).some(group =>
+        group.split(/\s*&&\s*/).every(flag => enabledFlags.includes(flag)))
       enabled.push(Boolean(enabled.at(-1)) && (directive[1] === 'ifdef' ? matches : !matches))
     }
     return false
@@ -56,6 +58,19 @@ test('WeChat reporting is supported and resolves the authorized entry fix withou
   assert.deepEqual(state.lookups, [[114.3, 30.5]])
   assert.deepEqual(state.calls(), { captures: 0, waits: 0, browserCaptures: 0 })
   assert.equal(state.imports.includes('./amap'), false)
+})
+
+test('Harmony loads the district catalog only for incomplete location metadata', async () => {
+  const state = harness({ platform: 'APP-HARMONY' })
+  assert.equal(state.imports.includes('@/domain/regions'), false)
+  assert.equal((await state.api.locateReport()).city, '武汉市')
+  assert.equal(state.imports.includes('@/domain/regions'), false)
+  const fallback = harness({ platform: 'APP-HARMONY', region: async () => ({ ...address, city: '', district: '' }) })
+  assert.equal(fallback.imports.includes('@/domain/regions'), false)
+  const resolved = await fallback.api.locateReport()
+  assert.equal(resolved.city, '武汉市')
+  assert.equal(resolved.district, '蔡甸区')
+  assert.equal(fallback.imports.includes('@/domain/regions'), true)
 })
 
 test('without an entry fix the real WeChat location adapter remains the fallback', async () => {

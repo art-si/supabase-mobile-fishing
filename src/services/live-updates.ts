@@ -3,6 +3,8 @@ import { RealtimeClient, type RealtimeClientOptions } from '@supabase/realtime-j
 import { createLiveUpdates } from '@/domain/live-updates'
 import { config, backendReady } from '@/config'
 import { accessToken, session, sessionScope } from '@/services/session'
+import { appForeground } from './app-activity'
+import { entryPrivacyReady } from './entry-privacy'
 // #ifdef MP-WEIXIN || APP
 import 'core-js/actual/url'
 import { createUniWebSocket } from '@mobile-core/uni-websocket'
@@ -71,18 +73,16 @@ const updates = createLiveUpdates((userId, current, notify) => {
   })()
   return close
 })
-let installed = false
-let appForeground = false
 function updateForeground() {
-  let visible = appForeground
+  let visible = appForeground.value && entryPrivacyReady.value
   // #ifdef H5
   visible = visible && document.visibilityState !== 'hidden'
   // #endif
   updates.setForeground(visible)
 }
-export function initializeLiveUpdates() {
-  if (installed || !backendReady) return
-  installed = true
+// Only the notifications page imports this module. Keep the transport and its
+// URL polyfill out of the launch bundle, including on the first consent screen.
+if (backendReady) {
   watch(
     [sessionScope, () => session.value?.access_token],
     () => {
@@ -93,12 +93,9 @@ export function initializeLiveUpdates() {
     },
     { immediate: true, flush: 'sync' }
   )
+  watch([appForeground, entryPrivacyReady], updateForeground, { immediate: true, flush: 'sync' })
   // #ifdef H5
   document.addEventListener('visibilitychange', updateForeground)
   // #endif
-}
-export function setLiveForeground(value: boolean) {
-  appForeground = value
-  updateForeground()
 }
 export const onSocialUpdate = updates.subscribe

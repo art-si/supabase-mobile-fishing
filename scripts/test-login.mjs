@@ -299,23 +299,25 @@ async function overflow(page, name) {
 async function loginTypeFloor(page, name) {
   const values = await page
     .locator(
-      '.login-description, .login-content input, .login-content .primary, .login-content .secondary'
+      '.login-title, .login-description, .login-content input, .login-content .primary, .login-content .secondary'
     )
     .evaluateAll((nodes) =>
       nodes.map((el) => ({
         type:
           el.tagName === 'INPUT'
             ? 'input'
-            : el.classList.contains('login-description')
-              ? 'description'
-              : 'action',
+            : el.classList.contains('login-title')
+              ? 'title'
+              : el.classList.contains('login-description')
+                ? 'description'
+                : 'action',
         fontSize: getComputedStyle(el).fontSize
       }))
     )
   metrics.push({ name: name + '-actual-type', values })
   assert.ok(values.length > 0, 'no login typography sampled')
   for (const value of values) {
-    const minimum = value.type === 'input' ? 16 : value.type === 'description' ? 15 : 14
+    const minimum = { title: 17, input: 16, description: 14, action: 14 }[value.type]
     assert.ok(
       parseFloat(value.fontSize) >= minimum,
       name + ' ' + value.type + ' is below ' + minimum + 'px: ' + value.fontSize

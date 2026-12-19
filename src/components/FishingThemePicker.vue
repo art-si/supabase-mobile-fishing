@@ -40,7 +40,7 @@ function select(value: string) {
 .fishing-theme-picker {
   --mobile-theme-gap: 12px;
   --mobile-theme-section-gap: 12px;
-  --mobile-theme-name-weight: 650;
+  --mobile-theme-name-weight: 500;
   --mobile-theme-name-leading: 1.4;
 }
 .skin-save-status .error { flex: 1 1 12rem; }

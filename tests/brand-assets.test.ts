@@ -49,6 +49,18 @@ test('brand exports match the canonical fish and all six theme palettes', () => 
 
 test('every theme, state and native launcher uses the same exported identity', () => {
   const paths = new Set(manifest.outputs.map((x) => x.path))
+  for (const file of [
+    'assets/brand/miniapp-avatar.png',
+    'src/static/brand/app-mark.png',
+    'android/app/src/main/res/drawable-nodpi/fishing_background.png',
+    'harmony-configs/AppScope/resources/base/media/fishing_icon_background.png',
+    'harmony-configs/AppScope/resources/base/media/fishing_icon_foreground.png'
+  ]) assert.ok(paths.has(file), file)
+  for (const name of ['ic_launcher', 'ic_launcher_round']) {
+    const xml = read(`android/app/src/main/res/mipmap-anydpi-v26/${name}.xml`).toString()
+    assert.match(xml, /@drawable\/fishing_background/)
+    assert.match(xml, /@mipmap\/ic_launcher_foreground/)
+  }
   for (const skin of FISHING_SKINS)
     for (const mode of ['light', 'dark'])
       for (const tone of ['brand', 'muted'])
