@@ -31,7 +31,8 @@ await context.route('**/*', async route => {
   const data = request.postDataJSON() || {}, p = data.payload || {}
   if (url.pathname.endsWith('fishing_read')) {
     if (data.action === 'profile') return reply({ profile: author, posts: [] })
-    if (data.action === 'library') return reply({ posts: p.type === 'posts' ? [post] : [], trips: p.type === 'trips' ? [legacyTrip] : [], spots: [] })
+    if (data.action === 'library_posts') return reply({ items: [post], next: null })
+    if (data.action === 'library_trips') return reply({ items: [legacyTrip], next: null })
     if (data.action === 'edit_content') return reply({ item: post, revision: post.review_revision, publication: { status: post.status, audience: post.audience } })
     if (data.action === 'post') return reply({ post, comments: [], comments_next: null })
     return reply({ items: [], next: null })
@@ -64,18 +65,18 @@ try {
   await edit.waitFor()
   await page.getByText(legacyTrip.title, { exact: true }).waitFor()
   pass('the unified record list retains existing private logs alongside fish posts')
-  assert.equal(await page.getByText(/待审核|修改待审核|城市未填写/).count(), 0)
+  await page.getByText('待审核', { exact: true }).waitFor()
+  assert.equal(await page.getByText(/修改待审核|城市未填写/).count(), 0)
+  assert.equal(await page.getByRole('button', { name: /^(点赞|查看评论|收藏)[：，]/ }).count(), 0)
   for (const [name, width, height, dark, scale] of [['375', 375, 812, false, 16], ['320', 320, 740, false, 16], ['440', 440, 956, false, 16], ['landscape', 844, 390, false, 16], ['wide', 1280, 900, false, 16], ['dark-large', 320, 812, true, 24]]) {
     await page.setViewportSize({ width, height }); await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await setH5TextScale(page, scale)
-    const a = await edit.boundingBox(), b = await page.getByRole('button', { name: '删除', exact: true }).boundingBox()
-    const sameRow = Math.abs(a.y - b.y) <= 1
-    assert.ok(Math.abs(a.width - b.width) <= 1 && Math.abs(a.height - b.height) <= 1, 'management buttons have equal control boxes')
-    assert.ok(sameRow || (Math.abs(a.x - b.x) <= 1 && b.y >= a.y + a.height + 7), 'narrow or large-text layouts stack aligned controls with a clear gap')
-    assert.ok(a.height >= 48 && b.height >= 48)
+    const badge = await page.getByText('待审核', { exact: true }).boundingBox()
+    const action = await edit.boundingBox()
+    assert.ok(action.height >= 48 && badge.y + badge.height <= action.y, 'pending status stays above the owner action')
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
     await page.screenshot({ path: `${output}/list-${name}.png`, fullPage: true })
   }
-  pass('author list has visible edit/delete actions with aligned 48px touch areas across six viewport/text modes; no approval badges')
+  pass('pending posts show their review status and owner actions without reaction buttons across six viewport/text modes')
   await page.setViewportSize({ width: 375, height: 812 }); await page.emulateMedia({ colorScheme: 'light' }); await setH5TextScale(page, 16)
   await edit.click()
   await page.waitForURL(/compose.*edit=/)
@@ -100,8 +101,15 @@ try {
   assert.equal(await page.getByText(/审核/).count(), 0)
   await page.screenshot({ path: `${output}/republished-375.png`, fullPage: true })
   pass('editing loads the original, preserves failed changes, retries with one command identity and returns to the same published record')
-  await page.getByRole('button', { name: '编辑这条鱼情', exact: true }).waitFor()
-  pass('the detail page retains a direct author edit action')
+  await page.getByRole('button', { name: '编辑', exact: true }).waitFor()
+  await page.getByRole('button', { name: '删除鱼情', exact: true }).waitFor()
+  pass('the detail page retains author edit and delete actions')
+  post.content_update = { status: 'pending', reason: '', submitted_at: new Date().toISOString() }
+  await page.reload()
+  await page.getByText('修改待审核', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '取消这次修改', exact: true }).waitFor()
+  await page.getByRole('button', { name: /^查看评论/ }).waitFor()
+  pass('a pending edit keeps interactions on the published version and can be discarded')
   assert.deepEqual(escaped, []); assert.deepEqual(errors, [])
   await writeFile(`${output}/result.json`, JSON.stringify({ checks, errors, boundary: 'Local API/session fixture; actual database direct-publish rules tested separately.' }, null, 2))
 } catch (e) { await page.screenshot({ path: `${output}/failure.png`, fullPage: true }); throw e }

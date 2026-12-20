@@ -70,7 +70,7 @@ try {
   // testing a second, manual selection; clicking during movement cancels that movement.
   await page.waitForFunction(() => {
     const map = document.querySelector('.mobile-map__canvas')?.getBoundingClientRect()
-    const selected = document.querySelector('.map-selection .name')?.textContent?.trim()
+    const selected = document.querySelector('.map-selection__name')?.textContent?.trim()
     const pin = [...document.querySelectorAll('.mobile-map__canvas .amap-marker [role="img"]')].find(item => item.getAttribute('aria-label') === selected)?.getBoundingClientRect()
     return map && pin && Math.abs(pin.x + pin.width / 2 - (map.x + map.width / 2)) < 12 && Math.abs(pin.bottom - (map.y + map.height / 2)) < 18
   })
@@ -91,7 +91,7 @@ try {
   await page.locator('.mobile-map__canvas').click({ position: { x: 145, y: 170 } })
   await geocode
   await page.waitForFunction(() => {
-    const heading = document.querySelector('.map-selection .name')?.textContent || ''
+    const heading = document.querySelector('.map-selection__name')?.textContent || ''
     return heading && heading !== '已选位置'
   })
   await page.evaluate(async () => {

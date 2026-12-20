@@ -30,7 +30,12 @@ const theme = useAppearanceStore()
   width: 100%;
   height: 100%;
 }
+/* #ifndef APP && VUE3-VAPOR */
 .spot-status-stamp--dark .spot-status-stamp__icon {
   filter: brightness(1.75) saturate(0.85);
 }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.spot-status-stamp--dark { background-color: #f5f7f3; border-radius: 31px; }
+/* #endif */
 </style>

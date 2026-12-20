@@ -15,7 +15,7 @@ export async function allowPublicReads(context, base) {
     if (url.pathname.startsWith('/storage/v1/object/sign/fishing-media/') &&
       ['GET', 'HEAD', 'POST', 'OPTIONS'].includes(method)) return route.continue()
     if (url.pathname === readPath && (method === 'OPTIONS' || (method === 'POST' &&
-      ['feed', 'spots', 'spot', 'post', 'comments', 'discussion_likes', 'person'].includes(request.postDataJSON()?.action)))) return route.continue()
+      ['feed', 'spots', 'spot', 'post', 'comments', 'discussion_likes', 'profile'].includes(request.postDataJSON()?.action)))) return route.continue()
     if (url.pathname === '/rest/v1/rpc/fishing_comments_enabled' &&
       ['POST', 'OPTIONS'].includes(method)) return route.continue()
     if (url.pathname === '/rest/v1/rpc/fishing_spot_community' && (method === 'OPTIONS' ||

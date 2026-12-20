@@ -123,7 +123,7 @@ test('email login and binding keep the mobile UUID and never register another us
     }
     if (path === '/auth/v1/verify') {
       assert.equal(options.data.type, 'email_change')
-      return {user: {id: options.data.token === '111111' ? B : A}}
+      return {user: {id: options.data.token === '11111111' ? B : A}}
     }
     assert.equal(path,'/auth/v1/user')
     return {id:A,email,email_confirmed_at:'2026-12-18'}
@@ -131,10 +131,30 @@ test('email login and binding keep the mobile UUID and never register another us
   await h.api.passwordLogin(email,'fixture-secret')
   assert.equal(h.current.value?.user.id,A)
   assert.equal(await h.api.requestEmail(email),email)
-  await assert.rejects(h.api.verifyEmail(email,'111111'), {code:'SESSION_CHANGED'})
-  await h.api.verifyEmail(email,'222222')
+  await assert.rejects(h.api.verifyEmail(email,'123456'), {code:'INVALID_EMAIL_CODE'})
+  await assert.rejects(h.api.verifyEmail(email,'11111111'), {code:'SESSION_CHANGED'})
+  await h.api.verifyEmail(email,'02222222')
   assert.equal((await h.api.emailIdentity()).email,email)
   assert.equal(h.saved.length,1)
+})
+
+test('email change confirms the destination, limits resends and never treats a link as a code', async () => {
+  const email = 'angler@example.test'
+  const sent = '2026-12-19T01:00:00Z'
+  let pending = ''
+  const h = harness(async () => ({ id: A, new_email: pending, email_change_sent_at: sent }))
+  h.current.value = session()
+  await assert.rejects(h.api.requestEmail(email), { code: 'EMAIL_CHANGE_NOT_PENDING' })
+  pending = 'another@example.test'
+  await assert.rejects(h.api.requestEmail(email), { code: 'EMAIL_CHANGE_NOT_PENDING' })
+  pending = email
+  assert.equal((await h.api.emailIdentity()).sentAt, Date.parse(sent))
+  for (const bad of ['https://example.test', '1234567', '123456789', '1234x567'])
+    await assert.rejects(h.api.verifyEmail(email, bad), { code: 'INVALID_EMAIL_CODE' })
+  assert.equal(h.calls.length, 0)
+  const template = readFileSync(new URL('../supabase/templates/email-change.html', import.meta.url), 'utf8')
+  assert.match(template, /\{\{\s*\.Token\s*\}\}/)
+  assert.doesNotMatch(template, /ConfirmationURL|TokenHash|href\s*=/i)
 })
 
 test('password validation and phone masking preserve user input and enforce the service limits', () => {

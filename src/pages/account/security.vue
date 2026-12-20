@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { onShow, onHide } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
+import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -81,35 +82,40 @@ watch(
 </script>
 <template>
   <FishingShell title="账号与安全" back narrow>
-    <view class="fishing-content account-content">
+    <view v-if="!auth.signedIn" class="fishing-content stack">
+      <FishingEmptyState icon="shield" show-actions title="登录后管理账号"
+        description="查看钓友号，管理手机号、登录邮箱和密码。">
+        <MobileAction class="primary" @click="auth.requireLogin()">手机号登录</MobileAction>
+      </FishingEmptyState>
+    </view>
+    <view v-else class="fishing-content account-content">
       <text v-if="loading" class="caption account-section account-caption" role="status">正在读取账号…</text>
-      <template v-else-if="auth.signedIn">
+      <template v-else>
+        <view v-if="handle" class="account-section account-handle-row">
+          <view class="account-row-copy">
+            <text class="account-description">钓友号</text>
+            <text class="account-handle" selectable>{{ handle }}</text>
+            <text v-if="copyFeedback" class="caption account-caption" role="status">{{ copyFeedback }}</text>
+          </view>
+          <MobileAction class="text-action" aria-label="复制钓友号" @click="copyHandle">复制</MobileAction>
+        </view>
         <view class="account-heading account-section"
           ><text class="account-title" role="heading" aria-level="1">登录方式</text
           ><text class="account-description">钓友号、手机号和已验证邮箱共用同一个账号。</text></view
         >
         <view v-if="phone" class="account-list account-section">
-          <view v-if="handle" class="list-row account-handle-row account-row">
-            <view class="account-row-copy"
-              ><text class="menu-label">钓友号</text
-              ><text class="caption account-caption account-row-value" selectable>{{ handle }}</text></view
-            >
-            <MobileAction class="text-action" aria-label="复制钓友号" @click="copyHandle"
-              >复制</MobileAction
-            >
-          </view>
           <MobileAction class="list-row account-row" @click="uni.navigateTo({ url: '/pages/account/phone' })"
             ><view class="account-row-copy"
               ><text class="menu-label">绑定手机号</text
               ><text class="caption account-caption account-row-value">{{ maskPhone(phone) }}</text></view
-            ><text class="caption account-caption account-row-tail">更换</text><MobileIcon name="chevron" :size="18"
+            ><text class="caption account-caption account-row-tail">更换</text><MobileIcon name="chevron" :size="14"
           /></MobileAction>
           <MobileAction class="list-row account-row" @click="uni.navigateTo({ url: '/pages/account/email' })">
             <view class="account-row-copy">
               <text class="menu-label">登录邮箱</text>
               <text class="caption account-caption account-row-value">绑定或更换邮箱</text>
             </view>
-            <MobileIcon name="chevron" :size="18" />
+            <MobileIcon name="chevron" :size="14" />
           </MobileAction>
           <MobileAction
             class="list-row account-row account-row--last"
@@ -117,35 +123,38 @@ watch(
             ><view class="account-row-copy"
               ><text class="menu-label">登录密码</text
               ><text class="caption account-caption account-row-value">通过短信验证设置或重置</text></view
-            ><MobileIcon name="chevron" :size="18"
+            ><MobileIcon name="chevron" :size="14"
           /></MobileAction>
         </view>
-        <text v-if="copyFeedback" class="caption account-section account-caption" role="status">{{ copyFeedback }}</text>
-        <text class="caption account-section account-caption"
-          >设置密码后，以上登录方式都可以使用。钓友号固定，昵称可在个人资料中修改。更换手机号后，记录、收藏和关注关系都会保留。</text
-        >
-        <text class="caption account-section account-caption"
-          >登录状态会自动保存。主动退出、登录失效或更换设备后，需要重新登录。</text
-        >
+        <text v-if="phone" class="caption account-section account-caption">钓友号固定，昵称可在个人资料中修改。更换手机号不影响记录、收藏和关注。</text>
         <view class="account-list account-section">
           <MobileAction class="list-row account-row account-row--last" @click="uni.navigateTo({ url: '/pages/account/connections' })">
             <text class="menu-label">第三方账号</text>
-            <MobileIcon name="chevron" :size="18" aria-hidden="true" />
+            <MobileIcon name="chevron" :size="14" aria-hidden="true" />
           </MobileAction>
         </view>
+        <text v-if="phone" class="caption account-section account-caption">登录状态会自动保存。主动退出、登录失效或更换设备后，需要重新登录。</text>
         <text v-if="error" class="error account-section" role="alert">{{ error }}</text>
         <MobileAction v-if="error" class="secondary account-section" @click="load">重新读取</MobileAction>
       </template>
-      <MobileAction v-else class="primary account-section" @click="auth.requireLogin()"
-        >登录后管理账号</MobileAction
-      >
     </view>
   </FishingShell>
 </template>
 <style scoped>
 .account-handle-row {
   display: flex;
+  flex-direction: row;
   align-items: center;
+  background-color: var(--lake-soft);
+  border-radius: var(--fishing-card-radius, 18px);
+  padding: 12px;
+}
+.account-handle {
+  font-size: var(--mobile-type-heading, 16px);
+  font-weight: 650;
+  line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 /* #ifndef APP */
 .account-handle-row .account-row-copy {

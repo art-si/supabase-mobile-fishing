@@ -32,7 +32,7 @@ async function load() {
   reason.value = ''
   failed.value = false
   loading.value = false
-  if (!baseShown.value) return
+  if (!baseShown.value || props.status === 'pending') return
   loading.value = true
   try {
     const result = await moderation<OwnReviewStatus>('own_status', {
@@ -62,7 +62,9 @@ onUnmounted(() => {
     <text class="name">{{ reviewLabels[status!] }}</text>
     <text class="caption">{{
       reason ||
-      (status === 'pending' ? '通过后，按你选择的分享范围展示。' : '这条内容暂不向其他钓友展示。')
+      (status === 'pending'
+        ? type === 'comment' ? '审核通过后，评论会在原动态下展示。' : '通过后，按你选择的分享范围展示。'
+        : '这条内容暂不向其他钓友展示。')
     }}</text>
     <MobileAction v-if="failed" class="text-action" :disabled="loading" @click="load"
       >重新读取处理说明</MobileAction

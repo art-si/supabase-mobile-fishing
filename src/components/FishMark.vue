@@ -17,7 +17,7 @@ staticRoot = `${import.meta.env.BASE_URL}static`
 // #endif
 // Platform-safe bitmap layers, exported together from assets/brand/fish-symbol.svg.
 const source = computed(
-  () => `${staticRoot}/brand/fish-${theme.skin}-${theme.dark ? 'dark' : 'light'}-${props.tone}`
+  () => `${staticRoot}/brand/${theme.markName}-${props.tone}`
 )
 const dimensions = computed(() => {
   // #ifdef APP && VUE3-VAPOR

@@ -9,6 +9,7 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
+import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
 import { useAuthStore } from '@/stores/auth'
 import { errorText } from '@/domain/rules'
 import { placeDistanceLabel } from '@/domain/place-distance'
@@ -273,19 +274,19 @@ onBeforeUnmount(() => {
           <MobileIcon :name="currentSelected ? 'check' : 'chevron'" :size="22" />
         </MobileAction>
       </view>
-      <view v-if="locating || locationError" class="stack stack--tight">
-        <MobileSkeleton v-if="locating" label="正在定位当前位置…" />
+      <view v-if="locating || locationError" class="stack stack--tight mobile-stack-item">
+        <MobileLoadingStatus v-if="locating" block label="正在定位当前位置…" />
         <text v-if="locationError" class="muted" role="status">{{ locationError }}</text>
         <MobileAction
           v-if="locationError && !locating"
-          class="mobile-action--link location-filter"
+          class="mobile-action--link location-filter mobile-stack-item--tight"
           @click="locateCurrent"
           >重新定位</MobileAction>
       </view>
 
       <view
         v-if="current || nearby.length || nearbyLoading || nearbyError"
-        class="stack stack--tight"
+        class="stack stack--tight mobile-stack-item"
       >
         <view class="row row--between row--wrap">
           <text class="name">附近地点</text>
@@ -293,12 +294,12 @@ onBeforeUnmount(() => {
             variant="link"
             :disabled="locating || nearbyLoading"
             @click="locateCurrent"
-            >刷新位置</MobileAction
+            >{{ nearbyLoading && nearby.length ? '刷新中' : '刷新位置' }}</MobileAction
           >
         </view>
-        <MobileSkeleton v-if="nearbyLoading" label="正在查找附近地点…" />
-        <text v-if="nearbyError" class="muted" role="status">附近地点暂未加载，可以直接搜索。</text>
-        <view v-if="nearby.length" class="panel place-list">
+        <MobileSkeleton v-if="nearbyLoading && !nearby.length" class="mobile-stack-item--tight" row="text" label="正在查找附近地点…" />
+        <text v-if="nearbyError" class="muted mobile-stack-item--tight" role="status">附近地点暂未加载，可以直接搜索。</text>
+        <view v-if="nearby.length" class="panel place-list mobile-stack-item--tight">
           <MobileAction
             v-for="place in nearby"
             :key="place.id"

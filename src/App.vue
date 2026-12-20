@@ -12,12 +12,13 @@ import { appForeground, setAppForeground } from '@/services/app-activity'
 import { checkEntryLocation, disposeEntryLocation, startEntryLocation, suspendEntryLocation } from '@/services/entry-location'
 import { disposeEntryPrivacy, entryPrivacyReady, startEntryPrivacy } from '@/services/entry-privacy'
 import { createAppForeground, type NativeAppStateSource } from '@mobile-core/app-foreground'
+import { useAppBack } from '@mobile-core/app-back'
 import { refreshSystemInsets } from '@mobile-core/system-insets'
 // #ifdef H5
 import { App as NativeApp } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
-import { registerAndroidBackHandler } from '@mobile-core/android-back'
 // #endif
+useAppBack()
 let activity: ReturnType<typeof createAppForeground> | undefined
 let launched = false, privateServicesStarted = false
 function startApprovedServices() {
@@ -41,7 +42,6 @@ onLaunch(() => {
   let native: NativeAppStateSource | undefined
   // #ifdef H5
   if (Capacitor.isNativePlatform()) native = NativeApp
-  registerAndroidBackHandler(NativeApp)
   // #endif
   activity = createAppForeground(
     (foreground) => {
@@ -67,6 +67,7 @@ onUnmounted(() => {
 <style lang="scss">
 @use 'sass:meta';
 @use '@mobile-core/styles/global.scss' as mobile;
+@use '@mobile-core/styles/business-appearance.scss' as appearance;
 @use '@mobile-core/styles/workspace.scss' as workspace;
 @use '@mobile-core/styles/grouped-list.scss' as grouped;
 @use './styles/fishing-tokens.scss' as theme;
@@ -79,6 +80,9 @@ onUnmounted(() => {
 @include grouped.styles();
 @include theme.tokens();
 @include fishing.components();
+@if meta.mixin-exists('fluid-tabs', 'appearance') {
+  @include appearance.fluid-tabs('.fishing-page');
+}
 // Independent checkouts may still be using the older pinned Pro package.
 @if meta.mixin-exists('list-card-density', 'workspace') {
   @include workspace.list-card-density(10px, 8px);

@@ -6,6 +6,7 @@ import { nextTick } from 'vue'
 // #endif
 import { onHide, onLoad, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
+import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import StaticMapPreview from '@/components/StaticMapPreview.vue'
 import MapZones from '@/components/MapZones.vue'
 import MapWeather from '@/components/MapWeather.vue'
@@ -115,7 +116,8 @@ function reset() {
   retryMore.value = false
   page.value = 1
 }
-watch([query, city, scope], reset, { flush: 'sync' })
+// MobileSearch de-duplicates trimmed terms. Preserve results when the term is unchanged.
+watch([() => query.value.trim(), city, scope], reset, { flush: 'sync' })
 watch(selected, clearWater, { flush: 'sync' })
 watch([city, scope], liveSearch)
 watch(
@@ -171,6 +173,11 @@ function liveSearch() {
     return
   }
   if (auth.signedIn) void search()
+}
+function toggleResults() {
+  allResults.value = !allResults.value
+  // When the first page fits in the preview, expanding it must still reveal new places.
+  if (allResults.value && items.value.length <= 3 && hasMore.value && !retryMore.value) void search(true)
 }
 function choose(id: string) {
   selectionHint.value = ''
@@ -232,14 +239,13 @@ function confirm() {
 <template>
   <FishingShell :title="waterContext ? '搜索水域' : '选择地点'" back>
     <view class="fishing-content stack">
-      <view v-if="!auth.signedIn" class="stack">
-        <text class="notice">{{ pick ? '登录后可搜索地点，并将选中的位置填回表单。' : '登录后可按城市搜索水域和附近地点。' }}</text>
-        <MobileAction class="primary mobile-stack-item" @click="auth.requireLogin()">登录后搜索地点</MobileAction>
-      </view>
+      <FishingEmptyState v-if="!auth.signedIn" icon="location" show-actions
+        :title="pick ? '选择记录地点' : '按地名查找水域'"
+        :description="pick ? '登录后可搜索地点，并将选中的位置填回表单。' : '登录后可按城市搜索水域和附近地点。'">
+        <MobileAction class="primary" @click="auth.requireLogin()">登录后搜索地点</MobileAction>
+      </FishingEmptyState>
       <view v-else :key="auth.context" class="stack">
-        <FishingCityPicker v-model="city" field="map-city" label="选择搜索城市" placeholder="全国" compact clearable :hint="city ? '仅搜索当前城市' : '全国搜索，可切换城市'" />
         <MobileSearch
-          class="mobile-stack-item"
           v-model="query"
           name="static-map-search"
           label="搜索高德地点"
@@ -247,20 +253,24 @@ function confirm() {
           :maxlength="80"
           action-label=""
           live
+          fit-keyboard
+          dismiss-on-submit
           compact-suggestions
+          restore-selection
           :suggestions="suggestions"
           @search="liveSearch"
           @select="choose"
           @dismiss="reset"
         >
           <template #filters>
-            <view class="stack stack--tight map-search__filters">
-              <MobileSegmented v-if="waterContext" v-model="scope" label="搜索范围" :options="searchScopes" />
+            <view class="map-search__filters">
+              <FishingCityPicker class="map-search__city" v-model="city" field="map-city" label="选择搜索城市" placeholder="全国" compact clearable />
+              <MobileSegmented v-if="waterContext" class="map-search__scope" v-model="scope" label="搜索范围" :options="searchScopes" />
             </view>
           </template>
         </MobileSearch>
         <MobileAction v-if="!selected && (items.length > 3 || hasMore)" class="secondary mobile-stack-item"
-          :aria-expanded="allResults" aria-controls="static-map-search-suggestions" @click="allResults = !allResults"
+          :aria-expanded="allResults" aria-controls="static-map-search-suggestions" @click="toggleResults"
           >{{ allResults ? '收起结果' : '查看全部结果' }}</MobileAction>
       </view>
       <MobileLoadError
@@ -270,7 +280,7 @@ function confirm() {
         :message="error"
         @retry="search(retryMore)"
       />
-      <MobileSkeleton v-if="loading && !items.length" class="mobile-stack-item" label="正在查找地点…" />
+      <MobileSkeleton v-if="loading && !items.length" class="mobile-stack-item" row="text" label="正在查找地点…" />
       <MobileAction v-if="selected" class="secondary mobile-stack-item" @click="backToResults">返回搜索结果</MobileAction>
       <view v-if="selected" class="panel stack mobile-stack-item">
         <text v-if="waterPick" class="caption">搜索地点：{{ selected.name }}</text>
@@ -282,7 +292,7 @@ function confirm() {
         <text v-if="waterTarget" class="mobile-stack-item" :class="waterPick ? 'heading' : 'name'" role="status">{{
           waterTarget.name
         }}</text>
-        <text v-if="waterPick && waterTarget" class="caption mobile-stack-item">{{ formatMapCoordinates(waterTarget.longitude, waterTarget.latitude) }}</text>
+        <text v-if="waterPick && waterTarget" class="caption mobile-stack-item map-search__coordinates">{{ formatMapCoordinates(waterTarget.longitude, waterTarget.latitude) }}</text>
         <text v-if="waterPick && waterLoading" class="caption mobile-stack-item" role="status">正在查找附近水域…</text>
         <MobileAction v-if="waterPick && waterHint" class="secondary mobile-stack-item" @click="findNearbyWater">重新查找水域</MobileAction>
         <template v-if="!pick">
@@ -329,18 +339,49 @@ function confirm() {
         :active="weatherVisible"
         static-mode
       />
-      <MobileListFooter v-if="!selected && (allResults || items.length <= 3)" class="mobile-stack-item" :loading="loading && (!!items.length || hasMore)"
+      <MobileListFooter v-if="!selected && (allResults || (!hasMore && items.length <= 3))" class="mobile-stack-item" :loading="loading && (!!items.length || hasMore)"
         :error="retryMore ? error : ''" :can-load-more="hasMore && !loading"
         :finished="searched && !hasMore && !loading && !error" :count="items.length"
         loading-label="正在加载更多地点…" more-text="加载更多地点"
         error-title="更多地点暂未加载" @more="search(true)" />
-      <text v-if="searched && !items.length && !hasMore && !loading && !error" class="notice mobile-stack-item"
-        >{{ scope === 'water' ? '没有找到相关水域，试试完整名称或切换到全部地点。' : '没有找到相关地点，试试附近的桥、公园或更换城市。' }}</text
-      >
+      <view v-if="searched && !items.length && !hasMore && !loading && !error" class="stack mobile-stack-item">
+        <text class="notice" role="status">{{ scope === 'water' ? '没有找到相关水域，试试完整名称或切换到全部地点。' : '没有找到相关地点，试试附近的桥、公园或更换城市。' }}</text>
+        <MobileAction v-if="scope === 'water'" class="secondary mobile-stack-item" @click="scope = 'all'">在全部地点中搜索</MobileAction>
+        <MobileAction v-else-if="city" class="secondary mobile-stack-item" @click="city = ''">在全国搜索</MobileAction>
+      </view>
     </view>
   </FishingShell>
 </template>
 
 <style scoped>
-.map-search__filters { margin-top: 8px; }
+.map-search__filters {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  /* #ifndef APP && VUE3-VAPOR */
+  gap: 8px;
+  /* #endif */
+  min-width: 0;
+  margin-top: 10px;
+}
+.map-search__city { min-width: 0; flex-shrink: 1; }
+.map-search__scope {
+  flex: 1 1 178px;
+  min-width: 0;
+  --mobile-segmented-selection: var(--lake-soft);
+  --mobile-segmented-background: var(--paper);
+}
+/* #ifdef H5 */
+.map-search__coordinates { text-wrap: balance; }
+@supports (width: 1ic) {
+  .map-search__scope {
+    font-size: var(--fishing-label-size, 13px);
+    flex-basis: max(178px, 10ic);
+  }
+}
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
+.map-search__city { margin-right: 8px; }
+/* #endif */
 </style>

@@ -86,7 +86,7 @@ export async function compositionFlow({
     const result = await response
     assert.equal(result.status(), 200)
     const asset = await result.json()
-    await button(page, '保存并发布').waitFor()
+    await button(page, '保存为仅自己可见').waitFor()
     await page.waitForFunction(
       () =>
         ![...document.querySelectorAll('[role="status"]')].some((n) => n.textContent === '上传中…')
@@ -119,7 +119,7 @@ export async function compositionFlow({
       label
     )
   await go(page, compose)
-  await button(page, '保存并发布').click()
+  await button(page, '保存为仅自己可见').click()
   await page.locator('#compose-errors').waitFor()
   check(
     (await page.locator('#compose-errors').innerText()).includes('写一点鱼情或添加照片'),
@@ -138,15 +138,14 @@ export async function compositionFlow({
   await button(page, '斤').click()
   await field(page, '总重量（斤）').fill('2.4')
   const textSaved = replyFor(page, 'save_post')
-  await button(page, '保存并发布').click()
+  await button(page, '保存为仅自己可见').click()
   const textResponse = await textSaved,
     text = await textResponse.json()
   check(
     textResponse.status() === 200 && text.title === '' && text.media.length === 0,
     'Text-only post saves without an invented title'
   )
-  await page.waitForURL(/#\/(?:pages\/home\/index)?\?tab=feed$/)
-  await go(page, `/pages/post/detail?id=${text.id}`)
+  await page.waitForURL(`**/pages/post/detail?id=${text.id}`)
   await page.locator('.post-card').waitFor()
   check(
     (await page.locator('.post-card .heading').count()) === 0,
@@ -316,7 +315,7 @@ export async function compositionFlow({
 
   setPhase('composition-save-edit')
   const photoSaved = replyFor(page, 'save_post')
-  await button(page, '保存并发布').click()
+  await button(page, '保存为仅自己可见').click()
   const photoResponse = await photoSaved,
     photoPost = await photoResponse.json()
   check(
@@ -328,15 +327,14 @@ export async function compositionFlow({
     draftOrder
   )
   check(true, 'Persisted photo order matches the restored draft')
-  await page.waitForURL(/#\/(?:pages\/home\/index)?\?tab=feed$/)
-  await go(page, `/pages/post/detail?id=${photoPost.id}`)
-  await button(page, '编辑这条鱼情').waitFor()
+  await page.waitForURL(`**/pages/post/detail?id=${photoPost.id}`)
+  await button(page, '编辑').waitFor()
   await shot('composition-photo-only-375')
   check(
     (await rpc('post', { id: photoPost.id }, 'outsider')).status === 400,
     'Another account cannot read private photo-only content'
   )
-  await button(page, '编辑这条鱼情').click()
+  await button(page, '编辑').click()
   await button(page, '调整附件顺序').click()
   await button(page, '附件 1 后移').click()
   await closeSort()
@@ -352,7 +350,7 @@ export async function compositionFlow({
     [assets[2].id, assets[0].id, assets[1].id]
   )
   check(true, 'Reading the edited post recovers its new photo order')
-  await button(page, '编辑这条鱼情').click()
+  await button(page, '编辑').click()
   for (let i = 0; i < 3; i++) await button(page, '移除第 1 张图片').click()
   await button(page, '保存修改').click()
   await page.locator('#compose-errors').waitFor()
@@ -369,7 +367,7 @@ export async function compositionFlow({
     'Photo-only post can be changed to text-only without leftover public media'
   )
   await page.waitForURL(`**/pages/post/detail?id=${photoPost.id}`)
-  await button(page, '编辑这条鱼情').waitFor()
+  await button(page, '编辑').waitFor()
 
   setPhase('composition-trip')
   await go(page, '/pages/home/index?tab=mine')

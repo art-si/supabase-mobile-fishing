@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
@@ -37,8 +37,10 @@ const auth = useAuthStore(),
   target = ref<Zone | null>(null),
   decision = ref('withdraw'),
   reason = ref(''),
+  reasonMissing = ref(false),
   expanded = ref(''),
   stale = ref(false)
+const reviewing = computed(() => review.value && !!target.value)
 let version = 0,
   requestId = ''
 function clear() {
@@ -52,6 +54,7 @@ function clear() {
   busy.value = false
   expanded.value = ''
   reason.value = ''
+  reasonMissing.value = false
   feedback.value = ''
   error.value = ''
   moreError.value = ''
@@ -62,9 +65,9 @@ onReachBottom(() => {
 useListRefresh(async () => {
   version++; loading.value = loadingMore.value = false
   await load()
-}, () => auth.signedIn && !busy.value && !confirm.value)
+}, () => auth.signedIn && !busy.value && !confirm.value && !reviewing.value)
 async function load(more = false) {
-  if (!auth.signedIn || loading.value || (more && (!next.value || busy.value))) return
+  if (!auth.signedIn || busy.value || reviewing.value || loading.value || (more && !next.value)) return
   const current = ++version
   loading.value = true
   loadingMore.value = more
@@ -99,18 +102,33 @@ async function load(more = false) {
   }
 }
 function prepare(zone: Zone, value: string) {
+  if (busy.value || reviewing.value || (review.value && loading.value)) return
   target.value = zone
   decision.value = value
   requestId = createId()
   reason.value = ''
+  reasonMissing.value = false
   feedback.value = ''
-  confirm.value = true
+  confirm.value = !review.value
   stale.value = false
 }
+function cancelReview() {
+  target.value = null
+  reason.value = ''
+  feedback.value = ''
+  stale.value = false
+}
+function reloadReview() {
+  cancelReview()
+  void load()
+}
+watch(reason, value => {
+  if (value.trim()) reasonMissing.value = false
+})
 async function act() {
   if (!target.value || busy.value) return
   if (review.value && !reason.value.trim()) {
-    feedback.value = '请先填写核验与处理说明。'
+    reasonMissing.value = true
     return
   }
   const current = version
@@ -166,37 +184,41 @@ function changeStatus() {
 <template>
   <FishingShell :title="review ? '禁钓提醒审核' : '我的标记'" back>
     <view class="fishing-content stack">
-      <template v-if="!auth.signedIn"
-        ><text class="muted">{{ review ? '请登录已获审核权限的账号。' : '登录后查看自己提交的禁钓提醒。' }}</text
-        ><MobileAction class="primary" @click="auth.requireLogin()">登录</MobileAction></template
-      >
+      <FishingEmptyState v-if="!auth.signedIn" icon="location" show-actions
+        :title="review ? '仅审核员可访问' : '查看已提交的标记'"
+        :description="review ? '请登录已获审核权限的账号。' : '登录后查看自己提交的禁钓提醒。'">
+        <MobileAction class="primary" @click="auth.requireLogin()">登录</MobileAction>
+      </FishingEmptyState>
       <template v-else>
         <view class="row row--between row--wrap"
           ><text class="muted">{{
             review ? (status === 'pending' ? '待审核' : '已公开') : '圈选的参考范围与处理状态'
           }}</text
-          ><MobileAction v-if="review" class="text-action" @click="changeStatus">{{
+          ><MobileAction v-if="review" class="text-action" :disabled="busy || reviewing" @click="changeStatus">{{
             status === 'pending' ? '查看已公开' : '查看待审核'
           }}</MobileAction
-          ><MobileAction class="text-action" :disabled="loading || busy" @click="load()"
-            >刷新</MobileAction
+          ><MobileAction class="text-action" :disabled="loading || busy || reviewing" @click="load()"
+            >{{ loading && !loadingMore && items.length ? '刷新中' : '刷新' }}</MobileAction
           ></view
         >
-        <text v-if="review" class="caption"
+        <text v-if="review" class="caption mobile-stack-item"
           >逐条核实依据、地点和期限。通过后仍是钓友提醒，不成为官方公告。</text
         >
-        <MobileLoadError v-if="error" title="标记未加载" :message="error" @retry="load()" />
-        <MobileSkeleton v-if="loading && !loadingMore" label="正在读取标记…" />
-        <text v-if="!loading && !error && !items.length && !next" class="muted">{{
-          review ? '没有符合条件的提醒。' : '还没有提交过标记。到地图上圈选需要提醒的水域吧。'
-        }}</text>
-        <view v-for="zone in items" :key="zone.id" class="panel stack">
+        <MobileLoadError v-if="error" class="mobile-stack-item" title="标记未加载" :message="error" @retry="load()" />
+        <MobileSkeleton v-if="loading && !loadingMore && !items.length" class="mobile-stack-item" row="text" label="正在读取标记…" />
+        <FishingEmptyState v-if="!loading && !error && !items.length && !next" class="mobile-stack-item"
+          icon="location" :title="review ? '没有符合条件的提醒。' : '暂无禁钓标记'"
+          :description="review ? undefined : '提交的禁钓提醒和处理进度会显示在这里。'"
+          :show-actions="!review">
+          <MobileAction v-if="!review" class="secondary" @click="uni.navigateTo({ url: '/pages/map/index' })">查看水域地图</MobileAction>
+        </FishingEmptyState>
+        <view v-for="zone in items" :key="zone.id" class="panel stack mobile-stack-item">
           <ZoneInfo :zone="zone" personal @refresh="load()" />
-          <text class="caption"
+          <text class="caption mobile-stack-item"
             >中心：{{ zone.longitude.toFixed(5) }}, {{ zone.latitude.toFixed(5) }}（GCJ-02）</text
           >
           <MobileAction
-            class="text-action"
+            class="text-action mobile-stack-item"
             :aria-expanded="expanded === zone.id"
             @click="expanded = expanded === zone.id ? '' : zone.id"
             >{{ expanded === zone.id ? '收起范围预览' : '预览参考范围' }}</MobileAction
@@ -223,24 +245,25 @@ function changeStatus() {
                 :focus="target?.id === zone.id"
                 :maxlength="500"
                 :disabled="busy"
+                :error="reasonMissing ? '请先填写核验与处理说明。' : ''"
                 hint="先核实地点、现场依据与期限；不能以社区审核代替政府认定"
-              /><view class="mobile-action-group"
+              /><view v-else class="mobile-action-group mobile-stack-item--tight"
                 ><MobileAction
                   v-if="zone.status === 'pending'"
                   class="secondary"
-                  :disabled="busy"
+                  :disabled="loading || busy || reviewing"
                   @click="prepare(zone, 'published')"
                   >通过提醒</MobileAction
                 ><MobileAction
                   v-if="zone.status === 'pending'"
-                  class="secondary"
-                  :disabled="busy"
+                  class="secondary mark-review-reject"
+                  :disabled="loading || busy || reviewing"
                   @click="prepare(zone, 'rejected')"
                   >退回</MobileAction
                 ><MobileAction
                   v-if="zone.status === 'published'"
                   class="secondary"
-                  :disabled="busy"
+                  :disabled="loading || busy || reviewing"
                   @click="prepare(zone, 'hidden')"
                   >隐藏</MobileAction
                 ></view
@@ -264,8 +287,8 @@ function changeStatus() {
                     : '隐藏这条提醒'
               }}</text
             ><text v-if="feedback" class="error" role="alert">{{ feedback }}</text
-            ><MobileAction v-if="stale" class="secondary" @click="load()">重新读取</MobileAction
-            ><MobileAction v-else class="primary" :disabled="busy" @click="act">{{
+            ><MobileAction v-if="stale" class="secondary mobile-stack-item--tight" @click="reloadReview">重新读取</MobileAction
+            ><MobileAction v-else class="primary mobile-stack-item--tight" :disabled="busy" @click="act">{{
               busy
                 ? '正在处理…'
                 : decision === 'published'
@@ -274,13 +297,13 @@ function changeStatus() {
                     ? '确认退回'
                     : '确认隐藏'
             }}</MobileAction
-            ><MobileAction class="text-action" :disabled="busy" @click="target = null"
+            ><MobileAction class="text-action mobile-stack-item--tight" :disabled="busy" @click="cancelReview"
               >取消</MobileAction
             ></view
           >
         </view>
         <MobileListFooter :loading="loadingMore" :error="moreError"
-          :can-load-more="!!next && !loading && !error && !busy" :finished="!next && !loading && !error"
+          :can-load-more="!!next && !loading && !error && !busy && !reviewing" :finished="!next && !loading && !error"
           :count="items.length" loading-label="正在加载更多标记…"
           error-title="更多标记暂未加载" @more="load(true)" />
         <MobileLoadError v-if="!review && stale && feedback" inline title="标记状态已变化" :message="feedback" @retry="load()" />
@@ -299,3 +322,8 @@ function changeStatus() {
     </MobileConfirmDialog>
   </FishingShell>
 </template>
+<style scoped>
+/* #ifdef APP && VUE3-VAPOR */
+.mark-review-reject { margin-left: 8px; }
+/* #endif */
+</style>

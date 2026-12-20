@@ -218,7 +218,7 @@ async function largePhoto() {
   await button(page, '移除照片 3').click()
   phase = 'large-photo-save'
   const saved = replyFor(page, 'save_post')
-  await button(page, '保存并发布').click()
+  await button(page, '保存为仅自己可见').click()
   const response = await saved
   check(response.status() === 200, 'H5 optimized photos save with the private post')
   const post = await response.json()
@@ -227,9 +227,8 @@ async function largePhoto() {
     'H5 optimized photo post remains private'
   )
   phase = 'large-photo-detail'
-  await page.waitForURL(/#\/(?:pages\/home\/index)?\?tab=feed$/)
-  await go(page, `/pages/post/detail?id=${post.id}`)
-  await button(page, '编辑这条鱼情').waitFor()
+  await page.waitForURL(`**/pages/post/detail?id=${post.id}`)
+  await button(page, '编辑').waitFor()
   phase = 'large-photo-render'
   await shot('large-photo-detail-dark-320')
   phase = 'large-photo-dimensions'
@@ -328,7 +327,7 @@ async function media() {
   await button(page, '重试照片').waitFor({ state: 'hidden' })
   phase = 'media-save-private'
   const saved = replyFor(page, 'save_post')
-  await button(page, '保存并发布').click()
+  await button(page, '保存为仅自己可见').click()
   const result = await saved
   check(result.status() === 200, 'H5 private post saves through the real user RPC')
   const post = await result.json()
@@ -336,9 +335,8 @@ async function media() {
     post.audience === 'private' && post.media.length === 2,
     'H5 saved post is private and owns both uploaded photos'
   )
-  await page.waitForURL(/#\/(?:pages\/home\/index)?\?tab=feed$/)
-  await go(page, `/pages/post/detail?id=${post.id}`)
-  await button(page, '编辑这条鱼情').waitFor()
+  await page.waitForURL(`**/pages/post/detail?id=${post.id}`)
+  await button(page, '编辑').waitFor()
   const images = page.locator('.photo-action img')
   await images.first().waitFor()
   await page.waitForFunction(() => {
@@ -353,12 +351,12 @@ async function media() {
   await fits('H5 real private detail fits dark 320 viewport')
   await shot('private-detail-dark-320')
   phase = 'media-owner-edit'
-  await button(page, '编辑这条鱼情').click()
+  await button(page, '编辑').click()
   await field(page, '标题').fill('私人鱼情·已编辑')
   const edited = replyFor(page, 'update_content')
   await button(page, '保存修改').click()
   check((await edited).status() === 200, 'H5 owner edit persists through the real RPC')
-  await button(page, '编辑这条鱼情').waitFor()
+  await button(page, '编辑').waitFor()
   await page.reload()
   await page.getByText('私人鱼情·已编辑', { exact: true }).waitFor()
   check(true, 'H5 edited private content survives a fresh page load')

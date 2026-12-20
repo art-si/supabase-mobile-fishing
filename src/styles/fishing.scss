@@ -5,11 +5,20 @@ $list-row-minimum: 72px;
 $list-row-padding: 14px;
 $list-row-border: 1px;
 
+// Vapor uses explicit spacing on each child instead of flex gap.
+@mixin web-gap($size) {
+  /* #ifndef APP && VUE3-VAPOR */
+  gap: $size;
+  /* #endif */
+}
+
 @mixin components() {
+  /* #ifndef APP && VUE3-VAPOR */
   .fishing-page .mobile-confirm__submit.mobile-confirm__submit--normal,
   .wd-root-portal .mobile-confirm__submit.mobile-confirm__submit--normal {
     color: var(--on-lake);
   }
+  /* #endif */
   page {
     background: var(--fishing-canvas, var(--mist));
     color: var(--fishing-foreground, var(--ink));
@@ -68,16 +77,64 @@ $list-row-border: 1px;
   }
   .fishing-page--tabbed {
     padding-bottom: calc(var(--mobile-nav-height) + 24px);
+    /* #ifdef H5 */
+    --mobile-header-title-size: clamp(18px, 1.125rem, 28px);
+    /* #endif */
+    /* #ifdef MP-WEIXIN */
+    --mobile-header-title-size: calc(10px + 8px * var(--mobile-text-scale, 1));
+    /* #endif */
   }
+  /* #ifdef H5 */
+  // The floating bar has its own hit area. Drags beside it still scroll the page.
+  .fishing-page .bottom-nav.bottom-nav--liquid {
+    background: transparent;
+    border: none;
+    overflow: visible;
+    height: calc(var(--mobile-nav-height) + 8px);
+    padding: 4px max(12px, var(--mobile-safe-right, 0px)) calc(10px + var(--mobile-safe-bottom, 0px))
+      max(12px, var(--mobile-safe-left, 0px));
+    pointer-events: none;
+  }
+  .fishing-page .bottom-nav__bar.bottom-nav__bar--liquid {
+    pointer-events: auto;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 40px;
+    padding: 3px;
+    box-shadow: 0 4px 18px rgba(12, 42, 35, .12);
+    @supports (backdrop-filter: blur(12px)) and (background: color-mix(in srgb, white 92%, transparent)) {
+      background: color-mix(in srgb, var(--paper) 92%, transparent);
+      backdrop-filter: blur(16px);
+    }
+  }
+  .fishing-page .bottom-nav__bar--liquid .bottom-nav__item {
+    border-radius: 36px;
+    min-height: 48px;
+  }
+  .fishing-page .bottom-nav__bar--liquid .bottom-nav__item--active {
+    background: var(--lake-soft);
+  }
+  .fishing-page .bottom-nav__bar--liquid .bottom-nav__content {
+    justify-content: center;
+    padding: 0;
+    gap: 0;
+  }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .fishing-page .bottom-nav__bar.bottom-nav__bar--liquid {
+      background: var(--paper);
+      backdrop-filter: none;
+    }
+  }
+  /* #endif */
   .fishing-content {
     box-sizing: border-box;
     grid-template-columns: minmax(0, 1fr);
     padding: var(--fishing-page-top) var(--fishing-page-end) 24px var(--fishing-page-start);
-    gap: 20px;
+    @include web-gap(20px);
     /* #ifdef APP && VUE3-VAPOR */
     display: flex;
     flex-direction: column;
-    padding-top: 12px;
+    padding-top: 6px;
     padding-right: var(--mobile-page-inset-right, 16px);
     padding-bottom: 24px;
     padding-left: var(--mobile-page-inset-left, 16px);
@@ -88,34 +145,45 @@ $list-row-border: 1px;
     align-items: center;
     justify-content: center;
     flex: none;
-    width: 34px;
-    height: 34px;
-    border-radius: 11px;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
     background-color: var(--lake-soft);
   }
+  /* #ifndef APP && VUE3-VAPOR */
   .fishing-page .top-bar {
     flex: none;
   }
   .fishing-page .top-bar .top-bar__copy {
     min-height: var(--fishing-target);
     justify-content: center;
-    /* #ifdef APP && VUE3-VAPOR */
-    align-items: flex-start;
-    /* #endif */
   }
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  .top-bar__copy { align-items: flex-start; justify-content: center; min-height: var(--fishing-target, 44px); }
+  /* #endif */
   .stack {
     display: flex;
     flex-direction: column;
-    gap: var(--fishing-inset);
+    @include web-gap(var(--fishing-inset));
     min-width: 0;
   }
   .stack--tight {
-    gap: var(--fishing-gap-small);
+    @include web-gap(var(--fishing-gap-small));
   }
+  .fishing-person-loading {
+    --mobile-control-radius: 18px;
+    --mobile-skeleton-header-gap: 12px;
+  }
+  /* #ifdef APP && VUE3-VAPOR */
+  .fishing-feed, .fishing-spots {
+    --mobile-stack-gap: 8px;
+  }
+  /* #endif */
   .row {
     display: flex;
     align-items: center;
-    gap: var(--fishing-gap);
+    @include web-gap(var(--fishing-gap));
     min-width: 0;
   }
   .row--between {
@@ -186,6 +254,14 @@ $list-row-border: 1px;
   }
   .field-grid__cell--full { flex-basis: 100%; }
   /* #endif */
+  // Keep adjacent edit and delete actions easy to distinguish and tap.
+  .mobile-action-group,
+  .mobile-action-pair {
+    --tms-control-height: 48px;
+    /* #ifndef APP && VUE3-VAPOR */
+    --tms-control-height: max(48px, calc(1.45rem + 16px));
+    /* #endif */
+  }
   .full {
     grid-column: 1 / -1;
   }
@@ -205,7 +281,7 @@ $list-row-border: 1px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    @include web-gap(8px);
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -246,7 +322,7 @@ $list-row-border: 1px;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    @include web-gap(8px);
     min-height: var(--tms-control-height);
     min-width: var(--fishing-target);
     padding: 8px;
@@ -261,9 +337,11 @@ $list-row-border: 1px;
     overflow-wrap: anywhere;
     color: var(--lake);
   }
+  /* #ifndef APP && VUE3-VAPOR */
   .mobile-action-group .mobile-action.text-action {
     font-size: var(--fishing-action-size);
   }
+  /* #endif */
   @each $tone in primary, secondary, danger {
     @include actions.disabled-state('.mobile-action.#{$tone}') {
       background: var(--inset);
@@ -278,7 +356,7 @@ $list-row-border: 1px;
   .badge {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    @include web-gap(4px);
     border-radius: 7px;
     padding: 4px 8px;
     font-size: var(--fishing-small-size);
@@ -301,7 +379,7 @@ $list-row-border: 1px;
   .notice {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
+    @include web-gap(8px);
     padding: 12px 14px;
     color: var(--reed);
     background: var(--inset);
@@ -309,9 +387,11 @@ $list-row-border: 1px;
     font-size: var(--fishing-caption-size);
     line-height: 1.5;
   }
+  /* #ifndef APP && VUE3-VAPOR */
   .notice .mobile-icon {
     margin-top: 2px;
   }
+  /* #endif */
   .avatar {
     width: 44px;
     height: 44px;
@@ -339,19 +419,19 @@ $list-row-border: 1px;
   }
   .menu-label { font-weight: 500; }
   /* #ifdef APP && VUE3-VAPOR */
-  .panel { padding: var(--fishing-card-padding, 20px); }
+  .panel { padding: var(--fishing-card-padding, 12px); }
   .caption, .badge { font-size: var(--mobile-type-caption, 12px); }
   .muted { font-size: var(--mobile-type-label, 13px); }
   .name, .menu-label { font-size: var(--mobile-type-name, 14px); }
-  .heading { font-size: var(--mobile-type-heading, 16px); }
-  .body { font-size: var(--mobile-type-body, 15px); }
+  .heading { font-size: var(--mobile-type-heading, 15px); }
+  .body { font-size: var(--mobile-type-body, 14px); }
   /* #endif */
   .section-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px 12px;
+    @include web-gap(8px 12px);
     min-width: 0;
   }
   .media-count {
@@ -367,7 +447,7 @@ $list-row-border: 1px;
   .list-row {
     display: flex;
     align-items: center;
-    gap: 12px;
+    @include web-gap(12px);
     min-height: $list-row-minimum;
     width: 100%;
     padding: $list-row-padding 0;
@@ -375,9 +455,11 @@ $list-row-border: 1px;
     text-align: left;
     color: var(--ink);
   }
+  /* #ifndef APP && VUE3-VAPOR */
   .list-row:last-child {
     border-bottom: 0;
   }
+  /* #endif */
   /* #ifdef APP && VUE3-VAPOR */
   // API 24 Vapor measures min-height before padding/border even when its
   // computed box-sizing is border-box (72 + 28 + 1 = 101px). Keep the same
@@ -393,10 +475,12 @@ $list-row-border: 1px;
   .fishing-menu {
     padding: 4px var(--fishing-inset);
   }
+  /* #ifndef APP && VUE3-VAPOR */
   .fishing-menu .list-row {
     min-height: 56px;
-    padding: var(--fishing-gap) 0;
+    padding: 10px 0;
   }
+  /* #endif */
   .mobile-action.panel.list-row {
     padding: 16px 20px;
     border: 0;
@@ -407,6 +491,7 @@ $list-row-border: 1px;
     color: var(--ink);
     min-height: var(--fishing-target);
   }
+  /* #ifndef APP && VUE3-VAPOR */
   .fishing-page .bottom-nav .bottom-nav__label {
     font-size: var(--fishing-nav-size);
   }
@@ -439,11 +524,18 @@ $list-row-border: 1px;
       font-size: var(--fishing-action-size);
     }
   }
-  /* #ifndef APP && VUE3-VAPOR */
   .mobile-field__control--grouped-textarea.mobile-field__control--textarea {
     --mobile-field-grouped-textarea-height: var(--fishing-multiline-height, max(102px, calc(4.2em + 22px)));
     min-height: 0;
   }
+  /* #endif */
+  /* #ifdef APP && VUE3-VAPOR */
+  .bottom-nav__label { font-size: var(--mobile-type-nav, 11px); }
+  .mobile-action--icon { min-height: 44px; min-width: 44px; }
+  .mobile-segmented__label, .mobile-field__label, .mobile-empty__description, .mobile-load-error__copy { font-size: var(--mobile-type-label, 13px); }
+  .mobile-empty__title { font-size: var(--mobile-type-heading, 15px); }
+  .mobile-load-error__title, .mobile-search__suggestion-label { font-size: var(--mobile-type-body, 14px); }
+  .mobile-search__field { font-size: var(--mobile-type-input, 16px); }
   /* #endif */
   .mobile-field__placeholder {
     color: var(--reed);
@@ -486,7 +578,7 @@ $list-row-border: 1px;
   .fish-facts__species {
     display: flex;
     align-items: center;
-    gap: 8px;
+    @include web-gap(8px);
     min-width: 0;
     /* #ifndef APP && VUE3-VAPOR */
 max-width: 100%;
@@ -509,40 +601,31 @@ flex-shrink: 1;
   .post-card {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    @include web-gap(10px);
   }
   /* #ifndef APP && VUE3-VAPOR */
   .fishing-page--tabbed .top-bar .top-bar__icon--trailing.mobile-action {
-    --mobile-header-icon-size: 26px;
+    --mobile-header-icon-size: 20px;
     background-color: var(--lake-soft);
     border-color: var(--lake-soft);
   }
-  .fishing-feed.stack { gap: 12px; }
-  .fishing-page .fishing-feed.stack .mobile-search { border-radius: 24px; padding-inline: 4px; }
-  .fishing-page .fishing-feed.stack .mobile-segmented {
-    padding: 0;
-    margin-block: -6px;
-    background: transparent;
+  .fishing-feed.stack { gap: var(--fishing-gap-small); }
+  .fishing-page .fishing-feed .mobile-search,
+  .fishing-page .fishing-spots .mobile-search {
+    --mobile-search-height: max(42px, 2.625rem);
+    min-height: 44px;
+    border-radius: 12px;
+    padding-inline: 2px;
   }
-  .fishing-feed .mobile-segmented .mobile-action.mobile-segmented__option {
-    position: relative;
+  .fishing-page .mobile-segmented:not(.spots-filters) { padding: 2px; }
+  .fishing-page .mobile-segmented .mobile-action.mobile-segmented__option {
     box-shadow: none;
-    background: transparent;
   }
-  .fishing-page .mobile-segmented .mobile-segmented__label { font-size: var(--fishing-name-size); font-weight: 500; }
+  .fishing-page .mobile-segmented .mobile-segmented__label { font-size: var(--fishing-label-size); font-weight: 500; }
   .fishing-page .mobile-segmented .mobile-segmented__label--selected { font-weight: 600; }
   .fishing-page .mobile-document .mobile-document__heading { font-weight: 600; }
   .fishing-page .mobile-document .mobile-document__paragraph { line-height: 1.6; }
-  .fishing-feed .mobile-segmented .mobile-segmented__option--selected::before {
-    content: '';
-    position: absolute;
-    bottom: 2px;
-    width: 24px;
-    height: 3px;
-    border-radius: 2px;
-    background-color: var(--lake);
-  }
-  .fishing-feed .mobile-list-card.post-card { padding-inline: 16px; }
+  .fishing-feed .mobile-list-card.post-card { padding-inline: var(--fishing-card-padding); }
   /* #endif */
   // MobileAction owns its native root in WeChat. App-specific root styles must
   // enter through the app stylesheet, like the action tones above; parent SFC
@@ -577,12 +660,22 @@ flex-shrink: 1;
     margin-left: auto;
     padding: 0;
   }
+  .post-card__open.mobile-action {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-direction: row;
+    flex-shrink: 0;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 0;
+  }
   .post-content.mobile-action {
     display: flex;
     flex-direction: column;
     align-items: stretch;
     justify-content: center;
-    gap: 8px;
+    @include web-gap(8px);
     width: 100%;
     text-align: left;
     padding: 0;
@@ -590,7 +683,7 @@ flex-shrink: 1;
   .report-records__content.mobile-action {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    @include web-gap(6px);
     width: 100%;
     padding: 0;
     text-align: left;
@@ -615,7 +708,7 @@ flex-shrink: 1;
   .fishing-place-link.mobile-action {
     display: flex;
     align-items: center;
-    gap: 6px;
+    @include web-gap(6px);
     width: 100%;
     min-height: 48px;
     /* #ifndef APP && VUE3-VAPOR */
@@ -656,7 +749,7 @@ flex-shrink: 1;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: var(--fishing-gap-small);
+    @include web-gap(var(--fishing-gap-small));
     padding: var(--fishing-gap);
     white-space: normal;
     text-align: start;
@@ -678,7 +771,7 @@ flex-shrink: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    @include web-gap(12px);
     width: 100%;
     min-height: 48px;
     margin: 0;
@@ -691,9 +784,11 @@ flex-shrink: 1;
   }
   .report-queue__row--divided.mobile-action { border-bottom: 1px solid var(--line); }
   .weather-toggle.mobile-action { align-self: flex-start; }
+  /* #ifndef APP && VUE3-VAPOR */
   .spot-card--prohibited .spot-card__muted-content,
   .spot-card--prohibited .spot-card__footer > .fish-facts { filter: grayscale(1); opacity: 0.72; }
   .spot-discussion__reply .mobile-action.text-action { flex: none; margin-inline-start: auto; }
+  /* #endif */
   /* #ifdef MP-WEIXIN */
   .login-code-row > .mobile-control-row__column:last-child {
     // WeChat scales the label without scaling rem. Reserve space for the resend countdown too.
@@ -729,7 +824,7 @@ flex-shrink: 1;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    @include web-gap(12px);
     width: 100%;
     min-height: 48px;
     padding: 0;
@@ -739,7 +834,8 @@ flex-shrink: 1;
     color: var(--ink);
   }
   .spot-entry__disclosure.mobile-action:focus-visible { outline: 2px solid var(--lake); outline-offset: 4px; border-radius: 6px; }
-  .agency-picker__action.mobile-action { width: 100%; padding: 0; border-radius: 6px; }
+  .agency-picker__action.mobile-action { width: 100%; min-height: 48px; padding: 0; border-radius: 6px; }
+  .people-block.mobile-action.text-action { min-height: 48px; }
   .report-channel__toggle.mobile-action {
     display: flex;
     align-items: center;
@@ -768,17 +864,16 @@ flex-shrink: 1;
     flex-direction: row;
     justify-content: center;
     align-items: center;
-    padding: 0 4px;
-    margin-right: 16px;
+    margin-right: 8px;
     min-height: 48px;
     min-width: 52px;
     font-size: var(--fishing-name-size);
     font-weight: 500;
     color: var(--reed);
-    border-radius: 0;
-    border-bottom: 3px solid transparent;
+    padding: 0 12px;
+    border-radius: 14px;
   }
-  .discussion-tab--active.mobile-action { color: var(--ink); border-bottom-color: var(--lake); }
+  .discussion-tab--active.mobile-action { color: var(--lake); background-color: var(--lake-soft); }
   .discussion-write.mobile-action {
     display: flex;
     align-items: center;
@@ -851,6 +946,19 @@ flex-shrink: 1;
     overflow-wrap: anywhere;
   }
   /* #ifdef H5 */
+  // Android WebView can enlarge glyphs without changing the rem-based layout.
+  @supports (width: 1ic) {
+    .fishing-page .mobile-search__icon,
+    .spot-entry__privacy .mobile-icon,
+    .spot-entry__relocate .mobile-icon { min-width: 1ic; }
+    .fishing-page .mobile-search__field {
+      min-height: max(var(--mobile-search-height, 44px), 1.6ic);
+    }
+    .fishing-page .spot-entry__actions .mobile-control-row__column {
+      font-size: var(--fishing-action-size, 14px);
+      min-width: min(100%, 7.75ic);
+    }
+  }
   .mobile-sheet__toolbar .mobile-search { container-type: inline-size; font-size: var(--mobile-type-input, 1rem); }
   @container (max-width: 10em) {
     .mobile-sheet__toolbar .mobile-search .mobile-search__icon { display: none; }
@@ -872,7 +980,7 @@ flex-shrink: 1;
   .record-masthead {
     display: flex;
     justify-content: space-between;
-    gap: 20px;
+    @include web-gap(20px);
     align-items: center;
     padding: 4px 0 8px;
   }
@@ -892,6 +1000,7 @@ flex-shrink: 1;
     border-top: 18px solid var(--ink);
     border-bottom: 12px solid var(--paper);
   }
+  /* #ifndef APP && VUE3-VAPOR */
   .float-mark::after {
     content: '';
     position: absolute;
@@ -901,6 +1010,7 @@ flex-shrink: 1;
     left: 4px;
     bottom: -24px;
   }
+  /* #endif */
   .lake-study {
     height: 160px;
     border-radius: 12px;
@@ -950,6 +1060,7 @@ flex-shrink: 1;
   }
   // Pro already provides the H5-wide reduced-motion rule. WXSS rejects its
   // universal pseudo selectors; native components keep their own scoped rules.
+  /* #ifndef APP && VUE3-VAPOR */
   @media (prefers-contrast: more) {
     :root,
     page,
@@ -957,6 +1068,7 @@ flex-shrink: 1;
       --line: var(--reed);
     }
   }
+  /* #endif */
 }
 /* #ifdef H5 */
 /* Uni's offscreen shadow preload contacts a third-party CDN. Our custom shell needs no

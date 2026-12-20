@@ -5,6 +5,7 @@ import { onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
+import ReviewLogin from '@/components/ReviewLogin.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
@@ -97,33 +98,28 @@ onUnload(clear)
 <template>
   <FishingShell title="内容审核" back>
     <view class="fishing-content stack">
-      <template v-if="!auth.signedIn">
-        <FishingEmptyState
-          icon="shield"
-          title="仅审核员可访问"
-          description="请登录已获授权的账号。"
-        />
-        <MobileAction class="primary" @click="auth.requireLogin()">登录</MobileAction>
-      </template>
+      <ReviewLogin v-if="!auth.signedIn" />
       <template v-else>
-        <MobileAction
-          class="secondary"
-          @click="uni.navigateTo({ url: '/pages/content-report/index?review=1' })"
-          >社区举报与纠错</MobileAction
-        >
-        <MobileAction
-          class="secondary"
-          @click="uni.navigateTo({ url: '/pages/map/marks?review=1' })"
-          >禁钓提醒审核</MobileAction
-        >
-        <view class="section-head"
+        <view class="panel fishing-menu">
+          <MobileAction class="list-row" @click="uni.navigateTo({ url: '/pages/content-report/index?review=1' })">
+            <view class="fishing-menu__icon"><MobileIcon name="shield" :size="18" tone="accent" /></view>
+            <text class="menu-label grow">社区举报与纠错</text>
+            <MobileIcon name="chevron" :size="16" tone="muted" />
+          </MobileAction>
+          <MobileAction class="list-row list-row--last" @click="uni.navigateTo({ url: '/pages/map/marks?review=1' })">
+            <view class="fishing-menu__icon"><MobileIcon name="location" :size="18" tone="accent" /></view>
+            <text class="menu-label grow">禁钓提醒审核</text>
+            <MobileIcon name="chevron" :size="16" tone="muted" />
+          </MobileAction>
+        </view>
+        <view class="section-head mobile-stack-item"
           ><text class="heading">待审核</text
           ><MobileAction class="text-action" :disabled="loading" @click="load()"
-            >刷新列表</MobileAction
+            >{{ loading && !loadingMore && items.length ? '刷新中…' : '刷新列表' }}</MobileAction
           ></view
         >
-        <MobileLoadError v-if="error" title="无法读取审核列表" :message="error" @retry="load()" />
-        <view v-if="items.length" class="panel">
+        <MobileLoadError v-if="error" class="mobile-stack-item" title="无法读取审核列表" :message="error" @retry="load()" />
+        <view v-if="items.length" class="panel mobile-stack-item">
           <MobileAction
             v-for="item in items"
             :key="`${item.type}-${item.id}`"
@@ -140,17 +136,18 @@ onUnload(clear)
                 >{{ reportTypeLabels[item.type] }} ·
                 {{ optionLabel('audience', item.audience) }}{{ item.is_update ? ' · 修改' : '' }}</text
               >
-              <text class="name">{{ item.title }}</text>
-              <text class="caption"
+              <text class="name mobile-stack-item--tight">{{ item.title }}</text>
+              <text class="caption mobile-stack-item--tight"
                 >{{ item.author.nickname }} · {{ relativeTime(item.created_at) }}</text
               >
             </view>
             <MobileIcon name="chevron" :size="16" aria-hidden="true" />
           </MobileAction>
         </view>
-        <MobileSkeleton v-if="loading && !loadingMore" label="正在读取待审内容…" />
+        <MobileSkeleton v-if="loading && !loadingMore && !items.length" class="mobile-stack-item" row="text" label="正在读取待审内容…" />
         <FishingEmptyState
           v-else-if="!items.length && !error && !next"
+          class="mobile-stack-item"
           icon="success"
           title="当前没有待审内容"
           description="社区举报与纠错可从上方入口处理。"
@@ -160,7 +157,7 @@ onUnload(clear)
           :can-load-more="!!next && !loading && !error" :finished="!next && !loading && !error"
           :count="items.length" loading-label="正在加载更多待审内容…"
           error-title="更多待审内容暂未加载" @more="requestMore" />
-        <text class="caption">仅审核共享内容，不读取私人日志或隐藏坐标。</text>
+        <text class="caption mobile-stack-item">仅审核共享内容，不读取私人日志或隐藏坐标。</text>
       </template>
     </view>
   </FishingShell>

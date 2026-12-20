@@ -5,9 +5,7 @@ const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVis
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import { onHide, onShow } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
-// #ifndef APP && VUE3-VAPOR
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
-// #endif
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileEmptyState from '@/components/FishingEmptyState.vue'
@@ -43,10 +41,10 @@ const canReadFeed = computed(() => !followingRequiresLogin.value && (filter.valu
 const searchPending = ref(false)
 const emptyPage = (): Page<Post> => ({ items: [], next: null })
 const emptyFeed = computed(() => {
-  if (submitted.value) return { title: '没有找到相关鱼情', description: '换个鱼种或钓法试试，也可以清空搜索。' }
+  if (submitted.value) return { title: '没有找到相关鱼情', description: '换个鱼种或钓法试试。' }
   if (filter.value === 'following') return { title: '暂无关注动态', description: '去推荐看看，关注感兴趣的钓友。' }
   if (filter.value === 'city') return { title: '当前城市暂无鱼情', description: '可以切换城市查看其他地方的分享。' }
-  return { title: '暂无鱼情分享', description: '点右上角的加号，分享你的鱼情。' }
+  return { title: '暂无鱼情分享', description: '记录这次渔获，或分享你的钓鱼心得。' }
 })
 
 const snapshot = (keyword: string, page = emptyPage()) => ({ ...page, keyword, mediaPending: ref(false) })
@@ -70,6 +68,8 @@ const { data, loading, error, load, invalidate } = useResource(async () => {
 const currentPage = computed(() => !searchPending.value && data.value.keyword === submitted.value)
 const visiblePosts = computed(() => currentPage.value ? data.value.items : [])
 const waitingForFeed = computed(() => canReadFeed.value && (searchPending.value || (loading.value && !visiblePosts.value.length)))
+// Keep the footer in the layout while the router restores a scrolled feed.
+const refreshingFeed = computed(() => loading.value && visiblePosts.value.length > 0)
 const mutation = useMutation()
 const more = useMutation()
 let active = true
@@ -117,6 +117,9 @@ function search(value: string) {
   searchPending.value = false
   void load()
 }
+watch(() => props.panelVisible, visible => {
+  if (visible && searchPending.value) search(query.value.trim())
+})
 watch(filter, async (value) => {
   if (value !== 'city' || city.value || !canLocateCity || requestedDefaultCity) return
   requestedDefaultCity = true
@@ -216,24 +219,13 @@ defineExpose({ refresh, reachBottom })
       v-model="query"
       name="feed-search"
       label="搜索鱼情与心得"
-      placeholder="鱼种或钓法"
+      placeholder="搜索鱼种或钓法"
       action-label=""
       live
+      dismiss-on-submit
       @search="search"
     />
-    <!-- #ifndef APP && VUE3-VAPOR -->
     <MobileSegmented class="mobile-stack-item" v-model="filter" label="鱼情筛选" :options="options" single-row />
-    <!-- #endif -->
-    <!-- #ifdef APP && VUE3-VAPOR -->
-    <!-- Vapor needs a real view for the feed's selection underline. -->
-    <view class="fishing-feed__tabs" role="group" aria-label="鱼情筛选">
-      <MobileAction v-for="option in options" :key="option.value" class="fishing-feed__tab"
-        :aria-pressed="filter === option.value" @click="filter = option.value">
-        <text class="fishing-feed__tab-label" :class="{ 'fishing-feed__tab-label--selected': filter === option.value }">{{ option.label }}</text>
-        <view class="fishing-feed__mark" :class="{ 'fishing-feed__mark--selected': filter === option.value }" />
-      </MobileAction>
-    </view>
-    <!-- #endif -->
     <FishingCityPicker v-if="filter === 'city'" class="mobile-stack-item" :model-value="city" field="feed-city" label="切换同城城市" placeholder="选择城市" compact guest-location :hint="cityHint" @update:model-value="chooseCity" />
     <MobileLoadError v-if="error && !searchPending" class="mobile-stack-item"
       :title="submitted ? '搜索暂未完成' : '鱼情暂未加载'" :message="error" @retry="load" />
@@ -255,37 +247,30 @@ defineExpose({ refresh, reachBottom })
       icon="user"
       title="登录后查看关注动态"
       description="关注钓友后，可以在这里查看他们分享的鱼情。"
-      ><MobileAction class="secondary" @click="auth.requireLogin()">登录/注册</MobileAction>
+      ><MobileAction class="secondary" @click="auth.requireLogin()">登录或注册</MobileAction>
     </MobileEmptyState>
     <MobileEmptyState class="mobile-stack-item"
       v-else-if="!loading && !error && currentPage && !visiblePosts.length && (filter !== 'city' || city)"
       icon="document"
       :title="emptyFeed.title"
       :description="emptyFeed.description"
-      :show-actions="filter === 'following' && !submitted"
+      show-actions
     >
-      <MobileAction v-if="filter === 'following' && !submitted" class="secondary" @click="filter = 'recommended'">查看推荐</MobileAction>
+      <MobileAction v-if="submitted" class="secondary" @click="query = ''">清空搜索</MobileAction>
+      <MobileAction v-else-if="filter === 'recommended'" class="secondary"
+        @click="uni.navigateTo({ url: '/pages/post/compose' })">分享鱼情</MobileAction>
+      <MobileAction v-else class="secondary" @click="filter = 'recommended'">查看推荐</MobileAction>
     </MobileEmptyState>
     <MobileListFooter
       v-if="currentPage && !followingRequiresLogin"
       class="mobile-stack-item"
-      :loading="more.busy.value"
+      :loading="more.busy.value || (refreshingFeed && !more.error.value)"
       :error="more.error.value"
       :can-load-more="!!data.next && !loading && !error"
       :finished="!data.next && !loading && !error"
       :count="visiblePosts.length"
-      loading-label="正在加载更多鱼情…"
+      :loading-label="refreshingFeed ? '正在更新鱼情…' : '正在加载更多鱼情…'"
       @more="loadMore"
     />
   </view>
 </template>
-<style scoped>
-/* #ifdef APP && VUE3-VAPOR */
-.fishing-feed__tabs { display: flex; flex-direction: row; margin-top: 6px; margin-bottom: -10px; }
-.fishing-feed__tab { flex: 1; flex-direction: column; align-items: center; justify-content: center; min-height: 48px; padding: 0; }
-.fishing-feed__tab-label { font-size: var(--fishing-name-size); font-weight: 500; color: var(--reed); margin-top: 9px; }
-.fishing-feed__tab-label--selected { color: var(--lake); font-weight: 600; }
-.fishing-feed__mark { width: 24px; height: 3px; margin-top: 6px; border-radius: 2px; }
-.fishing-feed__mark--selected { background-color: var(--lake); }
-/* #endif */
-</style>

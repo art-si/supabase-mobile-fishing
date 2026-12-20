@@ -1,12 +1,12 @@
 <script setup lang="ts">
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVisible: true })
-import { watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 // #ifdef H5
-import { nextTick, ref } from 'vue'
+import { nextTick } from 'vue'
 import { elementOf, type ElementTarget } from '@mobile-core/form-focus'
 const settingsAction = ref<ElementTarget>()
-let returnFromSettings = false
+let returnFocus: HTMLElement | undefined
 // #endif
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 
@@ -19,9 +19,20 @@ import { useAppearanceStore } from '@/stores/appearance'
 import { useAuthStore } from '@/stores/auth'
 import { useResource } from '@/composables/useResource'
 import { read } from '@/services/repository'
+import { accountPasswordConfigured } from '@/services/account-security'
 import type { PersonDetail } from '@/domain/models'
 const auth = useAuthStore()
 const appearance = useAppearanceStore()
+const needsPassword = ref(false)
+watch(() => auth.context, () => { needsPassword.value = false })
+async function checkPassword() {
+  if (!auth.signedIn) return
+  const scope = auth.context
+  // This is a reminder for people who left setup. It must not block their profile.
+  const configured = await accountPasswordConfigured().catch(() => undefined)
+  if (scope === auth.context) needsPassword.value = configured === false
+}
+onMounted(checkPassword)
 const { data, error, loading, load } = useResource(
   () =>
     auth.signedIn ? read<PersonDetail>('profile', { id: auth.userId }) : Promise.resolve(null),
@@ -35,27 +46,18 @@ watch(
 const links = [
   {
     label: '我的收藏',
-    subtitle: '把喜欢的心得和钓位留住',
     icon: 'flag',
     url: '/pages/mine/library?type=saved'
   },
   {
     label: '我的记录',
-    subtitle: '渔获与心得，都是经验',
     icon: 'photo',
     url: '/pages/mine/library?type=posts'
   },
   {
     label: '我的钓位',
-    subtitle: '私人位置，由你决定分享范围',
     icon: 'location',
     url: '/pages/mine/library?type=spots'
-  },
-  {
-    label: '我的社区举报',
-    subtitle: '查看社区内容与钓位纠错进度',
-    icon: 'flag',
-    url: '/pages/content-report/index'
   }
 ]
 // #ifdef APP && VUE3-VAPOR
@@ -70,44 +72,48 @@ const profileIdentityBasis = computed(() => {
   // Let the text use the remaining width before wrapping the edit action.
   const textUnits = profile?.nickname || profile?.bio ? 4 : 2
   const inputSize = Number.parseFloat(nativeInsets.value['--mobile-type-input'] || '16')
-  return 56 + 12 + textUnits * inputSize
+  return 48 + 10 + textUnits * inputSize
 })
 const profileEditBasis = computed(() => auth.signedIn
-  ? 6 * Number.parseFloat(nativeInsets.value['--mobile-type-label'] || '13') + 22 : 16)
+  ? 4 * Number.parseFloat(nativeInsets.value['--mobile-type-label'] || '13') + 20 : 14)
 // #endif
 function menuRowStyle(last: boolean) {
   // #ifdef APP && VUE3-VAPOR
-  return nativeInsetRowStyle(56, 12, last ? 0 : 1)
+  return nativeInsetRowStyle(56, 10, last ? 0 : 1)
   // #endif
 }
-function open(url: string) {
-  if (auth.requireLogin()) uni.navigateTo({ url })
-}
-function openSettings() {
+function open(url: string, requiresLogin = true) {
+  if (requiresLogin && !auth.requireLogin()) return
   // #ifdef H5
-  returnFromSettings = true
+  const trigger = document.activeElement
+  returnFocus = trigger instanceof HTMLElement && trigger.closest('.mine-view')
+    ? trigger : url === '/pages/settings/index' ? elementOf(settingsAction.value) ?? undefined : undefined
   // #endif
   uni.navigateTo({
-    url: '/pages/settings/index',
+    url,
     fail() {
       // #ifdef H5
-      returnFromSettings = false
+      returnFocus = undefined
       // #endif
+      uni.showToast({ title: '页面未能打开，请重试', icon: 'none' })
     }
   })
 }
 async function restoreSettingsFocus() {
   // #ifdef H5
-  if (!returnFromSettings) return
-  returnFromSettings = false
+  const target = returnFocus
+  if (!target) return
+  returnFocus = undefined
   await nextTick()
-  const target = elementOf(settingsAction.value)
   if (!target?.isConnected || !target.getClientRects().length) return
   if (!document.activeElement || document.activeElement === document.body)
     target.focus({ preventScroll: true })
   // #endif
 }
-defineExpose({ refresh: load, restoreSettingsFocus })
+async function refresh() {
+  await Promise.all([load(), checkPassword()])
+}
+defineExpose({ refresh, restoreSettingsFocus })
 </script>
 <template>
   <view v-if="props.panelVisible" class="stack mine-view">
@@ -122,24 +128,26 @@ defineExpose({ refresh: load, restoreSettingsFocus })
     <MobileAction
       v-if="!auth.signedIn || data"
       class="panel mine-profile"
+      :style="{ backgroundColor: appearance.palette.lakeSoft, '--mobile-avatar-background': appearance.palette.paper }"
       variant="card"
       :wrap="auth.signedIn"
       :class="{ 'mine-profile--guest': !auth.signedIn, 'mobile-stack-item': !!error }"
-      :aria-label="auth.signedIn ? '编辑钓友资料' : '手机号登录 / 注册'"
+      :aria-label="auth.signedIn ? '编辑钓友资料' : '手机号登录或注册'"
       @click="open('/pages/mine/profile')"
     >
       <!-- #ifdef APP && VUE3-VAPOR -->
       <MobileControlRow class="mine-profile__layout" :field-basis="profileIdentityBasis" :action-basis="profileEditBasis"
-        :field-grow="1" :action-grow="0" :scale-basis="false" action-align="end" :gap="12" :row-gap="4" align="center">
+        :field-grow="1" :action-grow="0" :scale-basis="false" action-align="end" :gap="10" :row-gap="4" align="center">
       <!-- #endif -->
       <view class="mine-profile__identity" :class="{ 'mine-profile__identity--guest': !auth.signedIn }">
-        <MobileAvatar :src="data?.profile.avatar?.url" :name="data?.profile.nickname" :size="56">
-          <FishMark v-if="!data?.profile.nickname" :size="36" />
-          <text v-else>{{ Array.from(data.profile.nickname.trim())[0] }}</text>
+        <MobileAvatar :src="data?.profile.avatar?.url" :name="data?.profile.nickname" :size="48"
+          :style="{ backgroundColor: appearance.palette.paper }">
+          <FishMark v-if="!data?.profile.nickname" :size="34" />
+          <text v-else class="mine-profile__initial">{{ Array.from(data.profile.nickname.trim())[0] }}</text>
         </MobileAvatar>
         <view class="mine-profile__copy" :class="{ 'mine-profile__copy--guest': !auth.signedIn }">
           <text class="heading mine-profile__name">{{
-            auth.signedIn ? data?.profile.nickname || '钓友' : '登录/注册'
+            auth.signedIn ? data?.profile.nickname || '钓友' : '登录或注册'
           }}</text>
           <text v-if="data?.profile.bio || !auth.signedIn" class="muted mine-profile__bio" :max-lines="2">{{
             data?.profile.bio || '同步收藏、钓位与出钓记录'
@@ -150,43 +158,102 @@ defineExpose({ refresh: load, restoreSettingsFocus })
       <template #action>
       <!-- #endif -->
       <view class="mine-profile__edit">
-        <text v-if="auth.signedIn" class="mine-profile__edit-label">编辑钓友资料</text>
-        <MobileIcon name="chevron" :size="16" :color="appearance.palette.lake" />
+        <text v-if="auth.signedIn" class="mine-profile__edit-label">编辑资料</text>
+        <MobileIcon name="chevron" :size="14" :color="appearance.palette.lake" />
       </view>
       <!-- #ifdef APP && VUE3-VAPOR -->
       </template>
       </MobileControlRow>
       <!-- #endif -->
     </MobileAction>
-    <MobileAction class="primary mine-record-action mobile-stack-item" @click="uni.navigateTo({ url: '/pages/post/compose' })">
-      <MobileIcon name="add" :size="20" :color="appearance.palette.onLake" />
+    <MobileAction v-if="auth.signedIn && needsPassword" class="panel list-row mine-menu__entry mobile-stack-item"
+      aria-label="设置登录密码" :style="menuRowStyle(true)" @click="open('/pages/account/password?mode=set')">
+      <view class="fishing-menu__icon"><MobileIcon name="shield" :size="18" :color="appearance.palette.lake" /></view>
+      <view class="grow stack stack--tight mine-menu__copy">
+        <text class="menu-label">设置登录密码</text>
+        <text class="caption">下次可用钓友号或手机号和密码登录</text>
+      </view>
+      <MobileIcon name="chevron" :size="14" :color="appearance.palette.reed" />
+    </MobileAction>
+    <view class="panel mine-shortcuts mobile-stack-item" role="group" aria-label="我的内容">
+      <MobileAction v-for="link in links" :key="link.url" class="mine-shortcut" @click="open(link.url)">
+        <view class="mine-shortcut__content">
+          <MobileIcon :name="link.icon" :size="20" :color="appearance.palette.lake" />
+          <text class="mine-shortcut__label">{{ link.label }}</text>
+        </view>
+      </MobileAction>
+    </view>
+    <MobileAction class="primary mine-record-action mobile-stack-item" @click="open('/pages/post/compose', false)">
+      <MobileIcon name="add" :size="18" :color="appearance.palette.onLake" />
       <text class="mine-record-action__label">记录鱼情</text>
     </MobileAction>
-    <view class="panel fishing-menu mobile-stack-item"
-      ><MobileAction v-for="(link, index) in links" :key="link.url" class="list-row mine-menu__entry"
-        :style="menuRowStyle(index === links.length - 1)" @click="open(link.url)"
-        ><view class="fishing-menu__icon"><MobileIcon :name="link.icon" :size="20" :color="appearance.palette.lake" /></view><view class="grow stack stack--tight mine-menu__copy"
-          :class="{ 'mine-menu__copy--with-caption': link.url.includes('report') }"
-          ><text class="menu-label">{{ link.label }}</text>
-          <text v-if="link.url.includes('report')" class="caption mine-menu__caption">{{ link.subtitle }}</text></view
-        ><MobileIcon name="chevron" :size="16" :color="appearance.palette.reed" /></MobileAction
-    ></view>
-    <MobileAction ref="settingsAction" class="panel list-row mine-settings mobile-stack-item" @click="openSettings"
-      ><view class="fishing-menu__icon"><MobileIcon name="settings" :size="20" :color="appearance.palette.lake" /></view><text class="grow menu-label mine-menu__copy">设置与隐私</text
-      ><MobileIcon name="chevron" :size="16" :color="appearance.palette.reed"
-    /></MobileAction>
+    <view class="panel fishing-menu mobile-stack-item">
+      <MobileAction class="list-row mine-inbox" aria-label="通知" :style="menuRowStyle(false)" @click="open('/pages/notifications/index', false)">
+        <view class="fishing-menu__icon"><MobileIcon name="notice" :size="18" :color="appearance.palette.lake" /></view>
+        <text class="grow menu-label mine-menu__copy">通知</text>
+        <MobileIcon name="chevron" :size="14" :color="appearance.palette.reed" />
+      </MobileAction>
+      <MobileAction class="list-row mine-map" aria-label="水域地图" :style="menuRowStyle(false)" @click="open('/pages/map/index', false)">
+        <view class="fishing-menu__icon"><MobileIcon name="location-fill" :size="18" :color="appearance.palette.lake" /></view>
+        <text class="grow menu-label mine-menu__copy">水域地图</text>
+        <MobileIcon name="chevron" :size="14" :color="appearance.palette.reed" />
+      </MobileAction>
+      <MobileAction class="list-row mine-menu__entry" :style="menuRowStyle(false)" @click="open('/pages/content-report/index')">
+        <view class="fishing-menu__icon"><MobileIcon name="shield" :size="18" :color="appearance.palette.lake" /></view>
+        <view class="grow stack stack--tight mine-menu__copy mine-menu__copy--with-caption">
+          <text class="menu-label">我的社区举报</text>
+          <text class="caption mine-menu__caption">查看社区内容与钓位纠错进度</text>
+        </view>
+        <MobileIcon name="chevron" :size="14" :color="appearance.palette.reed" />
+      </MobileAction>
+      <MobileAction ref="settingsAction" class="list-row mine-settings" :style="menuRowStyle(true)" @click="open('/pages/settings/index', false)">
+        <view class="fishing-menu__icon"><MobileIcon name="settings" :size="18" :color="appearance.palette.lake" /></view>
+        <text class="grow menu-label mine-menu__copy">设置与隐私</text>
+        <MobileIcon name="chevron" :size="14" :color="appearance.palette.reed" />
+      </MobileAction>
+    </view>
   </view>
 </template>
 <style scoped>
 .mine-view {
   --mobile-action-card-gap: var(--fishing-gap);
-  --mobile-action-card-inset: var(--fishing-inset);
+  --mobile-action-card-inset: var(--fishing-card-padding);
+}
+.mine-profile {
+  --mobile-workspace-accent-soft: var(--paper);
+  min-height: 76px;
+}
+.mine-shortcuts.panel {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  padding: 4px;
+}
+.mine-shortcut {
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--fishing-control-radius, 14px);
+}
+.mine-shortcut__content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 8px 0;
+}
+.mine-shortcut__label {
+  color: var(--ink);
+  margin-top: 6px;
+  font-size: var(--fishing-label-size, 13px);
+  line-height: 1.4;
+  font-weight: 500;
+  text-align: center;
 }
 .mine-profile__identity {
   --mine-profile-identity-gap: var(--fishing-gap);
   display: flex;
   flex-direction: row;
-  flex: 1 1 calc(56px + var(--fishing-gap) + 8rem);
+  flex: 1 1 calc(48px + var(--fishing-gap) + 5rem);
   min-width: 0;
   /* #ifndef APP && VUE3-VAPOR */
   column-gap: var(--mine-profile-identity-gap);
@@ -206,8 +273,17 @@ defineExpose({ refresh: load, restoreSettingsFocus })
   /* #endif */
   min-width: 0;
 }
-.mine-profile__name {
+.mine-profile__name.heading {
+  font-size: var(--mobile-type-title, 16px);
+  font-weight: 600;
+  line-height: 1.35;
+  /* #ifdef H5 */
+  font-size: clamp(16px, 1rem, 24px);
+  /* #endif */
   overflow-wrap: anywhere;
+  /* #ifdef H5 */
+  text-wrap: balance;
+  /* #endif */
 }
 .mine-profile__bio {
   /* #ifndef APP && VUE3-VAPOR */
@@ -240,18 +316,23 @@ flex-shrink: 1;
 
 .mine-menu__copy {
   /* #ifndef APP && VUE3-VAPOR */
-  gap: 4px;
+  gap: 2px;
   /* #endif */
 }
 /* #ifdef APP && VUE3-VAPOR */
-.mine-profile__layout { width: 100%; }
+/* Vapor adds the two 12px card insets outside its content minimum. */
+.mine-view { --mobile-action-card-inset: 12px; }
+.mine-profile { min-height: 52px; }
+.mine-profile__initial { color: var(--lake); font-size: var(--mobile-type-subtitle, 15px); font-weight: 650; }
+.mine-profile__layout { width: 100%; min-height: 52px; justify-content: center; }
 .mine-profile__identity { flex: none; width: 100%; }
-.mine-settings.mobile-action.panel.list-row { padding-top: 0; padding-bottom: 0; }
+.mine-shortcut { justify-content: center; align-items: center; }
 .mine-record-action__label { margin-left: 8px; color: var(--on-lake); font-size: var(--fishing-action-size, 14px); font-weight: 650; line-height: 1.45; }
 .mine-menu__copy { margin-left: 12px; margin-right: 12px; }
-.mine-profile__copy { margin-left: 12px; }
+.mine-profile__copy { margin-left: 10px; }
 .mine-profile__copy--guest { margin-left: 8px; }
-.mine-profile__bio, .mine-menu__caption { margin-top: 4px; }
+.mine-profile__bio { margin-top: 4px; }
+.mine-menu__caption { margin-top: 2px; }
 .mine-profile__edit-label {
   margin-right: 6px;
   color: var(--lake);

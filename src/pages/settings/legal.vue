@@ -4,13 +4,25 @@ import { onLoad } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileDocument from '@mobile-core/components/MobileDocument.vue'
-// #ifdef APP && VUE3-VAPOR
-import { useSystemInsets } from '@mobile-core/system-insets'
-const nativeInsets = useSystemInsets()
-// #endif
 import type { MobileDocumentReference } from '@mobile-core/document-content'
 import { privacyNoticeForPage, TERMS_SECTIONS } from '@/domain/legal'
 import { openExternalPage } from '@/platforms/open-external-page'
+// #ifdef APP && VUE3-VAPOR
+import { useSystemInsets } from '@mobile-core/system-insets'
+const insets = useSystemInsets()
+// #endif
+
+const readingStyle = computed(() => {
+  // #ifdef APP && VUE3-VAPOR
+  const scale = Number.parseFloat(insets.value['--mobile-type-input'] || '16') / 16
+  return {
+    '--mobile-type-body': `${16 * scale}px`,
+    '--mobile-type-heading': `${17 * scale}px`,
+    '--mobile-type-action': `${15 * scale}px`
+  }
+  // #endif
+  return {}
+})
 
 const pageType = ref<'privacy' | 'terms' | 'contact'>('privacy')
 const privacyPlatform = ref<string>()
@@ -23,14 +35,6 @@ const title = computed(
     })[pageType.value]
 )
 const privacyNotice = computed(() => privacyNoticeForPage(privacyPlatform.value))
-const readingStyle = computed(() => {
-  // #ifdef APP && VUE3-VAPOR
-  return { '--mobile-type-body': nativeInsets.value['--mobile-type-name'] || '14px' }
-  // #endif
-  // #ifndef APP && VUE3-VAPOR
-  return { '--mobile-type-body': 'var(--mobile-type-name)' }
-  // #endif
-})
 const sections = computed(() => (pageType.value === 'terms' ? TERMS_SECTIONS : privacyNotice.value.sections))
 const feedback = ref(''), failedReference = ref('')
 
@@ -65,15 +69,16 @@ onLoad((options) => {
       <view v-else class="panel legal-reading" :style="readingStyle">
         <MobileDocument :sections="sections" :updated-label="pageType === 'privacy' ? privacyNotice.updatedLabel : undefined" @open-reference="openReference" />
       </view>
-      <text v-if="feedback" class="legal-feedback" role="status" aria-live="polite">{{ feedback }}</text>
-      <text v-if="failedReference" class="legal-feedback" selectable>{{ failedReference }}</text>
+      <text v-if="feedback" class="legal-feedback mobile-stack-item" role="status" aria-live="polite">{{ feedback }}</text>
+      <text v-if="failedReference" class="legal-feedback mobile-stack-item" selectable>{{ failedReference }}</text>
     </view>
   </FishingShell>
 </template>
 
 <style scoped>
 .legal-feedback {
-  color: var(--muted);
+  color: var(--reed);
+  overflow-wrap: anywhere;
   font-size: var(--mobile-type-label, 13px);
   line-height: 1.5;
 }
@@ -81,4 +86,19 @@ onLoad((options) => {
 .legal-page {
   max-width: 760px;
 }
+/* #ifdef MP-WEIXIN */
+.legal-reading {
+  --mobile-type-body: calc(6px + 10px * var(--mobile-text-scale, 1));
+  --mobile-type-heading: calc(9px + 8px * var(--mobile-text-scale, 1));
+  --mobile-type-action: calc(7px + 8px * var(--mobile-text-scale, 1));
+}
+/* #endif */
+/* #ifdef H5 */
+.legal-reading {
+  --mobile-type-body: clamp(16px, 1rem, 24px);
+  --mobile-type-heading: clamp(17px, 1.0625rem, 25.5px);
+  --mobile-type-label: clamp(13px, 0.8125rem, 19.5px);
+  --mobile-type-action: clamp(15px, 0.9375rem, 22.5px);
+}
+/* #endif */
 </style>

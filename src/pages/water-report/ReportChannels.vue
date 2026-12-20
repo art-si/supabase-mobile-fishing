@@ -152,7 +152,7 @@ async function source(channel: ReportChannel) {
 }
 </script>
 <template>
-  <view class="stack">
+  <view class="stack report-channels">
     <MobileAction v-if="compact" class="report-channel__toggle" block aria-label="举报联系方式" :aria-expanded="expanded" @click="expanded=!expanded">
       <view class="report-channel__toggle-content">
         <text class="name report-channel__heading">举报联系方式</text>
@@ -163,10 +163,10 @@ async function source(channel: ReportChannel) {
     <view v-if="showChannels" class="stack" :class="{ 'mobile-stack-item': compact }">
     <view v-if="!compact" class="stack stack--tight">
       <text class="heading">官方举报渠道</text>
-      <text v-if="incidentPoint && region.province" class="caption">{{ regionLabel(region) }}</text>
+      <text v-if="incidentPoint && region.province" class="caption mobile-stack-item--tight">{{ regionLabel(region) }}</text>
     </view>
-    <MobileSkeleton v-if="resolving" label="正在识别水域辖区并查找举报渠道…" />
-    <text v-if="!resolving && !channels.length" class="notice"
+    <MobileSkeleton v-if="resolving" :class="{ 'mobile-stack-item': !compact }" row="text" label="正在识别水域辖区并查找举报渠道…" />
+    <text v-if="!resolving && !channels.length" class="notice" :class="{ 'mobile-stack-item': !compact }"
       >此地区暂无可用的已核验渠道，请查看当地政府公布的联系方式。</text
     >
     <view v-for="(channel, index) in (resolving ? [] : channels)" :key="channel.id" class="panel stack stack--tight" :class="{ 'mobile-stack-item': !compact || index > 0 }">
@@ -213,6 +213,12 @@ async function source(channel: ReportChannel) {
   </view>
 </template>
 <style scoped>
+/* #ifdef H5 */
+/* The closed dialog portals leave empty nodes. Space the visible rows only. */
+.stack.report-channels { gap: 0; }
+.report-channels > .report-channel__toggle + .stack,
+.report-channels > .notice { margin-top: var(--fishing-inset); }
+/* #endif */
 .report-channel__email { overflow-wrap:anywhere; }
 .report-channel__toggle-content { display:flex; flex-direction:row; align-items:center; width:100%; min-width:0; }
 /* #ifndef APP && VUE3-VAPOR */

@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { comparisonOptions, optionLabel } from '@/services/dictionaries'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import { commentAccess } from '@/services/discussion'
 import FishingShell from '@/components/FishingShell.vue'
 import FishingPhotos from '@/components/FishingPhotos.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
+import ReviewLogin from '@/components/ReviewLogin.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
+import { useReportExplanation } from '@/composables/useReportExplanation'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
@@ -35,11 +37,11 @@ const auth = useAuthStore(),
   loading = ref(false),
   error = ref(''),
   notice = ref('')
-const sheet = ref(false),
-  decision = ref<ReviewDecision>('published'),
+const sheet = ref(false)
+const { focus, focusExplanation, keyboardHeight, reportKeyboard } = useReportExplanation(sheet)
+const decision = ref<ReviewDecision>('published'),
   reason = ref(''),
   fieldError = ref(''),
-  reasonFocus = ref(false),
   saveError = ref(''),
   busy = ref(false),
   stale = ref(false),
@@ -88,7 +90,8 @@ const mayApprove = computed(() => !item.value?.media.length || photosReady.value
 function actionLabel(value: ReviewDecision) {
   if (isUpdate.value) return value === 'published' ? '通过修改' : '退回修改'
   if (item.value?.type === 'comment' && value === 'hidden') return '隐藏评论'
-  if (item.value?.type === 'comment' && value === 'published') return '恢复评论'
+  if (item.value?.type === 'comment' && value === 'published')
+    return item.value.status === 'pending' ? '通过评论' : '恢复评论'
   const code = value === 'published' ? (item.value?.status === 'pending' ? 'approve' : 'restore')
     : value === 'hidden' ? 'unpublish' : 'reject'
   return optionLabel('fishingDecision', code, decisionLabels[value])
@@ -107,8 +110,9 @@ function invalidate() {
   photosReady.value = false
   photoGeneration.value++
 }
+let visible = false
 async function load() {
-  if (missing.value || busy.value) return
+  if (!visible || !auth.signedIn || missing.value || busy.value) return
   const current = ++version
   item.value = null
   photosReady.value = false
@@ -124,6 +128,7 @@ async function load() {
       id: id.value,
       type: type.value
     })
+    if (!data?.id) throw new ApiError('NOT_FOUND', 404, 'NOT_FOUND')
     const permit = data?.type === 'comment' && await commentAccess('posts').then(access => access.enabled).catch(() => false)
     if (current === version) {
       commentsOpen.value = permit
@@ -147,7 +152,6 @@ function prepare(value: ReviewDecision) {
   )
     return
   if (value === 'published' && !mayApprove.value) return
-  reasonFocus.value = false
   decision.value = value
   reason.value = value === 'published' && item.value?.type !== 'comment' ? '审核通过' : ''
   fieldError.value = ''
@@ -169,9 +173,7 @@ async function submit() {
     return
   if (!reason.value.trim()) {
     fieldError.value = '请说明原因，作者会看到这段说明'
-    reasonFocus.value = false
-    await nextTick()
-    reasonFocus.value = true
+    await focusExplanation()
     return
   }
   if (decision.value === 'published' && !mayApprove.value) return
@@ -232,10 +234,15 @@ onLoad((options) => {
   isUpdate.value = options?.update === '1'
 })
 onShow(() => {
+  visible = true
   void load()
 })
-onHide(invalidate)
-onUnload(invalidate)
+function leaveReview() {
+  visible = false
+  invalidate()
+}
+onHide(leaveReview)
+onUnload(leaveReview)
 watch(
   () => auth.context,
   () => {
@@ -259,6 +266,7 @@ watch(
           >返回内容审核</MobileAction
         >
       </FishingEmptyState>
+      <ReviewLogin v-else-if="!auth.signedIn" />
       <MobileSkeleton v-else-if="loading" label="正在读取内容与照片…" />
       <MobileLoadError v-if="error" title="无法读取审核内容" :message="error" @retry="load" />
       <template v-if="item && displayed">
@@ -287,11 +295,11 @@ watch(
                   : optionLabel('fishingState', item.status, reviewLabels[item.status])
             }}</text></view
           >
-          <text class="heading">{{ displayed.title }}</text
-          ><text class="caption"
-            >{{ displayed.author.nickname }} · {{ optionLabel('audience', displayed.audience) }}</text
-          >
-          <text class="body review-body">{{ displayed.body }}</text>
+          <view class="stack stack--tight mobile-stack-item--tight">
+            <text v-if="displayed.title" class="heading">{{ displayed.title }}</text>
+            <text class="muted" :class="{ 'mobile-stack-item--tight': displayed.title }">{{ displayed.author.nickname }} · {{ optionLabel('audience', displayed.audience) }}</text>
+          </view>
+          <text v-if="displayed.body" class="body review-body mobile-stack-item--tight">{{ displayed.body }}</text>
           <FishingPhotos
             v-if="displayed.media.length"
             :key="photoKey"
@@ -300,20 +308,20 @@ watch(
             full
             @ready="onPhotosReady"
           />
-          <view v-for="[label, value] in details" :key="label"
+          <view v-for="[label, value] in details" :key="label" class="mobile-stack-item--tight"
             ><text class="caption">{{ label }}：{{ value }}</text></view
           >
         </view>
-        <text v-if="self" class="notice">不能审核自己的内容，请由另一位审核员处理。</text>
+        <text v-if="self" class="notice mobile-stack-item">不能审核自己的内容，请由另一位审核员处理。</text>
         <template v-else>
-          <text v-if="!comparing && !resolved && !mayApprove" class="caption" role="status"
+          <text v-if="!comparing && !resolved && !mayApprove" class="notice" role="status"
             >照片尚未全部读取，请查看或重新读取后再通过审核。</text
           >
-          <view class="stack stack--tight">
+          <view class="stack stack--tight mobile-stack-item">
             <MobileAction
-              v-for="choice in choices"
+              v-for="(choice, index) in choices"
               :key="choice"
-              :class="choice === 'published' ? 'primary' : 'secondary'"
+              :class="[choice === 'published' ? 'primary' : 'secondary', { 'mobile-stack-item--tight': index > 0 }]"
               :disabled="busy || stale || comparing || (choice === 'published' && !mayApprove)"
               @click="prepare(choice)"
               >{{ actionLabel(choice) }}</MobileAction
@@ -326,17 +334,19 @@ watch(
             >返回审核列表</MobileAction
           >
         </template>
-        <text class="caption">{{
+        <text class="caption mobile-stack-item--tight">{{
           isUpdate
             ? '审核仅处理本次修改，不改变未修改版本的处理记录。'
             : item.type === 'comment'
-              ? (commentsOpen ? '恢复评论后仍遵循原动态的分享范围。' : '当前仅可复核或隐藏评论，暂不支持恢复展示。')
+              ? (commentsOpen ? '评论仅在原动态可见时展示。' : '当前仅可复核或隐藏评论，暂不支持恢复展示。')
               : '通过后仅按作者选择的范围展示；审核不会扩大分享范围。'
         }}</text>
       </template>
     </view>
     <MobileBottomSheet
       v-model="sheet"
+      :keyboard-height="keyboardHeight"
+      :body-scroll-target="keyboardHeight > 0 ? 'review-reason' : undefined"
       :title="actionLabel(decision)"
       close-label="取消审核操作"
       :busy="busy"
@@ -348,7 +358,7 @@ watch(
               ? '确认本次修改与照片符合规范后，替换当前版本，按作者申请的分享范围展示。'
               : '填写退回原因。当前版本继续展示，作者可以重新修改。'
             : decision === 'published'
-              ? item?.type === 'comment' ? '请填写恢复原因，评论仅在原动态可见时展示。' : '确认内容与照片符合社区规范后，按作者选择的范围展示。'
+              ? item?.type === 'comment' ? '请填写处理说明，评论仅在原动态可见时展示。' : '确认内容与照片符合社区规范后，按作者选择的范围展示。'
               : '说明具体原因，帮助作者理解处理结果。内容不会被永久删除。'
         }}</text>
         <MobileField no-bottom-space class="mobile-stack-item"
@@ -358,7 +368,9 @@ watch(
           multiline
           :maxlength="500"
           :error="fieldError"
-          :focus="reasonFocus"
+          :focus="focus"
+          :adjust-position="false"
+          @keyboard="reportKeyboard"
           required
           show-count
         />

@@ -26,6 +26,9 @@ export function createApp() {
   installHarmonyServices()
   // #endif
   const app = createSSRApp(App)
+  // #ifdef H5 || APP-ANDROID && VUE3-VAPOR
+  app.provide('mobile-fluid-motion', true)
+  // #endif
   installMobilePlugins(app)
   watch([appForeground, entryPrivacyReady], ([active, approved]) => {
     if (active && approved) void refreshDictionaries()

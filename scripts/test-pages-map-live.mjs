@@ -136,7 +136,7 @@ try {
   await page.getByRole('option').first().click()
   const confirm = page.getByRole('button', { name: '确认这个位置', exact: true })
   await page.waitForFunction(previous => {
-    if (document.querySelector('.map-selection .name')) return true
+    if (document.querySelector('.map-selection__name')) return true
     const choices = [...document.querySelectorAll('[role="option"]')]
     return choices.length && choices.map(item => item.textContent).join('\n') !== previous
   }, previousOptions)
@@ -144,7 +144,7 @@ try {
     await page.getByRole('option').first().click()
   }
   await page.waitForFunction(() => {
-    const name = document.querySelector('.map-selection .name')?.textContent
+    const name = document.querySelector('.map-selection__name')?.textContent
     return name && name !== '已选位置'
   })
   assert.ok(await confirm.isEnabled())
@@ -168,13 +168,13 @@ try {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.emulateMedia({ colorScheme: 'light' })
   await setH5TextScale(page, 16)
-  const originalName = await page.locator('.map-selection .name').innerText()
+  const originalName = await page.locator('.map-selection__name').innerText()
   const geocoded = context.waitForEvent('response', { predicate: response =>
     new URL(response.url()).pathname.endsWith('/v3/geocode/regeo') && response.status() === 200, timeout: 45000 })
   await page.locator('.mobile-map__canvas').click({ position: { x: 145, y: 170 } })
   await geocoded
   await page.waitForFunction(previous => {
-    const name = document.querySelector('.map-selection .name')?.textContent
+    const name = document.querySelector('.map-selection__name')?.textContent
     return name && name !== previous && name !== '已选位置' &&
       [...document.querySelectorAll('.amap-marker [aria-label]')].some(pin => pin.getAttribute('aria-label') === name)
   }, originalName)

@@ -25,7 +25,7 @@ function select(value: string) {
   <view class="stack fishing-theme-picker">
     <view class="section-head"><text class="heading">主题皮肤</text><text class="caption">明暗随系统</text></view>
     <!-- #ifdef APP && VUE3-VAPOR -->
-    <MobileThemeCards :model-value="theme.skin" label="主题皮肤" :options="options" :native-gutter="nativeGutter" @update:model-value="select" />
+    <MobileThemeCards class="mobile-stack-item" :model-value="theme.skin" label="主题皮肤" :options="options" :native-gutter="nativeGutter" @update:model-value="select" />
     <!-- #endif -->
     <!-- #ifndef APP && VUE3-VAPOR -->
     <MobileThemeCards :model-value="theme.skin" label="主题皮肤" :options="options" @update:model-value="select" />
@@ -40,9 +40,21 @@ function select(value: string) {
 .fishing-theme-picker {
   --mobile-theme-gap: 12px;
   --mobile-theme-section-gap: 12px;
-  --mobile-theme-name-weight: 500;
+  --mobile-theme-name-weight: 650;
   --mobile-theme-name-leading: 1.4;
 }
+/* #ifdef H5 */
+.fishing-theme-picker :deep(.theme-picker__choice--selected) {
+  background-color: var(--lake-soft);
+}
+.fishing-theme-picker :deep(.theme-picker__options) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 304px) {
+  .fishing-theme-picker :deep(.theme-picker__options) { grid-template-columns: 1fr; }
+}
+/* #endif */
+/* #ifndef APP && VUE3-VAPOR */
 .skin-save-status .error { flex: 1 1 12rem; }
 .skin-save-status :deep(.text-action) { margin-inline-start: auto; }
 @media (max-width: 350px) {
@@ -51,4 +63,5 @@ function select(value: string) {
     --mobile-theme-card-padding: 6px;
   }
 }
+/* #endif */
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
@@ -35,6 +35,8 @@ const selected = ref<Zone | null>(null)
 const sheetOpen = ref(false)
 const sheetView = ref<'list' | 'detail'>('list')
 const listOrigin = ref('')
+const keyboardHeight = ref(0)
+watch([sheetOpen, sheetView, selected], () => { keyboardHeight.value = 0 }, { flush: 'sync' })
 const listBody = ref<ElementTarget>()
 const backAction = ref<ElementTarget>()
 const loading = ref(false)
@@ -76,7 +78,8 @@ function removeSelection() {
   if (listOrigin.value) sheetView.value = 'list'
   else sheetOpen.value = false
 }
-defineExpose({ openList })
+const loadFailed = computed(() => Boolean(error.value && !sheetOpen.value))
+defineExpose({ openList, loadFailed, retry: () => load() })
 // #ifdef H5
 watch(sheetView, (view) => {
   if (!sheetOpen.value) return
@@ -210,12 +213,17 @@ onBeforeUnmount(() => {
 
 <template>
   <view class="map-zones">
-    <view v-if="error && !sheetOpen" class="zone-error" role="status">
+    <!-- #ifndef H5 -->
+    <view v-if="loadFailed" class="zone-error" role="status">
       <text>禁钓区域未加载</text>
       <MobileAction class="text-action" @click="load()">重试</MobileAction>
     </view>
+    <!-- #endif -->
     <MobileBottomSheet
       v-model="sheetOpen"
+      :hide-toolbar="sheetView !== 'detail' || !listOrigin"
+      :keyboard-height="keyboardHeight"
+      :body-scroll-target="keyboardHeight > 0 ? 'zone-sheet-feedback' : undefined"
       :title="sheetView === 'list' ? '地图内禁钓区域' : selected?.feedback?.released ? '已解除区域' : '禁钓提醒'"
       :close-label="sheetView === 'list' ? '关闭区域列表' : '关闭区域详情'"
       :z-index="150"
@@ -224,7 +232,7 @@ onBeforeUnmount(() => {
       :refreshing="refreshing" :refresh-style="theme.dark ? 'white' : 'black'" @refresh="refreshList"
       @after-leave="resetClosedSheet"
     >
-      <template v-if="sheetView === 'detail' && listOrigin" #toolbar>
+      <template #toolbar>
         <MobileAction ref="backAction" class="text-action zone-sheet__back" @click="sheetView = 'list'">
           <MobileInlineLabel icon="back" label="返回区域列表" />
         </MobileAction>
@@ -232,7 +240,7 @@ onBeforeUnmount(() => {
       <view class="zone-sheet stack">
         <MobileLoadError v-if="error" inline title="禁钓区域未加载" :message="error" @retry="load()" />
         <view v-if="sheetView === 'list'" ref="listBody" class="zone-sheet__list">
-          <MobileSkeleton v-if="loading && !refreshing && !items.length" label="正在读取禁钓区域…" />
+          <MobileSkeleton v-if="loading && !refreshing && !items.length && !releasedItems.length" bare row="text" label="正在读取禁钓区域…" />
           <text v-else-if="!error && !items.length && !releasedItems.length" class="muted">{{
             zoomIn ? '请放大地图查看。' : '暂未收录此范围的禁钓区域，请核对现场标识和最新公告。'
           }}</text>
@@ -256,7 +264,8 @@ onBeforeUnmount(() => {
             <view class="zone-sheet__indicator" aria-hidden="true"><MobileIcon name="chevron" :size="16" color="var(--reed)" /></view>
           </MobileAction>
         </view>
-        <ZoneInfo v-else-if="selected" :zone="selected" @feedback="feedbackChanged" @refresh="load()" />
+        <ZoneInfo v-else-if="selected" :zone="selected" in-sheet @feedback="feedbackChanged" @refresh="load()"
+          @keyboard="keyboardHeight = sheetOpen && sheetView === 'detail' ? $event : 0" />
       </view>
     </MobileBottomSheet>
   </view>
@@ -281,6 +290,21 @@ onBeforeUnmount(() => {
 .map-zones :deep(.mobile-sheet),
 .map-zones :deep(.wd-overlay) {
   pointer-events: auto;
+}
+/* #endif */
+/* #ifndef H5 */
+.zone-error {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 16px;
+  padding: 0 12px;
+  border-radius: 12px;
+  pointer-events: auto;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-size: var(--fishing-label-size);
 }
 /* #endif */
 .zone-sheet {

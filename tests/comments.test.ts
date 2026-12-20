@@ -1,7 +1,35 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { commentAttempt, commentThreads, mergeComments } from '../src/domain/comments'
+import { commentAttempt, commentReceipt, commentThreads, mergeComments } from '../src/domain/comments'
+import { isPublished, postReviewLabel } from '../src/domain/moderation'
 import type { Comment } from '../src/domain/models'
+
+test('only published comments and legacy visible discussions accept replies', () => {
+  assert.equal(isPublished('published'), true)
+  assert.equal(isPublished(undefined), true)
+  for (const status of ['pending', 'rejected', 'hidden', 'deleted'] as const)
+    assert.equal(isPublished(status), false)
+})
+
+test('a submission receipt alone never promises publication', () => {
+  assert.equal(commentReceipt(false, true), '评论已提交，审核通过后展示')
+  assert.equal(commentReceipt(true, false), '回复已提交')
+  assert.equal(commentReceipt(true, false, { status: 'pending' }), '回复已提交，审核通过后展示')
+  assert.equal(commentReceipt(false, true, { status: 'rejected' }), '评论已提交')
+  assert.equal(commentReceipt(true, true, { status: 'published' }), '回复已发表')
+  assert.equal(commentReceipt(false, false, {}), '评论已发表')
+})
+
+test('a staged edit leaves the published post available and labels only the revision', () => {
+  const published = { status: 'published' } as const
+  const update = { submitted_at: '2026-12-19T00:00:00Z', reason: '' }
+  assert.equal(postReviewLabel(published), '')
+  assert.equal(postReviewLabel({ status: 'pending' }), '待审核')
+  assert.equal(postReviewLabel({ status: 'rejected' }), '审核未通过')
+  assert.equal(postReviewLabel({ ...published, content_update: { ...update, status: 'pending' } }), '修改待审核')
+  assert.equal(postReviewLabel({ ...published, content_update: { ...update, status: 'rejected' } }), '修改未通过审核')
+})
+
 test('comment retries preserve identity only for the unchanged trimmed payload', () => {
   let sequence = 0
   const id = () => String(++sequence)

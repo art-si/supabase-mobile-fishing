@@ -18,9 +18,9 @@ function deferred<T>() {
 
 // Execute the actual page setup with real Vue reactivity and isolated GPS/storage/session fixtures.
 // No real login, device location, cloud material write or government contact is performed.
-function harness(options: { saved?: object; locate?: () => Promise<typeof located>; water?: () => Promise<{name:string;longitude:number;latitude:number}>; describe?: (point:[number,number])=>Promise<typeof located>; guest?: boolean; nativeOptions?: Record<string,string> } = {}) {
+function harness(options: { saved?: object; locate?: () => Promise<typeof located>; water?: () => Promise<{name:string;longitude:number;latitude:number}>; describe?: (point:[number,number])=>Promise<typeof located>; guest?: boolean; permission?: PermissionState; nativeOptions?: Record<string,string> } = {}) {
   const source = readFileSync(new URL('../src/pages/water-report/index.vue', import.meta.url), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]
-  const exported = ['prepareDraft', 'currentLocation', 'draft', 'photos', 'publicRegion', 'currentRegion', 'locating', 'locationMessage', 'editing', 'applySelectedPlace', 'id', 'tab']
+  const exported = ['prepareDraft', 'currentLocation', 'draft', 'photos', 'publicRegion', 'publicDirectoryOpen', 'currentRegion', 'locating', 'locationMessage', 'editing', 'applySelectedPlace', 'id', 'tab', 'cancelEdit', 'selectTab']
   const api: Record<string, any> = {}, storage = new Map<string, unknown>()
   const auth = vue.reactive({ userId: options.guest ? '' : ownerId, context: 1 }), sessionScope = vue.ref(1)
   const available = vue.computed(() => Boolean(auth.userId))
@@ -34,6 +34,7 @@ function harness(options: { saved?: object; locate?: () => Promise<typeof locate
     vue:{...vue,onMounted:(fn:()=>void)=>mounts.push(fn)},
     '@dcloudio/uni-app': Object.fromEntries(['onLoad', 'onShow', 'onHide', 'onUnload', 'onReachBottom'].map(name => [name, (callback: () => void) => { (hooks[name] ||= []).push(callback) }])),
     '@/domain/water-report': water,
+    '@/platforms/entry-location': { readEntryPermission: async () => options.permission ?? 'granted' },
     '@/domain/rules': rules,
     '@/stores/auth': { useAuthStore: () => auth },
     '@/composables/useDraftOwner': { useDraftOwner: (reset: () => void) => { accountReset = reset; return { owner: vue.computed(() => auth.userId), available, resetting: vue.ref(false) } } },
@@ -41,7 +42,10 @@ function harness(options: { saved?: object; locate?: () => Promise<typeof locate
     '@/composables/useListRefresh': { useListRefresh: () => {} },
     '@/services/session': { sessionScope, assertSession: (version: number) => { assert.equal(version, sessionScope.value) } },
     '@/services/media': { resolvePhotos: async () => {} },
-    '@/services/repository': { read: async () => undefined },
+    '@/services/repository': { read: async (action: string, { id }: { id: string }) => {
+      assert.equal(action, 'water_reports')
+      return { id }
+    } },
     // These cases leave normally; native-picker ownership has separate real-adapter tests.
     '@mobile-core/media-picker-session': { preserveMediaPickerPage: () => false, resumeMediaPickerPage: () => false },
     '@/platforms/report-location': { canLocateReport: true, locateReport: async () => { requests++; return options.locate ? options.locate() : located }, describeReportLocation: async (point:[number,number]) => {describeCalls.push(point);return options.describe?options.describe(point):located} },
@@ -226,7 +230,7 @@ test('foreground resumes an interrupted blank-region lookup once and ignores the
   try {
     await state.api.prepareDraft()
     assert.equal(state.requests(), 1)
-    state.hide(); state.show(); state.show()
+    state.hide(); state.show(); state.show(); await settle()
     assert.equal(state.requests(), 2)
     first.resolve({ ...located, province: '旧回调地区' }); await settle()
     assert.equal(state.api.draft.value.province, '')
@@ -260,11 +264,55 @@ test('account changes and hidden pages reject previous location callbacks', asyn
   } finally { switched.stop() }
 })
 
+test('opening report guidance never requests a new permission, including after foregrounding', async () => {
+  for(const guest of [true, false]){
+    const state = harness({ guest, permission: 'prompt' })
+    try {
+      await state.api.prepareDraft()
+      if(guest) state.api.publicDirectoryOpen.value=true
+      await settle()
+      state.hide();state.show();await settle()
+      assert.equal(state.requests(), 0)
+      assert.equal(state.api.locating.value, false)
+    } finally { state.stop() }
+  }
+})
+
+test('guests with a location grant only fetch when the directory becomes visible', async () => {
+  const state = harness({ guest: true })
+  try {
+    await state.api.prepareDraft(); await settle()
+    assert.equal(state.requests(), 0)
+    state.api.publicDirectoryOpen.value=true; await settle()
+    assert.equal(state.requests(), 1)
+    assert.equal(state.api.publicRegion.value.district, located.district)
+  } finally { state.stop() }
+})
+
+test('leaving an edit restores the new draft without locating until the form is reopened', async () => {
+  const state = harness()
+  try {
+    state.load({ tab: 'records' })
+    state.show(); state.mount(); await settle()
+    state.api.editing.value = { id: 'existing' }
+    state.api.tab.value = 'publish'
+    await state.api.cancelEdit(); await settle()
+    assert.equal(state.api.tab.value, 'records')
+    assert.equal(state.requests(), 0)
+    await state.api.selectTab('publish'); await settle()
+    assert.equal(state.requests(), 1)
+    assert.equal(state.api.draft.value.district, located.district)
+  } finally { state.stop() }
+})
+
 test('a guest current-location refresh preserves a manually chosen public directory region', async () => {
   const state = harness({ guest: true })
   try {
+    await state.api.prepareDraft()
+    state.api.publicDirectoryOpen.value=true
     Object.assign(state.api.publicRegion.value, { province: '浙江省', city: '宁波市', district: '海曙区' })
-    await state.api.currentLocation()
+    await settle()
+    assert.equal(state.requests(),1)
     assert.equal(state.api.publicRegion.value.city, '宁波市')
   } finally { state.stop() }
 })

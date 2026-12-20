@@ -47,7 +47,8 @@ function check(value, message) {
 }
 await db.exec(`
   create role anon; create role authenticated; create role service_role bypassrls;
-  create schema auth; create table auth.users(id uuid primary key);
+  create schema auth;
+  ${await readFile(new URL('./fixtures/auth-password-schema.sql', import.meta.url), 'utf8')}
   create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
   grant usage on schema auth to anon,authenticated,service_role;
   grant execute on function auth.uid() to anon,authenticated,service_role;
@@ -540,7 +541,7 @@ try {
     'current prohibition guard installs after the historical publication checks')
   await backendCleanupChecks({ db, as, read, write, check, rejects, alice, bob, base, migration: backendCleanupMigration })
   // Managed Auth columns are represented explicitly for the current policy.
-  await db.exec("alter table auth.users add column phone text, add column phone_confirmed_at timestamptz; update auth.users set phone='+12025550100',phone_confirmed_at=now()")
+  await db.exec("update auth.users set phone='+12025550100',phone_confirmed_at=now()")
   await db.exec(confirmedPhoneMigration)
   await db.exec(confirmedPhoneProfileMigration)
   await db.query('update auth.users set phone=null,phone_confirmed_at=null where id=$1', [eve])

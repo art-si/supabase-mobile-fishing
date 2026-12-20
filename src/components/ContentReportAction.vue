@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { nextTick, onScopeDispose, ref, watch } from 'vue'
+import { onScopeDispose, ref, watch } from 'vue'
 import { onHide } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import { useReportExplanation } from '@/composables/useReportExplanation'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -15,12 +16,12 @@ const props = defineProps<{
   hideTrigger?: boolean
 }>()
 const auth = useAuthStore(),
-  open = ref(false),
-  reason = ref(''),
+  open = ref(false)
+const { focus, focusExplanation, keyboardHeight, reportKeyboard } = useReportExplanation(open)
+const reason = ref(''),
   busy = ref(false),
   error = ref(''),
   fieldError = ref(''),
-  focus = ref(false),
   notice = ref('')
 let version = 0
 function clear() {
@@ -31,7 +32,6 @@ function clear() {
   error.value = ''
   fieldError.value = ''
   notice.value = ''
-  focus.value = false
 }
 watch(() => [props.id, props.type, props.owner, auth.context], clear, { flush: 'sync' })
 watch(reason, (value) => {
@@ -48,9 +48,7 @@ async function submit() {
   fieldError.value = ''
   if (!reason.value.trim()) {
     fieldError.value = '请说明具体问题，方便审核员核查'
-    focus.value = false
-    await nextTick()
-    focus.value = true
+    await focusExplanation()
     return
   }
   const current = version
@@ -94,6 +92,8 @@ async function submit() {
     </template>
     <MobileBottomSheet
       v-model="open"
+      :keyboard-height="keyboardHeight"
+      :body-scroll-target="keyboardHeight > 0 ? `content-report-reason-${type}-${id}` : undefined"
       :title="type === 'spot' ? '钓位纠错' : type === 'comment' ? '举报评论' : '举报内容'"
       close-label="关闭举报表单"
       :z-index="type === 'comment' ? 185 : undefined"
@@ -111,6 +111,8 @@ async function submit() {
           :maxlength="500"
           :error="fieldError"
           :focus="focus"
+          :adjust-position="false"
+          @keyboard="reportKeyboard"
           required
           show-count
           :placeholder="

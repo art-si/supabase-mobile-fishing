@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { preventActionKey, activateButtonKey } from '@mobile-core/action-keyboard'
 import { getCurrentInstance, nextTick, ref } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
@@ -64,18 +63,17 @@ function undo() {
     <text class="caption"
       >按一组渔获分条记录，可选择多个鱼种。尾数未知可留空，空军填 0；重量填该组总重。</text
     >
-    <view v-for="(row, index) in rows" :key="row.id" class="trip-catches__row stack">
+    <view v-for="(row, index) in rows" :key="row.id" class="trip-catches__row stack mobile-stack-item">
       <view class="row row--between">
         <text class="name">渔获 {{ index + 1 }}</text>
-        <button
+        <MobileAction
           :id="`catch-remove-${row.id}`"
-          class="mobile-action text-action"
+          class="text-action trip-catches__action"
           :aria-label="`移除渔获 ${index + 1}`"
           :disabled="disabled"
-          @click="remove(index)"
-           role="button" :tabindex="(disabled) ? -1 : 0" :aria-disabled="(disabled) || undefined" hover-class="mobile-action--pressed" @keydown="preventActionKey" @keyup="activateButtonKey">移除</button>
+          @click="remove(index)">移除</MobileAction>
       </view>
-      <MobileMultiChoice
+      <MobileMultiChoice class="mobile-stack-item"
         v-model="row.species"
         :field="catchField(row, 'species')"
         label="鱼种"
@@ -88,7 +86,7 @@ function undo() {
         @update:model-value="validate(row, 'species')"
         @focusout="validate(row, 'species')"
       />
-      <view class="trip-catches__numbers">
+      <view class="trip-catches__numbers mobile-stack-item">
         <MobileField
           v-model="row.count"
           :field="catchField(row, 'count')"
@@ -116,20 +114,19 @@ function undo() {
         />
       </view>
     </view>
-    <view v-if="removed" class="row row--between" role="status">
+    <view v-if="removed" class="row row--between mobile-stack-item" role="status">
       <text class="caption">已移除一条渔获</text>
-      <button
+      <MobileAction
         id="trip-catches-undo"
-        class="mobile-action text-action"
+        class="text-action trip-catches__action"
         :disabled="disabled || rows.length >= MAX_TRIP_CATCHES"
-        @click="undo"
-         role="button" :tabindex="(disabled || rows.length >= MAX_TRIP_CATCHES) ? -1 : 0" :aria-disabled="(disabled || rows.length >= MAX_TRIP_CATCHES) || undefined" hover-class="mobile-action--pressed" @keydown="preventActionKey" @keyup="activateButtonKey">撤销移除</button>
+        @click="undo">撤销移除</MobileAction>
     </view>
     <text v-if="errors.catches || localErrors.catches" class="error" role="alert">{{
       localErrors.catches || errors.catches
     }}</text>
     <MobileAction
-      class="secondary"
+      class="secondary mobile-stack-item"
       :disabled="disabled || rows.length >= MAX_TRIP_CATCHES"
       @click="add"
       >{{
@@ -154,19 +151,16 @@ function undo() {
 /* #ifdef APP && VUE3-VAPOR */
 .trip-catches__numbers {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 16px;
+  flex-direction: column;
 }
-.trip-catches__numbers .mobile-field { flex: 1 1 128px; min-width: 0; }
 /* #endif */
 .trip-catches__weight {
   /* #ifdef APP && VUE3-VAPOR */
-  flex-basis: 100%;
+  margin-top: 16px;
   /* #endif */
   grid-column: 1 / -1;
 }
-.trip-catches .text-action {
+.trip-catches__action.mobile-action {
   min-height: 48px;
   min-width: 48px;
 }

@@ -12,7 +12,7 @@ import { useContentEdit } from '@/composables/useContentEdit'
 import { editFields, postEditDraft } from '@/domain/content-edit'
 import { compositionLimits, type CompositionPhoto } from '@/domain/composition'
 import { ensureTripCatches, validateCatches } from '@/domain/trip-catches'
-import { revealControl } from '@mobile-core/form-focus'
+import { revealControl, usePageFieldKeyboard } from '@mobile-core/form-focus'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileMultiChoice from '@mobile-core/components/MobileMultiChoice.vue'
 import MobileComboField from '@mobile-core/components/MobileComboField.vue'
@@ -24,6 +24,7 @@ import MobileSelect from '@mobile-core/components/MobileSelect.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import {
   draftAudience,
@@ -55,11 +56,13 @@ import { leaveDraftForUploadLogin, parkDraftUploads, parkedDraftUploadCount, ret
 import { useDraftOwner } from '@/composables/useDraftOwner'
 import { sessionScope, assertSession } from '@/services/session'
 import type { PostDraft, Post, Trip, Media } from '@/domain/models'
+import { isPublished, reviewLabels } from '@/domain/moderation'
 let scrollBodyId: string | undefined
 // #ifdef APP-HARMONY && VUE3-VAPOR
 scrollBodyId = 'fishing-compose-scroll'
 // #endif
 const pageVisible = ref(true)
+const { adjustPosition, keyboardInset, fieldKeyboard } = usePageFieldKeyboard(() => pageVisible.value, { scrollBodyId })
 function uploadLogin() {
   if (!editor.editing.value) {
     photos.value = leaveDraftForUploadLogin(owner.value, draft.value.id, sessionScope.value, photos.value)
@@ -80,6 +83,7 @@ const auth = useAuthStore(),
   restored = ref(false),
   transferNotice = ref(''),
   saved = ref(false),
+  savedNotice = ref(''),
   missingMedia = ref(0),
   awaitingReceipt = ref(false)
 let savedDestination: (() => void) | undefined
@@ -219,6 +223,7 @@ const { owner, available, resetting } = useDraftOwner(() => {
   submitted.value = false
   detailsOpen.value = false
   saved.value = false
+  savedNotice.value = ''
   savedDestination = undefined
   missingMedia.value = 0
   previewsLoading.value = false
@@ -452,13 +457,14 @@ async function submit() {
   if (!auth.requireLogin()) return
   await run(async () => {
     const editing = editor.editing.value, trip = mode.value === 'trip'
+    const privatePost = !trip && draft.value.audience === 'private'
     const id = draft.value.id, key = draftKey.value, scope = sessionScope.value
     if (!editing) {
       // A lost response must not trigger a blind replay, even after device restart.
       awaitingReceipt.value = true
       if (!persistDraft()) { awaitingReceipt.value = false; return }
     }
-    let result: { id: string }
+    let result: { id: string; status?: Post['status'] }
     try {
       result = editing ? await editor.save() : await write<Post>(trip ? 'save_trip' : 'save_post',
         editFields(trip ? 'trip' : 'post', draft.value))
@@ -476,11 +482,13 @@ async function submit() {
     if (!editing) {
       try { if (uni.getStorageSync(key)?.id === id) uni.removeStorageSync(key) } catch { /* Already confirmed. */ }
     }
+    const review = !trip && result.status && !isPublished(result.status) ? reviewLabels[result.status] : ''
+    savedNotice.value = review ? `鱼情已保存，${review}` : editing ? '已保存修改' : trip ? '已保存日志' : '鱼情已保存'
     savedDestination = trip ? () => uni.redirectTo({ url: '/pages/mine/library?type=trips' })
-      : editing ? () => uni.redirectTo({ url: `/pages/post/detail?id=${result.id}` })
+      : editing || review || privatePost ? () => uni.redirectTo({ url: `/pages/post/detail?id=${result.id}` })
       : () => uni.reLaunch({ url: '/pages/home/index?tab=feed' })
     if (!active || !pageVisible.value) return
-    uni.showToast({ title: editing ? '已保存修改' : trip ? '已保存日志' : '鱼情已保存', icon: 'none' })
+    uni.showToast({ title: savedNotice.value, icon: 'none' })
     savedDestination()
   })
 }
@@ -531,7 +539,7 @@ async function confirmBack() {
     <view v-if="available" :key="draft.id" class="fishing-content stack compose-content">
       <ContentEditState
         v-if="editor.editing.value"
-        :direct-publication="mode === 'post'"
+        :direct-publication="mode === 'post' && !editor.contentUpdate.value"
         :loading="editor.loading.value"
         :loading-fields="[48, 202]"
         :ready="editor.ready.value"
@@ -544,7 +552,7 @@ async function confirmBack() {
         @reload="loadEdit"
       />
       <view v-if="saved" class="panel stack" role="status">
-        <text class="name">{{ mode === 'trip' ? '日志已保存' : '鱼情已保存' }}</text>
+        <text class="name">{{ savedNotice || (mode === 'trip' ? '日志已保存' : '鱼情已保存') }}</text>
         <MobileAction class="primary" @click="savedDestination ? savedDestination() : openLibrary()">查看已保存的内容</MobileAction>
       </view>
       <template v-else-if="!editor.editing.value || editor.ready.value">
@@ -555,16 +563,16 @@ async function confirmBack() {
           tabindex="-1"
           role="alert"
         >
-          <text class="name"
-            >有 {{ Object.keys(errors).length }} 处需要检查，填写的内容已保留。</text
-          >
+          <text class="name">请检查以下 {{ Object.keys(errors).length }} 处内容</text>
           <MobileAction
             v-for="(message, field) in errors"
             :key="field"
-            class="text-action"
+            class="compose-error-link"
             @click="revealError(String(field))"
-            >{{ message }}</MobileAction
           >
+            <text class="compose-error-label">{{ message }}</text>
+            <MobileIcon name="chevron" :size="16" color="var(--lake)" />
+          </MobileAction>
         </view>
         <text v-if="restored" class="notice compose-notice">已恢复这台设备上的草稿。</text>
         <text v-if="transferNotice" class="notice compose-notice" role="status">{{ transferNotice }}</text>
@@ -590,7 +598,7 @@ async function confirmBack() {
             <view class="details-toggle__label"><text class="name">{{
               mode === 'trip' ? '渔获与钓法' : '鱼情详情'
             }}</text><text id="catch-details-hint" class="caption">{{ catchPost ? '标题、鱼种、钓法等（选填）' : '选填' }}</text></view>
-            <text class="caption details-toggle__caption">{{ detailsOpen ? '收起' : '展开' }}</text>
+            <text class="details-toggle__caption">{{ detailsOpen ? '收起' : '展开' }}</text>
           </MobileAction>
           <view v-if="section.id === 'story' || detailsOpen" class="stack"
             :id="section.id === 'details' ? 'catch-details' : undefined"
@@ -601,6 +609,8 @@ async function confirmBack() {
                 <MobileField
                   v-model="draft.title"
                   field="title"
+                  :adjust-position="adjustPosition"
+                  @keyboard="fieldKeyboard($event, 'title')"
                   label="标题"
                   :placeholder="mode === 'trip' ? '本次出钓标题' : '选填'"
                   :maxlength="compositionLimits.title"
@@ -614,6 +624,8 @@ async function confirmBack() {
                 <MobileField
                   v-model="draft.body"
                   field="body"
+                  :adjust-position="adjustPosition"
+                  @keyboard="fieldKeyboard($event, 'body')"
                   :label="
                     mode === 'trip'
                       ? '出钓记录'
@@ -644,7 +656,7 @@ async function confirmBack() {
               <view v-else-if="field === 'media'" id="media" class="compose-media" role="group" aria-labelledby="compose-media-title" tabindex="-1">
                 <view class="section-head compose-media__header"
                   ><text id="compose-media-title" class="name">图片 / 视频</text
-                  ><text class="caption media-count compose-media__caption">{{ photos.length }} / 9</text></view
+                  ><text class="badge media-count compose-media__caption">{{ photos.length }} / 9</text></view
                 >
                 <MobileMediaUploader
                   :model-value="photos"
@@ -765,6 +777,8 @@ async function confirmBack() {
                   <MobileField
                     v-model="draft.count"
                     field="count"
+                    :adjust-position="adjustPosition"
+                    @keyboard="fieldKeyboard($event, 'count')"
                     label="尾数"
                     :disabled="busy"
                     inputmode="numeric"
@@ -782,6 +796,8 @@ async function confirmBack() {
                   <MobileField
                     v-model="draft.length"
                     field="length"
+                    :adjust-position="adjustPosition"
+                    @keyboard="fieldKeyboard($event, 'length')"
                     label="鱼长（cm）"
                     :disabled="busy"
                     inputmode="decimal"
@@ -845,7 +861,7 @@ async function confirmBack() {
               label="所在位置"
               required
               :error="errors['post-location']"
-              :hint="locationNotice || '动态仅展示大致位置，可在水域地图更换。'"
+              :hint="locationNotice || (draft.audience === 'private' ? '可在水域地图更换地点。' : '动态仅展示大致位置，可在水域地图更换。')"
             >
               <MobilePickerTrigger
                 id="post-location"
@@ -864,7 +880,9 @@ async function confirmBack() {
             <text class="compose-privacy__label">{{
               mode === 'trip'
                 ? '这份日志仅自己可见。之后分享时，会另建一份草稿，不会自动带出私人钓位。'
-                : `发布范围：${optionLabel('audience', draft.audience)}。展示所选地点的大致位置。`
+                : draft.audience === 'private'
+                  ? '这条鱼情和所选地点仅自己可见。'
+                  : `发布范围：${optionLabel('audience', draft.audience)}。展示所选地点的大致位置。`
             }}</text>
           </view>
         </view>
@@ -895,21 +913,21 @@ async function confirmBack() {
                   : '保存修改'
                 : mode === 'trip'
                   ? '保存私人日志'
-                  : '保存并发布'
+                  : draft.audience === 'private' ? '保存为仅自己可见' : '保存并发布'
           }}</MobileAction>
         <text class="caption" style="text-align: center">草稿自动保存到本机</text>
         <ContentDetailTools v-if="editor.editing.value && mode === 'trip'">
           <ContentDeleteAction :id="draft.id" type="trip" :owner="owner" :disabled="busy || uploading" @deleted="tripDeleted" />
         </ContentDetailTools>
       </template>
+      <view v-if="keyboardInset" :style="{ height: keyboardInset + 'px', flexShrink: 0 }" aria-hidden="true" />
     </view>
     <view v-else class="fishing-content stack">
-      <text class="notice">{{
-        owner
-          ? '原账号草稿已隐藏。登录原账号后可继续编辑。'
-          : '登录后记录鱼情，草稿只归属于你的账号。'
-      }}</text>
-      <MobileAction class="primary" @click="auth.requireLogin()">手机号登录</MobileAction>
+      <FishingEmptyState icon="document" show-actions
+        :title="owner ? '草稿已保留' : mode === 'trip' ? '登录后记录出钓' : '登录后记录鱼情'"
+        :description="owner ? '原账号草稿已隐藏。登录原账号后可继续编辑。' : '可以边写边存草稿，只有你能看到。'">
+        <MobileAction class="primary" @click="auth.requireLogin()">手机号登录</MobileAction>
+      </FishingEmptyState>
     </view>
     <template #overlay>
       <MobileConfirmDialog
@@ -934,6 +952,26 @@ async function confirmBack() {
   </FishingShell>
 </template>
 <style scoped>
+.compose-error-link {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  align-self: stretch;
+  justify-content: space-between;
+  min-height: var(--fishing-target, 48px);
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.compose-error-label {
+  flex: 1;
+  min-width: 0;
+  margin-right: 8px;
+  color: var(--lake);
+  font-size: var(--fishing-label-size);
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
 .compose-media {
   display: flex;
   flex-direction: column;
@@ -962,16 +1000,17 @@ async function confirmBack() {
 }
 .details-toggle__caption {
   flex-shrink: 0;
+  color: var(--lake);
+  font-size: var(--fishing-label-size);
+  font-weight: 600;
   white-space: nowrap;
 }
 .compose-story__field {
   min-width: 0;
 }
 /* #ifndef APP && VUE3-VAPOR */
-.compose-content,
-.compose-story {
-  gap: 24px;
-}
+.compose-content { gap: 14px; }
+.compose-story { gap: 18px; }
 /* #endif */
 .compose-media__caption {
   font-size: var(--fishing-label-size);

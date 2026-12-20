@@ -104,7 +104,9 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: row;
   align-items: center;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 8px;
+  /* #endif */
   width: 100%;
   min-height: var(--fishing-target);
   padding: 6px 3px;
@@ -122,12 +124,18 @@ const emit = defineEmits<{
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 2px 10px;
+  /* #endif */
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* #ifdef APP && VUE3-VAPOR */
+.agency-picker__action-copy { flex-direction: row; margin-right: 8px; }
+/* #endif */
 .agency-picker__action-label {
   /* #ifdef APP && VUE3-VAPOR */
+  margin-right: 10px;
   color: var(--lake);
   font-size: var(--fishing-action-size, 14px);
   line-height: 1.45;

@@ -4,6 +4,7 @@ import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 
 import { ref, watch } from 'vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
+import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import { useListEnd } from '@/composables/useListEnd'
 import DiscussionAvatar from './DiscussionAvatar.vue'
 import type { DiscussionPerson } from '@/domain/models'
@@ -53,7 +54,12 @@ const end = useListEnd('.discussion-likes__end', () => !!next.value && !loading.
 </script>
 <template>
     <view class="discussion-likes__list" aria-label="赞过的钓友">
-      <text v-if="loading && !people.length" class="caption" role="status">正在读取点赞名单…</text>
+      <view v-if="loading && !people.length" role="status" aria-label="正在读取点赞名单…">
+        <view aria-hidden="true">
+          <MobileSkeleton v-for="index in Math.min(count, 8)" :key="index"
+            class="fishing-person-loading" bare row="icon" label="正在读取点赞名单…" />
+        </view>
+      </view>
       <MobileAction v-else-if="failed && !people.length" class="text-action" @click="load()">重新读取点赞名单</MobileAction>
       <text v-else-if="!people.length" class="caption">暂无公开的点赞名单</text>
       <MobileAction v-for="person in people" :key="person.id" class="discussion-likes__row"

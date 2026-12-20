@@ -58,12 +58,16 @@ const nativePageStyle = computed(() => {
   // The input role is 16px at both widths. Preserve the system scale for
   // fishing's title and body before resolving the native header and aliases.
   const textScale = Number.parseFloat(nativeInsets.value['--mobile-type-input'] || '16') / 16
+  const scaled = (px: number) => Math.round(px * textScale * 100) / 100 + 'px'
   const readingSizes = {
-    '--mobile-type-title': `${Math.round(17 * textScale * 100) / 100}px`,
-    '--mobile-type-subtitle': nativeInsets.value['--mobile-type-heading'] || '16px',
-    '--mobile-type-body': `${Math.round(15 * textScale * 100) / 100}px`
+    '--mobile-type-title': scaled(16),
+    '--mobile-type-subtitle': scaled(15),
+    '--mobile-type-heading': scaled(15),
+    '--mobile-type-body': scaled(14),
+    '--mobile-type-action': scaled(14),
+    '--mobile-type-nav': scaled(11)
   }
-  const cardPadding = Number.parseFloat(nativeInsets.value['--mobile-window-width'] || '390') <= 360 ? '16px' : '20px'
+  const cardPadding = '12px'
   return {
     ...readingSizes,
     ...resolveNativeStyleAliases({ ...nativeInsets.value, ...readingSizes }, nativeAliases),
@@ -73,30 +77,47 @@ const nativePageStyle = computed(() => {
     '--line': line, '--danger': danger, '--float': float, '--float-soft': floatSoft,
     '--discussion-name': discussionName,
     '--tms-primary': lake, '--tms-primary-strong': lake, '--tms-primary-soft': lakeSoft,
+    '--tms-orange-strong': float, '--tms-orange-soft': floatSoft,
+    '--mobile-action-link-color': lake,
     '--tms-bg': mist, '--tms-surface': paper, '--tms-surface-soft': inset, '--tms-surface-muted': inset,
     '--tms-text': ink, '--tms-text-strong': ink, '--tms-muted': reed,
     '--tms-line': line, '--tms-line-subtle': line, '--tms-red-strong': danger,
     '--mobile-workspace-canvas': mist, '--mobile-workspace-surface': paper,
-    '--mobile-workspace-card-padding': cardPadding, '--mobile-workspace-card-radius': '20px',
+    '--mobile-workspace-card-padding': cardPadding, '--mobile-workspace-card-radius': '24px',
+    '--mobile-skeleton-avatar-size': '36px', '--mobile-skeleton-header-gap': '10px',
+    '--mobile-skeleton-header-margin': '2px', '--mobile-skeleton-line-height': '10px',
+    '--mobile-skeleton-line-gap': '8px', '--mobile-skeleton-fill': inset,
     '--mobile-workspace-ink': ink, '--mobile-workspace-muted': reed,
     '--mobile-workspace-accent': lake, '--mobile-workspace-focus': lake, '--mobile-workspace-on-accent': onLake,
     '--mobile-workspace-line': line,
     '--mobile-workspace-danger': danger,
     '--mobile-avatar-background': inset,
     '--mobile-empty-description-width': `${Math.round(210 * actionScale)}px`,
-    '--fishing-card-padding': cardPadding,
-    '--mobile-segmented-background': inset, '--mobile-segmented-selection': paper,
-    '--mobile-segmented-touch-height': '48px',
+    '--fishing-card-padding': cardPadding, '--fishing-card-radius': '24px',
+    '--mobile-segmented-background': paper, '--mobile-segmented-selection': lakeSoft,
+    '--mobile-directory-active-fill': lakeSoft, '--mobile-workspace-accent-surface': lakeSoft,
+    '--mobile-segmented-radius': '24px', '--mobile-group-radius': '24px',
+    '--mobile-control-radius': '16px', '--fishing-control-radius': '16px',
+    '--mobile-action-primary-radius': '24px', '--mobile-list-border': 'transparent',
+    '--mobile-stack-gap': '12px', '--mobile-stack-gap-tight': '8px',
+    '--mobile-auth-title-size': scaled(18),
+    '--mobile-rail-max-width': '480px', '--mobile-rail-inset': '12px',
+    '--fishing-target': '44px', '--fishing-inset': '12px', '--fishing-gap': '10px',
+    '--mobile-header-content-height': '44px', '--mobile-header-accessory-size': '44px',
+    '--mobile-header-padding-top': (6 + Number.parseFloat(nativeInsets.value['--mobile-safe-top'] || '0')) + 'px',
+    '--mobile-header-padding-bottom': '4px',
+    '--mobile-header-title-size': scaled(props.tabbed ? 18 : 16),
+    '--mobile-segmented-touch-height': '44px',
     '--mobile-header-background': mist,
     '--mobile-header-foreground': ink, '--mobile-header-meta-color': reed,
     '--mobile-header-accessory-background': props.tabbed ? lakeSoft : paper, '--mobile-header-accessory-color': lake,
-    '--mobile-header-icon-size': props.tabbed ? '26px' : '20px',
+    '--mobile-header-icon-size': props.tabbed ? '20px' : '18px',
     '--mobile-header-accessory-border': props.tabbed ? lakeSoft : line, '--mobile-header-pressed-background': lakeSoft,
     '--mobile-field-background': inset, '--mobile-field-line': line,
-    '--tms-control-radius': '14px', '--mobile-field-focus-radius': '17px',
+    '--tms-control-radius': '16px', '--mobile-field-focus-radius': '17px',
     '--mobile-field-error': danger,
     '--mobile-field-grouped-textarea-height': `${Math.max(102, Number.parseFloat(nativeInsets.value['--mobile-multiline-content-height'] || '100'))}px`,
-    '--tms-control-height': `${Math.max(48, Number.parseFloat(nativeInsets.value['--mobile-control-content-height'] || '48'))}px`,
+    '--tms-control-height': `${Math.max(props.narrow ? 48 : 44, Math.ceil(1.45 * 16 * textScale + 16))}px`,
     '--mobile-select-options-top': '8px', '--mobile-select-option-border-width': '0px'
     , '--mobile-sheet-close-size': '48px'
   }
@@ -141,6 +162,7 @@ defineEmits<{ action: [] }>()
           :title="entryBlocked ? '钓友集' : title"
           :subtitle="entryBlocked ? undefined : subtitle"
           :show-back="!entryBlocked && back"
+          :guard-system-back="!!back && !!confirmBack"
           capsule="always"
           back-fallback="/pages/home/index"
           :confirm-back="confirmBack"
@@ -169,8 +191,8 @@ defineEmits<{ action: [] }>()
       <template v-if="!entryBlocked">
         <view v-if="!hideSessionNotice && sessionNotice" class="session-notice notice stack stack--tight" role="status">
           <text>{{ sessionNotice }}</text>
-          <view class="session-notice__actions">
-            <MobileAction v-if="!auth.signedIn" class="text-action"
+          <view class="session-notice__actions mobile-stack-item--tight">
+            <MobileAction v-if="!auth.signedIn" class="text-action session-notice__login"
               @click="auth.requireLogin()"
              >重新登录</MobileAction>
             <MobileAction class="text-action"
@@ -216,13 +238,17 @@ defineEmits<{ action: [] }>()
 .session-notice__actions {
   display: flex;
   flex-wrap: wrap;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 0 12px;
+  /* #endif */
 }
 .fishing-wordmark {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  /* #ifndef APP && VUE3-VAPOR */
+  gap: 6px;
+  /* #endif */
   color: var(--ink);
   font-size: var(--mobile-header-title-size);
   font-weight: var(--fishing-title-weight);
@@ -243,13 +269,14 @@ defineEmits<{ action: [] }>()
   letter-spacing: var(--mobile-header-title-spacing, normal);
 }
 .fishing-wordmark__name {
-  color: var(--ink);
+  color: var(--lake);
   font-size: var(--mobile-header-title-size);
-  font-weight: var(--fishing-title-weight);
+  font-weight: 700;
 }
 /* #ifdef APP && VUE3-VAPOR */
-.fishing-wordmark { min-height: 44px; align-self: stretch; flex-direction: row; justify-content: flex-start; align-items: center; gap: 0; }
-.fishing-wordmark__name { margin-left: 10px; }
-.fishing-wordmark__name, .fishing-shell-title { font-size: var(--mobile-type-title, 17px); font-weight: 600; }
+.session-notice__actions { flex-direction: row; }
+.session-notice__login { margin-right: 12px; }
+.fishing-wordmark { min-height: 44px; align-self: stretch; flex-direction: row; justify-content: flex-start; align-items: center; }
+.fishing-wordmark__name { margin-left: 6px; }
 /* #endif */
 </style>

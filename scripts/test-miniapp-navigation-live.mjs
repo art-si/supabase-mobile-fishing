@@ -35,25 +35,40 @@ try {
           clearTimeout(timer); done(items?.[0] || [])
         })
       })
-      const [bar, tabs, accessory] = await Promise.all([
+      const [bar, tabs, icons, layers, accessory] = await Promise.all([
         read('MobileBottomNav', '.bottom-nav__bar'),
         read('MobileBottomNav', '.bottom-nav__item'),
+        read('MobileBottomNav', '.bottom-nav__icon-box'),
+        read('MobileBottomNav', '.bottom-nav__layer'),
         read('MobileTopBar', '.top-bar__icon')
       ])
-      return { bar: bar?.[0], tabs, accessory }
+      return { bar: bar?.[0], tabs, icons, layers, accessory, width: wx.getWindowInfo().windowWidth }
     })
-    if (measured.tabs?.length && measured.accessory?.length) break
+    if (measured.tabs?.length && measured.layers?.length === 2 && measured.accessory?.length) break
   } while (Date.now() < deadline)
   await writeFile(resolve(output, 'geometry.json'), JSON.stringify({
     checkedAt: new Date().toISOString(), environment: 'WeChat DevTools simulator', measured
   }, null, 2) + '\n')
   assert.equal(measured.tabs?.length, 4, 'All four primary destinations are rendered')
-  for (const tab of measured.tabs) {
-    assert.ok(Math.abs(tab.width - measured.bar.width / 4) < 1, 'Tabs divide the actual bar equally')
+  assert.equal(measured.icons?.length, 4)
+  assert.equal(measured.layers?.length, 2, 'Both fish image layers should be rendered')
+  assert.ok(Math.abs(measured.bar.width - Math.min(480, measured.width - 24)) < 1)
+  assert.ok(Math.abs(measured.bar.left + measured.bar.right - measured.width) < 2)
+  const inset = measured.tabs[0].left - measured.bar.left
+  assert.ok(inset >= 3 && inset <= 6, 'Rounded rail keeps a small inner inset')
+  assert.ok(Math.abs(measured.bar.right - measured.tabs.at(-1).right - inset) < 1)
+  for (const [index, tab] of measured.tabs.entries()) {
+    assert.ok(Math.abs(tab.width - (measured.bar.width - 2 * inset) / 4) < 1, 'Tabs divide the inner bar equally')
     assert.ok(tab.height >= 44, 'Each destination keeps a full touch target')
+    const icon = measured.icons[index]
+    assert.ok(Math.abs(icon.left + icon.right - tab.left - tab.right) < 2)
   }
-  assert.ok(Math.abs(measured.tabs[0].left - measured.bar.left) < 1)
-  assert.ok(Math.abs(measured.tabs.at(-1).right - measured.bar.right) < 1)
+  const fish = measured.icons[0]
+  for (const layer of measured.layers) {
+    assert.ok(Math.abs(layer.width - 24) < 1 && Math.abs(layer.height - 24) < 1)
+    assert.ok(Math.abs(layer.left + layer.right - fish.left - fish.right) < 2)
+    assert.ok(Math.abs(layer.top + layer.bottom - fish.top - fish.bottom) < 2)
+  }
   assert.equal(measured.accessory?.length, 1)
   assert.ok(measured.accessory[0].width >= 44 && measured.accessory[0].height >= 44)
   await client.screenshot({ path: resolve(output, 'feed.png') })

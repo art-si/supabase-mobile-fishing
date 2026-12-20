@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSceneMotion } from '@mobile-core/native-motion'
 import { computed, ref, nextTick, onMounted, watch } from 'vue'
 import { onLoad, onPageScroll, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
@@ -7,7 +8,7 @@ import FeedView from '@/components/FeedView.vue'
 import SpotsView from '@/components/SpotsView.vue'
 import MineView from '@/components/MineView.vue'
 import { appForeground } from '@/services/app-activity'
-import { homeTabs, reportsRoute, takeHomeTab } from '@/services/primary-navigation'
+import { homeTabs, reportEnter, reportsRoute, takeHomeTab } from '@/services/primary-navigation'
 import { useAuthStore } from '@/stores/auth'
 import { usePageActivity } from '@mobile-core/page-activity'
 import { useListRefresh } from '@/composables/useListRefresh'
@@ -15,6 +16,24 @@ type Tab = (typeof homeTabs)[number]
 const active = ref<Tab>('feed')
 const visited = ref<Partial<Record<Tab, boolean>>>({ feed: true })
 const auth = useAuthStore()
+// #ifdef APP-ANDROID && VUE3-VAPOR
+import { provide, shallowRef } from 'vue'
+import CommentsSheet from '@/components/CommentsSheet.vue'
+import { postCaption } from '@/domain/composition'
+import { feedCommentsKey, type FeedComments } from '@/services/feed-comments'
+
+// A rebuilt Vapor list item is not a stable owner for a native fixed layer.
+const discussion = shallowRef<FeedComments>()
+const commentsOpen = ref(false)
+provide(feedCommentsKey, request => {
+  discussion.value = request
+  commentsOpen.value = true
+})
+watch([active, () => auth.context], () => {
+  commentsOpen.value = false
+  discussion.value = undefined
+})
+// #endif
 const titles: Record<Tab, string> = {
   feed: '钓友集',
   spots: '找钓位',
@@ -56,7 +75,7 @@ function openReports() {
   reportsOpen = true
   uni.navigateTo({
     url: reportsRoute,
-    animationType: 'none',
+    ...reportEnter,
     fail: () => {
       reportsOpen = false
       uni.showToast({ title: '暂时无法打开举报页面，请重试', icon: 'none' })
@@ -157,6 +176,7 @@ onShow(() => {
   // #endif
 })
 usePageActivity(appForeground, refresh, () => {})
+const sceneMotion = useSceneMotion(() => active.value)
 </script>
 <template>
   <FishingShell
@@ -167,7 +187,7 @@ usePageActivity(appForeground, refresh, () => {})
       uni.navigateTo({ url: active === 'spots' ? '/pages/spot/create' : '/pages/post/compose' })
     "
   >
-    <view class="fishing-content">
+    <view :style="sceneMotion" class="fishing-content">
       <!-- #ifdef APP && VUE3-VAPOR -->
       <!-- Keep each tab's query/data instance, but recreate native descendants
            after returning from a hidden tab. Hidden Vapor lists can retain
@@ -182,6 +202,18 @@ usePageActivity(appForeground, refresh, () => {})
       <view v-if="visited.mine" v-show="active === 'mine'"><MineView ref="mine" /></view>
       <!-- #endif -->
     </view>
+    <!-- #ifdef APP-ANDROID && VUE3-VAPOR -->
+    <template #overlay>
+      <FishingPrimaryNav :active="active" @navigate="change" />
+      <!-- Keep the host mounted before the first native overlay is inserted. -->
+      <CommentsSheet v-model="commentsOpen" native-hosted
+        :target="discussion ? 'post:' + discussion.post.id : ''" :private-post="discussion?.post.audience === 'private'"
+        :title="discussion ? postCaption(discussion.post) : ''" :likes="discussion?.post.like_count"
+        :author-id="discussion?.post.author.id" @count="discussion?.onCount($event)" />
+    </template>
+    <!-- #endif -->
+    <!-- #ifndef APP-ANDROID && VUE3-VAPOR -->
     <FishingPrimaryNav :active="active" @navigate="change" />
+    <!-- #endif -->
   </FishingShell>
 </template>

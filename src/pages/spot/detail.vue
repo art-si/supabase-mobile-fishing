@@ -35,7 +35,7 @@ import { useAuthStore } from '@/stores/auth'
 import { spotCommunityKey } from '@/services/spot-community'
 import { onContentDeleted } from '@/services/content-deletion'
 import { returnToHomeTab } from '@/services/primary-navigation'
-import { canNavigate, validCoordinates } from '@/domain/rules'
+import { canNavigate, validCoordinates, validDate } from '@/domain/rules'
 import { describeSpotLocation } from '@/platforms/spot-location'
 import type { Spot } from '@/domain/models'
 import { splitSpotShareText } from '../../../supabase/functions/_shared/discovery-contract'
@@ -101,7 +101,7 @@ onLoad((options) => {
   if (id.value) void load()
 })
 onShow(() => {
-  if (id.value) void load()
+  if (id.value && !loading.value) void load()
 })
 type Bookmark = { id: string; enabled: boolean }
 const loginAction = useLoginAction<Bookmark>((intent) => applyBookmark(intent, true))
@@ -131,39 +131,34 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
       <FishingEmptyState v-if="!id" icon="location" title="钓位链接不完整" show-actions>
         <MobileAction class="secondary" @click="returnToHomeTab('spots')">返回找钓位</MobileAction>
       </FishingEmptyState>
-      <MobileLoadError v-else-if="error" :message="error" @retry="load" />
+      <MobileLoadError v-else-if="error && !data" title="钓位暂未加载" :message="error" @retry="load" />
       <MobileSkeleton v-else-if="loading && !data" label="正在读取这个钓位…" />
+      <FishingEmptyState v-else-if="!data" icon="location" title="暂时无法查看这个钓位" show-actions>
+        <MobileAction class="secondary" @click="returnToHomeTab('spots')">返回找钓位</MobileAction>
+      </FishingEmptyState>
       <template v-else-if="data"
-        ><ContentReviewStatus
+        ><MobileLoadError v-if="error" inline title="钓位信息未更新" :message="error" @retry="load" />
+        <ContentReviewStatus
           v-if="data.status === 'hidden'"
           :id="data.id"
           type="spot"
           :status="data.status"
           :owner="data.author.id"
-        /><view class="panel stack spot-summary"
-          ><view class="row row--between row--wrap spot-summary__meta"
-            ><text class="badge spot-summary__badge">{{ optionLabel('waterType', data.water_type) }}</text
-            ><text class="caption spot-summary__city">{{ data.city }}</text></view
-          ><text class="heading spot-summary__title">{{ data.name }}</text
-          ><text v-if="community?.status === 'unavailable'" class="badge badge--warm">钓友反馈点位已失效</text
-          ><text v-if="share.description" class="body">{{ share.description }}</text
-          ><SpotSourceActions :sources="share.sources" /><FishingPhotos
-            v-if="data.media?.length"
-            :media="data.media"
-            label="钓位现场照片"
-            full
-          /><view
-            v-if="data.species || prohibited"
-            :class="[
-              'row row--between row--wrap spot-summary__facts',
-              { 'spot-summary__facts--prohibited': prohibited }
-            ]"
-            ><FishFacts v-if="data.species" :species="data.species" /><SpotStatusStamp
-              v-if="prohibited"
-              class="spot-summary__stamp"
-              prohibited
-          /></view>
-          <view v-if="data.precision !== 'hidden'" class="spot-summary__place">
+        />
+        <view class="panel stack spot-summary">
+          <view class="stack stack--tight spot-summary__facts" :class="{ 'spot-summary__facts--prohibited': prohibited }">
+            <text class="heading spot-summary__title" role="heading" aria-level="2">{{ data.name }}</text>
+            <view class="row row--wrap spot-summary__meta mobile-stack-item--tight">
+              <text v-if="data.water_type" class="badge spot-summary__badge">{{ optionLabel('waterType', data.water_type) }}</text>
+              <text v-if="data.fee_note && data.fee_note !== '未核实'" class="spot-summary__fee">{{ optionLabel('spotFee', data.fee_note) }}</text>
+              <text v-if="data.city && data.precision !== 'area'" class="caption spot-summary__city">{{ data.city }}</text>
+              <text v-if="community?.status === 'open'" class="caption">钓友反馈可钓</text>
+              <text v-else-if="!community?.status && data.fishing_status === 'allowed'" class="caption">记录标为{{ optionLabel('fishingStatus', 'allowed') }}</text>
+            </view>
+            <text v-if="community?.status === 'unavailable'" class="badge badge--warm mobile-stack-item--tight">钓友反馈点位已失效</text>
+            <SpotStatusStamp v-if="prohibited" class="spot-summary__stamp" prohibited />
+          </view>
+          <view v-if="data.precision !== 'hidden'" class="spot-summary__place mobile-stack-item">
             <FishingPlaceLink
               :label="placeLabel"
               :longitude="data.longitude"
@@ -172,28 +167,27 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
               :navigation="canNavigate(data)"
             />
           </view>
+          <FishFacts v-if="data.species" class="mobile-stack-item" :species="data.species" compact />
+          <text v-if="share.description" class="body mobile-stack-item">{{ share.description }}</text>
+          <SpotSourceActions class="mobile-stack-item" :sources="share.sources" />
+          <FishingPhotos class="mobile-stack-item" v-if="data.media?.length" :media="data.media" label="钓位现场照片" full />
+          <view v-if="data.access_note" class="stack stack--tight spot-summary__access mobile-stack-item">
+            <text class="name">到达说明</text>
+            <text class="body mobile-stack-item--tight">{{ data.access_note }}</text>
+          </view>
           <MobileAction
-            class="spot-summary__author"
+            class="spot-summary__author mobile-stack-item"
             :aria-label="`查看${data.author.nickname}的主页`"
             @click="uni.navigateTo({ url: `/pages/people/detail?id=${data.author.id}` })"
           >
             <MobileAvatar :src="data.author.avatar?.url" :name="data.author.nickname" :size="36" />
-            <view class="spot-summary__author-copy"
-              ><text class="name">{{ data.author.nickname }}</text
-              ><text v-if="data.audience !== 'public'" class="caption">{{
-                optionLabel('audience', data.audience)
-              }}</text></view
-            >
+            <view class="spot-summary__author-copy">
+              <text class="name">{{ data.author.nickname }}</text>
+              <text v-if="data.observed_on && validDate(data.observed_on)" class="caption">记录于 {{ data.observed_on }}</text>
+              <text v-if="data.audience !== 'public'" class="caption">{{ optionLabel('audience', data.audience) }}</text>
+            </view>
+            <MobileIcon name="chevron" :size="16" color="var(--reed)" aria-hidden="true" />
           </MobileAction>
-        </view>
-        <view
-          v-if="data.access_note || (data.fee_note && data.fee_note !== '未核实')"
-          class="panel stack"
-        >
-          <text v-if="data.fee_note && data.fee_note !== '未核实'" class="body"
-            >费用：{{ optionLabel('spotFee', data.fee_note) }}</text
-          >
-          <text v-if="data.access_note" class="body">到达说明：{{ data.access_note }}</text>
         </view>
         <!-- #ifdef MP-WEIXIN -->
         <view
@@ -214,9 +208,9 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
               :disabled="mutation.busy.value"
               :aria-pressed="data.saved"
               @click="bookmark"
-              ><MobileIcon name="flag" :size="18" />{{
+              ><MobileIcon name="flag" :size="18" color="var(--lake)" /><text class="spot-tool-label">{{
                 data.saved ? '已收藏' : '收藏'
-              }}</MobileAction
+              }}</text></MobileAction
             >
           </view>
           <ContentOwnerActions
@@ -241,9 +235,25 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
 </template>
 <style scoped>
 .spot-summary {
-  gap: 16px;
+  /* #ifndef APP && VUE3-VAPOR */
+  gap: 14px;
+  /* #endif */
 }
 .spot-summary__title {
+  font-size: var(--fishing-value-size, 22px);
+  line-height: 1.32;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.spot-summary__meta {
+  /* #ifndef APP && VUE3-VAPOR */
+  gap: 8px 12px;
+  /* #endif */
+}
+.spot-summary__fee {
+  color: var(--ink);
+  font-size: var(--fishing-name-size, 14px);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .spot-summary__badge {
@@ -262,7 +272,9 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
 }
 .spot-summary__facts {
   position: relative;
-  gap: 12px;
+  /* #ifndef APP && VUE3-VAPOR */
+  gap: 8px;
+  /* #endif */
 }
 .spot-summary__facts--prohibited {
   /* #ifndef APP && VUE3-VAPOR */
@@ -291,23 +303,38 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 8px;
 }
 .spot-tool-action.mobile-action { flex: 1 1 96px; min-width: 0; }
+.spot-tool-label { margin-left: 8px; color: var(--lake); font-size: var(--mobile-type-label, 13px); }
 /* #endif */
 .spot-summary__place {
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: var(--inset);
+  padding: 2px 12px;
+  border-radius: var(--fishing-control-radius, 14px);
+  background: var(--lake-soft);
+}
+.spot-summary__access {
+  /* #ifndef APP && VUE3-VAPOR */
+  gap: 4px;
+  /* #endif */
+}
+.spot-summary__author.mobile-action {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
 }
 .spot-summary__author-copy {
+  flex: 1;
   display: flex;
   flex-direction: column;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 2px;
+  /* #endif */
   min-width: 0;
   overflow-wrap: anywhere;
 }
 /* #ifdef APP && VUE3-VAPOR */
-.spot-summary__author-copy { flex: 1; margin-left: 10px; }
+.spot-summary { --mobile-stack-gap: 14px; }
+.spot-summary__meta { flex-direction: row; }
+.spot-summary__badge, .spot-summary__fee, .spot-summary__city { margin-right: 12px; }
+.spot-summary__author-copy { margin-left: 10px; }
 /* #endif */
 </style>

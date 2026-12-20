@@ -2,13 +2,15 @@
 import { reactive, ref, watch, computed, onBeforeUnmount, getCurrentInstance, nextTick } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
+import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileMultiChoice from '@mobile-core/components/MobileMultiChoice.vue'
 import FishingCityPicker from '@/components/FishingCityPicker.vue'
 import ProfileAvatarEditor from '@/components/ProfileAvatarEditor.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
-import { revealControl } from '@mobile-core/form-focus'
+import { revealField } from '@mobile-core/form-focus'
+import { useFormLeave } from '@mobile-core/form-leave'
 import { fishingMethodOptions } from '@/services/dictionaries'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -28,10 +30,12 @@ const nicknameError = ref(''), nativeScope = getCurrentInstance()?.proxy
 watch(()=>form.nickname,()=>{if(form.nickname.trim())nicknameError.value=''})
 let version = 0
 let draftOwner = auth.userId
-let confirmResult: ((leave:boolean)=>void)|undefined
-const discard = ref(false)
 const signature = () => JSON.stringify({ nickname: form.nickname, city: form.city, bio: form.bio, method: form.method, avatar: avatar.value?.id || null })
 const dirty = computed(() => ready.value && signature() !== baseline.value)
+const { leaveOpen: discard, confirmBack, settleLeave: finishBack } = useFormLeave(
+  () => dirty.value,
+  () => busy.value || avatarBusy.value
+)
 async function reload() {
   const current = ++version
   if (!auth.signedIn) return
@@ -63,6 +67,7 @@ watch(
       return
     }
     draftOwner = auth.userId
+    finishBack(false)
     Object.assign(form, { nickname: '', city: '', bio: '', method: '' })
     avatar.value = null; avatarBusy.value = false
     ready.value = false
@@ -72,22 +77,16 @@ watch(
   },
   { flush: 'sync' }
 )
-function confirmBack():Promise<boolean> {
-  if (busy.value || avatarBusy.value) return Promise.resolve(false)
-  if (!dirty.value) return Promise.resolve(true)
-  discard.value = true
-  return new Promise(resolve => { confirmResult = resolve })
-}
-function finishBack(leave:boolean){confirmResult?.(leave);confirmResult=undefined}
-onBeforeUnmount(()=>{version++;finishBack(false)})
+onBeforeUnmount(() => { version++ })
 async function save() {
   if (!auth.requireLogin() || !ready.value || avatarBusy.value) return
   if (!form.nickname.trim()) {
     nicknameError.value='请填写昵称'
     await nextTick()
-    await revealControl('nickname',{nativeScope})
+    await revealField('nickname', { nativeScope })
     return
   }
+  let saved = false
   await run(async () => {
     const scope = auth.context
     await write('update_profile', {
@@ -99,26 +98,36 @@ async function save() {
     })
     if (scope !== auth.context) return
     baseline.value = signature()
-    returnToHomeTab('mine')
+    saved = true
   })
+  if (saved) returnToHomeTab('mine')
 }
 </script>
 <template>
-  <FishingShell title="编辑资料" back :confirm-back="confirmBack"
-    ><view class="fishing-content stack"
-      ><MobileSkeleton v-if="loading" label="正在读取资料…" />
-      <view v-if="auth.signedIn && ready" :key="auth.context" class="panel stack"
-        ><ProfileAvatarEditor v-model="avatar" :nickname="form.nickname" :disabled="busy" @busy="avatarBusy = $event" /><MobileField
+  <FishingShell title="编辑资料" back :confirm-back="confirmBack">
+    <view v-if="!auth.signedIn" class="fishing-content stack">
+      <FishingEmptyState icon="user" show-actions
+        :title="dirty ? '登录原账号继续编辑' : '登录后编辑资料'"
+        :description="dirty ? '未保存的修改仍保留在本页。' : '设置头像、昵称和简介，选择在个人主页展示的资料。'">
+        <MobileAction class="primary" @click="auth.requireLogin()">手机号登录</MobileAction>
+      </FishingEmptyState>
+    </view>
+    <view v-else class="fishing-content stack">
+      <MobileSkeleton v-if="loading && !ready" label="正在读取资料…" />
+      <template v-if="ready">
+        <ProfileAvatarEditor :key="auth.context" v-model="avatar" :nickname="form.nickname" :disabled="busy" @busy="avatarBusy = $event" />
+        <view class="panel stack mobile-stack-item" :key="'fields-' + auth.context">
+          <MobileField
           v-model="form.nickname"
           field="nickname"
           label="昵称"
+          placeholder="请输入昵称"
           :error="nicknameError"
           :disabled="busy"
           :maxlength="30"
           required /><MobileField
           field="profile-city"
           label="常驻城市"
-          hint="可选，保存后展示在个人主页。"
         ><FishingCityPicker v-model="form.city" field="profile-city" label="选择常驻城市" placeholder="选择城市（可选）" clearable :disabled="busy" /></MobileField><MobileMultiChoice
           v-model="form.method"
           field="method"
@@ -131,21 +140,22 @@ async function save() {
           v-model="form.bio"
           field="bio"
           label="一句话介绍自己"
+          placeholder="聊聊你的钓鱼经历（选填）"
           :disabled="busy"
           multiline
           :maxlength="200"
-          show-count /></view
-      ><text class="notice">这里只展示你愿意公开的资料。手机号不在个人主页显示。</text
-      ><text v-if="error" class="error" role="alert">{{ error }}</text
-      ><MobileAction v-if="auth.signedIn && !ready && !loading" class="secondary" @click="reload"
+          show-count />
+        </view>
+        <text class="muted mobile-stack-item">以上资料会在个人主页展示，手机号不会公开。</text>
+      </template>
+      <text v-if="error" class="error" role="alert">{{ error }}</text
+      ><MobileAction v-if="!ready && !loading" class="secondary" @click="reload"
         >重新读取资料</MobileAction
       >
-      <MobileAction v-if="auth.signedIn" class="primary" :disabled="busy || avatarBusy || !ready" @click="save">{{
+      <MobileAction class="primary" :disabled="busy || avatarBusy || !ready" @click="save">{{
         busy ? '正在保存…' : '保存资料'
-      }}</MobileAction
-      ><MobileAction v-else class="primary" @click="auth.requireLogin()"
-        >手机号登录</MobileAction
-      ></view
-    ><MobileConfirmDialog v-model="discard" title="放弃这次修改？" message="头像和资料的修改还没有保存。" confirm-text="放弃修改" cancel-text="继续编辑" @confirm="finishBack(true)" @cancel="finishBack(false)" /></FishingShell
-  >
+      }}</MobileAction>
+    </view>
+    <MobileConfirmDialog v-model="discard" title="放弃这次修改？" message="头像和资料的修改还没有保存。" confirm-text="放弃修改" cancel-text="继续编辑" @confirm="finishBack(true)" @cancel="finishBack(false)" />
+  </FishingShell>
 </template>

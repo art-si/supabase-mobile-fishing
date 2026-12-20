@@ -4,6 +4,7 @@ import { leaveDraftForUploadLogin, returnDraftUploads } from '@/services/draft-u
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
+import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import ContentEditState from '@/components/ContentEditState.vue'
 import SpotDeleteAction from '@/components/SpotDeleteAction.vue'
 import { useContentEdit } from '@/composables/useContentEdit'
@@ -96,7 +97,14 @@ function resumeDraftUploads() {
 }
 function syncPhotos() {
   draft.value.media = photos.value.flatMap((p) => (p.asset ? [p.asset] : []))
+  if (photos.value.every(p => p.asset && !p.busy && !p.error)) delete errors.value.media
 }
+watch(() => draft.value.observed_on, date => {
+  if (validDate(date)) delete errors.value.observed_on
+})
+watch(() => draft.value.water_type, type => {
+  if (waterTypeOptions.value.some(option => option.id === type)) delete errors.value.water_type
+})
 function releasePhotos() {
   photos.value.forEach((p) => p.release?.())
   photos.value = []
@@ -332,7 +340,7 @@ async function resolvePoint(
       locationLabel.value = ''
       locationError.value = cause instanceof ApiError ? errorText(cause)
         : cause instanceof Error && cause.message === '附近未找到水域，请在水域地图选点。' ? cause.message
-        : '附近水域或所在城市暂未确认，请重试或在水域地图选点。'
+        : '附近水域或所在城市暂未确认。'
     }
   } finally {
     if (current()) locating.value = false
@@ -367,9 +375,13 @@ async function submit() {
     errors.value.location = '请先确认实际钓位位置和所在城市，再保存。'
   if (prohibited.value) errors.value.location = '此位置已标记为禁钓，不能创建钓位。'
   if (!editor.editing.value && !waterTypeOptions.value.some(o => o.id === draft.value.water_type))
-    errors.value.location = '请选择可用的水域类型。'
+    errors.value.water_type = '请选择可用的水域类型。'
   if (errors.value.location) {
     void revealControl('spot-location-group')
+    return
+  }
+  if (errors.value.water_type) {
+    void revealControl('water-type')
     return
   }
   if (errors.value.media || errors.value.observed_on) {
@@ -419,45 +431,51 @@ async function submit() {
         @reload="loadEdit"
       />
       <template v-if="!editor.editing.value || editor.ready.value">
-        <view id="spot-location-group" class="panel stack" :class="{ 'mobile-stack-item': editor.editing.value }">
+        <view id="spot-location-group" tabindex="-1" class="panel stack spot-entry__location" :class="{ 'mobile-stack-item': editor.editing.value }">
           <view class="spot-entry__place">
-            <MobileIcon name="location" :size="22" class="spot-entry__pin" />
+            <view class="spot-entry__pin">
+              <MobileIcon name="location-fill" :size="21" color="var(--lake)" />
+            </view>
             <view class="stack stack--tight spot-entry__address" aria-live="polite">
-              <text class="name">{{
+              <text class="heading">{{
                 locating
                   ? '正在确认水域…'
                   : locationLabel || '选择钓位水域'
               }}</text>
               <text v-if="exactPoint" class="caption mobile-stack-item--tight">{{ draft.city }}</text>
-              <text v-else-if="editor.editing.value && draft.precision !== 'exact'" class="caption mobile-stack-item--tight"
+              <text v-else-if="!locating && editor.editing.value && draft.precision !== 'exact'" class="caption mobile-stack-item--tight"
                 >原记录未开放精确位置，请重新选点后保存。</text
               >
-              <text v-else class="caption mobile-stack-item--tight">定位附近水域，也可以在地图上点选水面。</text>
+              <text v-else-if="!locating && !locationError && !errors.location" class="caption mobile-stack-item--tight">在地图上选择水面，或定位附近水域。</text>
             </view>
           </view>
-          <MobileControlRow class="mobile-stack-item" :field-basis="136" :action-basis="136" :field-grow="1" :gap="8" stretch>
-            <MobileAction class="secondary" :disabled="busy" @click="select">{{
+          <text v-if="locationError || errors.location" class="mobile-stack-item"
+            :class="errors.location || prohibited ? 'error' : 'muted'" :role="errors.location || prohibited ? 'alert' : 'status'">{{
+            errors.location || locationError
+          }}</text>
+          <MobileControlRow class="mobile-stack-item spot-entry__actions" :field-basis="130" :action-basis="110" :field-grow="1" :gap="8" stretch>
+            <MobileAction :class="exactPoint && !prohibited ? 'secondary' : 'primary'" :disabled="busy" @click="select">{{
               exactPoint ? '更换水域' : '水域地图选点'
             }}</MobileAction>
             <template #action><MobileAction
-              class="text-action"
+              class="secondary spot-entry__relocate"
               :disabled="busy || locating"
               @click="locateCurrentPoint"
-              ><text class="spot-entry__relocate-label" :class="{ 'spot-entry__relocate-label--disabled': busy || locating }">{{ locating ? '正在定位…' : '重新定位' }}</text></MobileAction
+              ><MobileIcon name="locate" :size="17" color="var(--lake)" aria-hidden="true" />
+              <text class="spot-entry__relocate-label" :class="{ 'spot-entry__relocate-label--disabled': busy || locating }">{{ locating ? '正在定位…' : '重新定位' }}</text></MobileAction
             ></template>
           </MobileControlRow>
-          <text v-if="locationError || errors.location" class="error mobile-stack-item" role="alert">{{
-            errors.location || locationError
-          }}</text>
+        </view>
+        <view class="panel stack mobile-stack-item spot-entry__fields">
           <MobileField
-            class="mobile-stack-item" no-bottom-space
+            no-bottom-space
             v-model="draft.name"
             field="spot-name"
             label="钓位名称（选填）"
             :maxlength="60"
-            hint="留空时使用所选地点的名称。"
+            :placeholder="exactPoint && locationLabel ? locationLabel : '默认使用所选地点的名称'"
           />
-          <MobileField class="mobile-stack-item" no-bottom-space field="water-type" label="水域类型"
+          <MobileField class="mobile-stack-item" no-bottom-space field="water-type" label="水域类型" :error="errors.water_type"
             ><MobileSelect
               v-model="draft.water_type"
               :clearable="false"
@@ -479,6 +497,23 @@ async function submit() {
             <text v-if="draft.fishing_status === 'prohibited' && draft.audience === 'public' && draft.precision === 'exact'" class="caption mobile-stack-item--tight">
               保存后会在水域地图的这个位置显示禁钓图钉。
             </text>
+          </view>
+          <MobileField class="mobile-stack-item" no-bottom-space field="spot-audience" label="谁可以看"
+            ><MobileSelect
+              v-model="draft.audience"
+              :clearable="false"
+              field="spot-audience"
+              label="钓位分享范围"
+              placeholder="选择分享范围"
+              :options="audienceOptions"
+          /></MobileField>
+          <view class="spot-entry__privacy mobile-stack-item--tight" role="status">
+            <MobileIcon :name="draft.audience === 'public' ? 'globe' : 'lock'" :size="15" color="var(--reed)" />
+            <text class="caption spot-entry__privacy-label">{{
+              draft.audience === 'public'
+                ? draft.precision === 'exact' ? '将公开钓位的精确位置和填写的信息。' : '钓位信息对所有人可见。'
+                : '仅自己可见。'
+            }}</text>
           </view>
         </view>
         <view class="panel stack mobile-stack-item">
@@ -567,22 +602,6 @@ async function submit() {
             /></view>
           </view>
         </view>
-        <view class="panel stack mobile-stack-item">
-          <MobileField no-bottom-space field="spot-audience" label="谁可以看"
-            ><MobileSelect
-              v-model="draft.audience"
-              :clearable="false"
-              field="spot-audience"
-              label="钓位分享范围"
-              placeholder="选择分享范围"
-              :options="audienceOptions"
-          /></MobileField>
-          <text class="caption mobile-stack-item">{{
-            draft.audience === 'public'
-              ? '公开位置和钓位信息。'
-              : '仅自己可见。'
-          }}</text>
-        </view>
         <text v-if="error && !editor.conflict.value" class="error mobile-stack-item" role="alert">{{ error }}</text>
         <MobileAction
           class="primary mobile-stack-item"
@@ -601,36 +620,57 @@ async function submit() {
         <SpotDeleteAction v-if="editor.editing.value" class="mobile-stack-item" :id="draft.id" :owner="auth.userId" />
       </template>
     </view>
-    <view v-else class="fishing-content stack"
-      ><text class="notice">{{
-        owner
-          ? '原账号钓位草稿已隐藏。登录原账号后可继续编辑。'
-          : '登录后记录钓位，草稿只归属于你的账号。'
-      }}</text
-      ><MobileAction class="primary mobile-stack-item" @click="auth.requireLogin()">手机号登录</MobileAction></view
-    >
+    <view v-else class="fishing-content stack">
+      <FishingEmptyState icon="location" show-actions
+        :title="owner ? '草稿已保留' : '登录后记录钓位'"
+        :description="owner ? '原账号钓位草稿已隐藏。登录原账号后可继续编辑。' : '可以边写边存草稿，只有你能看到。'">
+        <MobileAction class="primary" @click="auth.requireLogin()">手机号登录</MobileAction>
+      </FishingEmptyState>
+    </view>
   </FishingShell>
 </template>
 <style scoped>
+/* #ifndef APP && VUE3-VAPOR */
+.spot-entry__location, .spot-entry__fields { gap: 12px; }
+.spot-entry__relocate.mobile-action.secondary { gap: 5px; }
+/* #endif */
 .spot-entry__place {
   display: flex;
   flex-direction: row;
-  align-items: flex-start;
+  align-items: center;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 12px;
+  /* #endif */
 }
+.spot-entry__privacy {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.spot-entry__privacy-label { flex: 1; min-width: 0; margin-left: 6px; }
+.spot-entry__relocate.mobile-action.secondary { padding-left: 8px; padding-right: 8px; }
 .spot-entry__relocate-label { color: var(--lake); font-size: var(--fishing-action-size, 14px); line-height: 1.45; }
 .spot-entry__relocate-label--disabled { color: var(--reed); }
 /* #ifdef APP && VUE3-VAPOR */
 .spot-entry__address { margin-left: 12px; }
+.spot-entry__relocate-label { margin-left: 5px; }
 .spot-entry__chevron { margin-left: 12px; }
 /* #endif */
 .spot-entry__pin {
-  color: var(--lake);
-  flex: 0 0 auto;
-  margin-top: 3px;
-  font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  background-color: var(--lake-soft);
+  border-radius: var(--fishing-control-radius, 14px);
 }
 .spot-entry__address {
+  flex: 1;
+  /* #ifndef APP && VUE3-VAPOR */
+  gap: 2px;
+  /* #endif */
   min-width: 0;
   overflow-wrap: anywhere;
 }

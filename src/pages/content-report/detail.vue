@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { optionLabel } from '@/services/dictionaries'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import FishingPhotos from '@/components/FishingPhotos.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
+import ReviewLogin from '@/components/ReviewLogin.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
+import { useReportExplanation } from '@/composables/useReportExplanation'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -29,11 +31,11 @@ const auth = useAuthStore(),
   loading = ref(false),
   error = ref(''),
   notice = ref('')
-const sheet = ref(false),
-  decision = ref<ContentReportDecision>('hide'),
+const sheet = ref(false)
+const { focus, focusExplanation, keyboardHeight, reportKeyboard } = useReportExplanation(sheet)
+const decision = ref<ContentReportDecision>('hide'),
   reason = ref(''),
   fieldError = ref(''),
-  focus = ref(false),
   saveError = ref(''),
   busy = ref(false),
   stale = ref(false),
@@ -59,7 +61,7 @@ function clear() {
   stale.value = false
 }
 async function load() {
-  if (!visible || !id.value || busy.value) return
+  if (!visible || !auth.signedIn || !id.value || busy.value) return
   const current = ++version
   item.value = null
   photosReady.value = false
@@ -68,6 +70,7 @@ async function load() {
   stale.value = false
   try {
     const result = await contentReports<ContentReportReview>('item', { id: id.value })
+    if (!result?.report?.id) throw new ApiError('NOT_FOUND', 404, 'NOT_FOUND')
     if (current === version) item.value = result
   } catch (e) {
     if (current === version) error.value = errorText(e)
@@ -80,7 +83,6 @@ function prepare(value: ContentReportDecision) {
   reason.value = ''
   fieldError.value = ''
   saveError.value = ''
-  focus.value = false
   requestId = createId()
   attempted = ''
   sheet.value = true
@@ -90,9 +92,7 @@ async function submit() {
   if (decision.value === 'dismiss' && item.value.content?.media.length && !photosReady.value) return
   if (!reason.value.trim()) {
     fieldError.value = '请填写处理说明，举报人会看到这段内容'
-    focus.value = false
-    await nextTick()
-    focus.value = true
+    await focusExplanation()
     return
   }
   const current = version,
@@ -187,6 +187,7 @@ onUnload(() => {
           >返回举报列表</MobileAction
         >
       </FishingEmptyState>
+      <ReviewLogin v-else-if="!auth.signedIn" />
       <MobileSkeleton v-else-if="loading" label="正在读取举报与最新内容…" />
       <MobileLoadError v-if="error" title="无法读取举报" :message="error" @retry="load()" />
       <template v-if="item">
@@ -196,21 +197,23 @@ onUnload(() => {
             ><text class="badge">{{ reportStatusLabels[item.report.status] }}</text
             ><text class="caption">{{ relativeTime(item.report.created_at) }}</text></view
           >
-          <text class="heading">{{ item.report.title || reportTypeLabels[item.report.type] }}</text>
-          <text class="caption">举报说明</text
-          ><text class="body report-text">{{ item.report.reason }}</text>
-          <template v-if="item.report.resolution"
-            ><text class="caption">处理说明</text
-            ><text class="body report-text">{{ item.report.resolution }}</text></template
-          >
+          <text class="heading mobile-stack-item--tight">{{ item.report.title || reportTypeLabels[item.report.type] }}</text>
+          <view class="stack stack--tight mobile-stack-item--tight">
+            <text class="muted">举报说明</text>
+            <text class="body report-text mobile-stack-item--tight">{{ item.report.reason }}</text>
+          </view>
+          <view v-if="item.report.resolution" class="notice stack stack--tight mobile-stack-item--tight">
+            <text class="name">处理说明</text>
+            <text class="body report-text mobile-stack-item--tight">{{ item.report.resolution }}</text>
+          </view>
         </view>
-        <text v-if="item.changed && item.report.status === 'pending'" class="notice"
+        <text v-if="item.changed && item.report.status === 'pending'" class="notice mobile-stack-item"
           >内容在举报后有过更新，请以当前版本重新核查。</text
         >
-        <view v-if="item.content" class="panel stack">
+        <view v-if="item.content" class="panel stack mobile-stack-item">
           <text class="caption">当前内容 · {{ reportTypeLabels[item.report.type] }}</text>
-          <text class="name">{{ item.content.author.nickname }}</text>
-          <text class="body report-text">{{ item.content.body }}</text>
+          <text class="name mobile-stack-item--tight">{{ item.content.author.nickname }}</text>
+          <text class="body report-text mobile-stack-item--tight">{{ item.content.body }}</text>
           <FishingPhotos
             v-if="item.content.media.length"
             :key="`${item.report.id}-${item.content_revision}`"
@@ -219,24 +222,25 @@ onUnload(() => {
             full
             @ready="photosReady = $event"
           />
-          <view v-for="(value, label) in item.content.details" :key="label"
+          <view v-for="(value, label) in item.content.details" :key="label" class="mobile-stack-item--tight"
             ><text v-if="value" class="caption">{{ label }}：{{ value }}</text></view
           >
         </view>
-        <text v-else-if="item.report.status === 'pending'" class="notice"
+        <text v-else-if="item.report.status === 'pending'" class="notice mobile-stack-item"
           >内容已删除或改为私密，不再读取原文。结案不会恢复内容。</text
         >
-        <text v-if="item.needs_other_reviewer && item.report.status === 'pending'" class="notice"
+        <text v-if="item.needs_other_reviewer && item.report.status === 'pending'" class="notice mobile-stack-item"
           >自己提交的举报或涉及自己的内容，请由另一位审核员处理。</text
         >
-        <view v-if="choices.length" class="stack stack--tight">
+        <view v-if="choices.length" class="stack stack--tight mobile-stack-item">
           <text v-if="item.content?.media.length && !photosReady" class="caption" role="status"
             >照片尚未全部读取，查看后才能决定不处理内容。</text
           >
           <MobileAction
-            v-for="choice in choices"
+            v-for="(choice, index) in choices"
             :key="choice"
             class="secondary"
+            :class="{ 'mobile-stack-item--tight': index > 0 }"
             :disabled="
               busy || (choice === 'dismiss' && Boolean(item.content?.media.length) && !photosReady)
             "
@@ -246,7 +250,7 @@ onUnload(() => {
         </view>
         <MobileAction
           v-if="item.report.status !== 'pending' && item.content && item.report.type !== 'profile'"
-          class="secondary"
+          class="secondary mobile-stack-item"
           @click="
             uni.navigateTo({
               url: `/pages/moderation/detail?type=${item.report.type}&id=${item.content.id}`
@@ -254,8 +258,8 @@ onUnload(() => {
           "
           >查看内容审核状态</MobileAction
         >
-        <text class="caption">不展示举报人身份；隐藏不会永久删除内容。</text>
-        <text v-if="item.report.status !== 'pending'" class="caption"
+        <text class="caption mobile-stack-item--tight">不展示举报人身份；隐藏不会永久删除内容。</text>
+        <text v-if="item.report.status !== 'pending'" class="caption mobile-stack-item--tight"
           >处理结果记录当时的决定，当前内容可能已被修正或重新审核。</text
         >
         <text v-if="item.report.type === 'profile'" class="caption"
@@ -266,6 +270,8 @@ onUnload(() => {
     <MobileBottomSheet
       v-if="item"
       v-model="sheet"
+      :keyboard-height="keyboardHeight"
+      :body-scroll-target="keyboardHeight > 0 ? 'report-resolution' : undefined"
       :title="decisionTitle(decision)"
       close-label="取消处理举报"
       :busy="busy"
@@ -286,6 +292,8 @@ onUnload(() => {
           :maxlength="500"
           :error="fieldError"
           :focus="focus"
+          :adjust-position="false"
+          @keyboard="reportKeyboard"
           required
           show-count
         />

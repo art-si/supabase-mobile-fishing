@@ -206,8 +206,10 @@ onBeforeUnmount(() => {
   transform: translate(-50%, -100%);
   pointer-events: none;
 }
+/* #ifndef APP && VUE3-VAPOR */
 .static-map-actions :deep(.mobile-action--disabled) {
   color: var(--reed);
   background: var(--inset);
 }
+/* #endif */
 </style>

@@ -8,7 +8,7 @@ import FishingShell from '@/components/FishingShell.vue'
 import FishMark from '@/components/FishMark.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileCheckbox from '@mobile-core/components/MobileCheckbox.vue'
-import { revealControl, nativeFieldOf, type ElementTarget } from '@mobile-core/form-focus'
+import { revealControl, nativeFieldOf, usePageFieldKeyboard, type ElementTarget } from '@mobile-core/form-focus'
 import { useAuthStore } from '@/stores/auth'
 import { config, backendReady } from '@/config'
 import { errorText, normalizePhone } from '@/domain/rules'
@@ -61,6 +61,9 @@ const credentialsSelected = ref(returning?.credentialsSelected ?? initialPasswor
 const showCredentials = computed(
   () => canPasswordLogin && (!operatorEntry.value || credentialsSelected.value)
 )
+const { adjustPosition, keyboardInset, fieldKeyboard } = usePageFieldKeyboard(() => showCredentials.value, {
+  group: { headingId: 'login-heading', startId: 'login-fields', endId: 'login-submit' }
+})
 const activity = ref<'' | 'send' | 'login' | 'other'>('')
 const busy = computed(() => Boolean(activity.value) || restoringMemory.value)
 const error = ref('')
@@ -326,7 +329,15 @@ async function finishPhoneLogin(started: number) {
       sessionNotice.value = '已登录，设备暂时无法记住登录方式。'
     }
     done()
-  } else uni.redirectTo({ url: '/pages/account/password?mode=set&from=login' })
+  } else {
+    uni.redirectTo({
+      url: '/pages/account/password?mode=set&from=login',
+      fail() {
+        if (active && started === pageVersion && auth.context === scope)
+          error.value = '密码设置页未能打开，请点「继续登录」重试。'
+      }
+    })
+  }
 }
 async function login() {
   if (busy.value || verifyRemaining.value || !showCredentials.value) return
@@ -393,16 +404,26 @@ function switchLoginMethod(credentials: boolean) {
   error.value = ''
   consentError.value = ''
 }
+let passwordIdentifier = ''
 function switchPassword() {
   if (busy.value || phoneLoginScope.value !== null || !canSendSms) return
   let identifier = phone.value
   // #ifdef H5
+  const keyboardSwitch = document.activeElement?.matches('.login-switch:focus-visible')
   identifier = nativeFieldOf(phoneControl.value)?.value ?? identifier
   // #endif
+  // Keep an email or fishing ID in this page only. A numeric keypad cannot edit it.
+  if (passwordMode.value && !/^[+\d\s-]*$/.test(identifier)) {
+    passwordIdentifier = identifier
+    identifier = ''
+  } else if (!passwordMode.value) {
+    if (!identifier.trim()) identifier = passwordIdentifier
+    passwordIdentifier = ''
+  }
   passwordMode.value = !passwordMode.value
   focusedField.value = ''
   consentError.value = ''
-  phone.value = !passwordMode.value && /^dy/i.test(identifier.trim()) ? '' : identifier
+  phone.value = identifier
   password.value = ''
   code.value = ''
   passwordError.value = ''
@@ -410,23 +431,22 @@ function switchPassword() {
   codeError.value = ''
   error.value = ''
   if (passwordMode.value) void restoreMemory()
+  // #ifdef H5
+  // The old switch unmounts. Keep keyboard users in the form without opening
+  // a software keyboard for touch users.
+  if (keyboardSwitch) void nextTick(() => {
+    if (active && !busy.value) nativeFieldOf(phoneControl.value)?.focus()
+  })
+  // #endif
 }
 </script>
 <template>
   <view class="login-page">
     <FishingShell title="" back narrow without-session-wait hide-session-notice>
       <view class="fishing-content login-content">
-        <view class="login-method-row">
-          <view class="login-brand">
-            <FishMark :size="40" />
-            <text class="login-brand-name">钓友集</text>
-          </view>
-          <MobileAction
-            v-if="showCredentials && canSendSms && phoneLoginScope === null"
-            class="text-action login-switch"
-            :disabled="busy"
-            @click="switchPassword"
-            >{{ passwordMode ? '使用短信验证码登录' : '使用密码登录' }}</MobileAction>
+        <view class="login-brand">
+          <FishMark :size="44" />
+          <text class="login-brand-name">钓友集</text>
         </view>
 
         <view v-if="!hasOnlineLogin" class="login-main login-unavailable">
@@ -440,21 +460,40 @@ function switchPassword() {
         </view>
 
         <view v-else class="login-main">
-          <view class="login-heading-group">
-            <text class="login-title" role="heading" aria-level="1">{{
+          <view id="login-heading" class="login-heading-group">
+            <view v-if="showCredentials && canSendSms && phoneLoginScope === null"
+              class="login-method-row" role="group" aria-label="登录方式">
+              <view v-if="!passwordMode" class="login-current">
+                <text class="login-method-title" role="heading" aria-level="1">手机号登录</text>
+              </view>
+              <MobileAction v-else class="login-switch" aria-label="使用短信验证码登录"
+                :disabled="busy" @click="switchPassword">
+                <text class="login-switch-label">手机号登录</text>
+              </MobileAction>
+              <view v-if="passwordMode" class="login-current">
+                <text class="login-method-title" role="heading" aria-level="1">密码登录</text>
+              </view>
+              <MobileAction v-else class="login-switch" aria-label="使用密码登录"
+                :disabled="busy" @click="switchPassword">
+                <text class="login-switch-label">密码登录</text>
+              </MobileAction>
+            </view>
+            <text v-else class="login-title" role="heading" aria-level="1">{{
               showCredentials ? (passwordMode ? '密码登录' : '手机号登录') : '使用本机号码登录'
             }}</text>
             <text class="login-description">{{
               sessionNotice && !auth.signedIn ? sessionNotice : showCredentials
                 ? passwordMode
-                  ? '用钓友号、手机号或已验证邮箱登录。'
-                  : '新手机号验证后自动注册。'
+                  ? canSendSms
+                    ? '新用户请用短信验证码注册。'
+                    : '支持钓友号、手机号或已验证邮箱。'
+                  : '新手机号验证后自动注册，下一步设置登录密码。'
                 : '授权后验证本机号码，首次登录自动注册。'
             }}</text>
           </view>
 
           <view class="login-form-stack">
-            <view v-if="showCredentials" class="login-fields">
+            <view v-if="showCredentials" id="login-fields" class="login-fields">
               <view class="login-identifier">
                 <MobileField
                   :key="passwordMode ? 'password-identifier' : 'sms-phone'"
@@ -469,6 +508,8 @@ function switchPassword() {
                   :disabled="busy || phoneLoginScope !== null"
                   :error="phoneError"
                   :focus="focusedField === 'phone'"
+                  :adjust-position="adjustPosition"
+                  @keyboard="fieldKeyboard($event, 'phone')"
                   @confirm="focusField(passwordMode ? 'login-password' : 'code')"
                   :show-required-mark="false"
                   surface
@@ -501,6 +542,8 @@ function switchPassword() {
                     :disabled="busy || phoneLoginScope !== null"
                     :error="codeError"
                     :focus="focusedField === 'code'"
+                    :adjust-position="adjustPosition"
+                    @keyboard="fieldKeyboard($event, 'code')"
                     :show-required-mark="false"
                     surface
                     no-bottom-space
@@ -539,6 +582,8 @@ function switchPassword() {
                   :disabled="busy"
                   :error="passwordError"
                   :focus="focusedField === 'login-password'"
+                  :adjust-position="adjustPosition"
+                  @keyboard="fieldKeyboard($event, 'login-password')"
                   :show-required-mark="false"
                   surface
                   no-bottom-space
@@ -561,7 +606,7 @@ function switchPassword() {
                     v-if="canSendSms"
                     class="text-action login-forgot"
                     :disabled="busy"
-                    @click="uni.navigateTo({ url: '/pages/account/password?mode=reset' })"
+                    @click="openLoginHelp('/pages/account/password?mode=reset')"
                     >忘记密码</MobileAction>
                 </view>
                 <text v-if="restoringMemory" class="caption login-field-status" role="status"
@@ -616,6 +661,7 @@ function switchPassword() {
             <text v-if="error" class="error login-submit-error" role="alert">{{ error }}</text>
             <MobileAction
               v-if="showCredentials"
+              id="login-submit"
               class="primary login-submit"
               :disabled="busy || verifyRemaining > 0"
               :loading="activity === 'login'"
@@ -630,9 +676,9 @@ function switchPassword() {
                       ? '继续登录'
                       : passwordMode
                         ? '登录'
-                        : '登录 / 注册'
+                        : '登录或注册'
               }}</text></MobileAction>
-            <text v-if="showCredentials" class="caption login-privacy-note">{{
+            <text v-if="showCredentials && (!passwordMode || !canSendSms)" class="caption login-privacy-note">{{
               canSendSms ? '手机号不会公开展示' : '短信注册和找回密码暂不可用。'
             }}</text>
             <MobileAction
@@ -666,6 +712,7 @@ function switchPassword() {
               >先逛逛</MobileAction>
             <MobileAction
               class="text-action login-support-link"
+              :disabled="busy"
               @click="openLoginHelp('/pages/contact/index')"
               >联系客服</MobileAction>
           </view>
@@ -684,12 +731,24 @@ function switchPassword() {
           </view>
         </view>
       </view>
+      <view v-if="keyboardInset" :style="{ height: keyboardInset + 'px', flexShrink: 0 }" aria-hidden="true" />
     </FishingShell>
   </view>
 </template>
 
 <style scoped>
 .login-content {
+  /* #ifdef H5 */
+  /* Uni H5 may derive rem from the viewport even without a font preference. */
+  --mobile-type-input: clamp(16px, 1rem, 24px);
+  --mobile-type-label: clamp(13px, 0.8125rem, 19.5px);
+  --fishing-input-size: var(--mobile-type-input);
+  --fishing-label-size: var(--mobile-type-label);
+  --fishing-name-size: clamp(14px, 0.875rem, 21px);
+  --fishing-action-size: var(--fishing-name-size);
+  --fishing-caption-size: clamp(12px, 0.75rem, 18px);
+  --mobile-auth-title-size: clamp(18px, 1.125rem, 27px);
+  /* #endif */
   /* #ifndef APP && VUE3-VAPOR */
   --tms-control-radius: var(--fishing-auth-control-radius);
   /* #endif */
@@ -697,30 +756,53 @@ function switchPassword() {
   flex-direction: column;
   width: 100%;
   padding-block: 4px 20px;
-  gap: 16px;
 }
 .login-method-row {
   display: flex;
   flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  align-items: stretch;
+  border-radius: 12px;
+  padding: 2px;
+  background-color: var(--paper);
+}
+.login-current,
+.login-switch.mobile-action {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   min-height: 48px;
-  /* #ifndef APP */
-  column-gap: 12px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+}
+.login-current { background-color: var(--lake-soft); }
+.login-method-title,
+.login-switch-label {
+  text-align: center;
+  font-size: var(--fishing-name-size, 14px);
+  /* #ifdef H5 */
+  font-size: clamp(14px, 0.875rem, 21px);
   /* #endif */
+  line-height: 1.4;
+}
+.login-method-title { color: var(--lake); font-weight: 600; }
+.login-switch-label {
+  color: var(--reed);
+  font-weight: 500;
 }
 .login-brand {
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  min-height: 40px;
 }
 .login-brand-name {
   color: var(--lake);
-  font-size: var(--fishing-name-size);
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: var(--mobile-auth-title-size, var(--mobile-type-title, 18px));
+  font-weight: 700;
+  line-height: 1.3;
   /* #ifndef APP */
   letter-spacing: 0.02em;
   /* #endif */
@@ -735,16 +817,13 @@ function switchPassword() {
   flex-direction: column;
   min-width: 0;
 }
-.login-main {
-  gap: 12px;
-}
+
 .login-heading-group {
-  gap: 6px;
-  margin-bottom: 8px;
+  text-align: center;
 }
 .login-title {
   color: var(--ink);
-  font-size: var(--mobile-type-title, 17px);
+  font-size: var(--mobile-auth-title-size, var(--mobile-type-title, 18px));
   font-weight: var(--fishing-title-weight);
   line-height: 1.3;
   /* #ifndef APP */
@@ -756,21 +835,18 @@ function switchPassword() {
   color: var(--reed);
   font-size: var(--fishing-name-size);
   line-height: 1.5;
+  text-align: center;
   overflow-wrap: anywhere;
 }
-.login-fields {
-  gap: 16px;
-}
+
 .login-form-stack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   min-width: 0;
 }
 .login-password-block {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   min-width: 0;
 }
 .login-password-options {
@@ -778,12 +854,10 @@ function switchPassword() {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 0 12px;
 }
 .login-code-block {
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 .login-code-label {
   color: var(--ink);
@@ -796,15 +870,8 @@ function switchPassword() {
   display: none;
 }
 /* #endif */
-.login-actions {
-  gap: 8px;
-}
+
 /* #ifndef APP */
-.login-method-row :deep(.login-switch) {
-  padding-inline: 0;
-  min-height: 48px;
-  font-weight: 600;
-}
 .login-actions :deep(.login-operator-switch) {
   align-self: center;
   min-inline-size: 160px;
@@ -817,14 +884,11 @@ function switchPassword() {
 .login-privacy-note {
   text-align: center;
 }
-.login-agreement {
-  gap: 4px;
-}
+
 .login-consent-row {
   display: flex;
   align-items: flex-start;
   flex-wrap: wrap;
-  gap: 0 8px;
   min-width: 0;
 }
 .login-consent-copy {
@@ -833,26 +897,39 @@ function switchPassword() {
   flex-wrap: wrap;
   min-width: 0;
   min-height: 48px;
-  gap: 0 8px;
 }
 .login-legal-links,
 .login-support-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0 8px;
   min-width: 0;
 }
-.login-support {
-  gap: 16px;
-}
+
 .login-support-actions,
 .login-legal-links--standalone {
   justify-content: center;
 }
-.login-support-actions {
-  gap: 0 24px;
-}
+
+/* #ifndef APP && VUE3-VAPOR */
+.login-content { gap: 14px; }
+.login-brand { gap: 8px; }
+.login-main { gap: 12px; }
+.login-heading-group { gap: 8px; }
+.login-fields { gap: 14px; }
+.login-form-stack { gap: 8px; }
+.login-password-block { gap: 4px; }
+.login-password-options { gap: 0 12px; }
+.login-code-block { gap: 6px; }
+.login-actions { gap: 8px; }
+.login-agreement { gap: 4px; }
+.login-consent-row { gap: 0 8px; }
+.login-consent-copy { gap: 0 8px; }
+.login-legal-links,
+.login-support-actions { gap: 0 8px; }
+.login-support { gap: 8px; }
+.login-support-actions { gap: 0 24px; }
+/* #endif */
 /* #ifndef APP */
 .login-content :deep(.mobile-action) {
   white-space: normal;
@@ -873,8 +950,10 @@ function switchPassword() {
 }
 @media (max-height: 500px) {
   .login-content {
-    padding-top: 8px;
+    padding-top: 0;
+    gap: 12px;
   }
+  .login-brand { min-height: 36px; }
 }
 /* #endif */
 /* #ifdef H5 || MP-WEIXIN || APP && VUE3-VAPOR */
@@ -889,14 +968,13 @@ function switchPassword() {
   padding-top: 4px;
   padding-bottom: 20px;
 }
-.login-method-row { margin-bottom: 16px; }
-.login-brand { margin-right: 12px; }
-.login-brand-name { margin-left: 8px; font-size: var(--mobile-type-name, 14px); font-weight: 600; letter-spacing: .32px; }
-.login-heading-group { margin-bottom: 20px; }
-.login-title { font-size: var(--mobile-type-title, 17px); font-weight: 600; letter-spacing: -.5px; }
-.login-description { margin-top: 6px; font-size: var(--mobile-type-name, 14px); }
+.login-brand { margin-bottom: 14px; }
+.login-brand-name { margin-left: 8px; font-size: var(--mobile-auth-title-size, 18px); font-weight: 700; }
+.login-heading-group { margin-bottom: 12px; }
+.login-title { font-size: var(--mobile-auth-title-size, 18px); font-weight: 600; letter-spacing: -.5px; }
+.login-description { margin-top: 8px; font-size: var(--mobile-type-name, 14px); }
 .login-password-options { flex-direction: row; }
-.login-identifier { margin-bottom: 16px; }
+.login-identifier { margin-bottom: 14px; }
 .login-password-options { margin-top: 4px; }
 .login-forgot { margin-left: auto; min-height: var(--tms-control-height, 48px); padding-left: 0; padding-right: 0; }
 .login-code-label { margin-bottom: 6px; font-size: var(--mobile-type-label, 13px); }
@@ -919,12 +997,12 @@ function switchPassword() {
 .login-submit-error { margin-bottom: 8px; }
 .caption { color: var(--reed); font-size: var(--mobile-type-label, 13px); line-height: 1.45; }
 .error { color: var(--danger); font-size: var(--mobile-type-caption, 12px); line-height: 1.45; }
-.login-switch { min-height: 48px; padding-left: 0; padding-right: 0; }
+.login-switch { flex: 1; align-items: center; justify-content: center; min-height: 48px; padding-left: 0; padding-right: 0; }
 .login-operator-switch { align-self: center; min-width: 160px; margin-top: 8px; }
 .login-submit { min-height: var(--tms-control-height, 48px); border-radius: 12px; background-color: var(--lake); }
 .login-submit__label { color: var(--on-lake); font-size: var(--fishing-action-size, 14px); font-weight: 650; line-height: 1.45; }
 .login-privacy-note { margin-top: 8px; font-size: var(--mobile-type-label, 13px); }
-.login-support { margin-top: 16px; }
+.login-support { margin-top: 14px; }
 .login-support-link { margin-left: 24px; }
 /* #endif */
 </style>

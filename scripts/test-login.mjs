@@ -23,9 +23,9 @@ const currentUnavailable =
 const passwordOnly =
   profile === 'password' ||
   (profile === 'current' && !currentUnavailable && currentFlags.VITE_PHONE_AUTH_ENABLED !== 'true')
-const output = resolve('artifacts/login-review/redesign', profile)
+const output = resolve(process.env.UI_OUTPUT_DIR || 'artifacts/login-review/redesign', profile)
 const buildDirectory = `dist/test/login-${profile}`
-const root = resolve(buildDirectory)
+const root = resolve(process.argv.includes('--skip-build') && process.env.H5_BUILD_DIR || buildDirectory)
 const authHost = 'jupuypvmgjpnpntfetqv.supabase.co'
 const fixturePhone = '13800000000'
 const normalizedPhone = '+86' + fixturePhone
@@ -38,6 +38,7 @@ if (!process.argv.includes('--skip-build')) {
     VITE_SUPABASE_URL: 'https://' + authHost,
     VITE_SUPABASE_KEY: placeholderKey,
     VITE_PHONE_AUTH_ENABLED: profile === 'active' ? 'true' : 'false',
+    VITE_EMAIL_CHANGE_OTP: process.env.VITE_EMAIL_CHANGE_OTP === 'false' ? 'false' : 'true',
     VITE_AUTH_CAPTCHA_ENABLED: 'false',
     VITE_OPERATOR_PHONE_ENABLED: 'false',
     VITE_AMAP_KEY: '',
@@ -299,7 +300,7 @@ async function overflow(page, name) {
 async function loginTypeFloor(page, name) {
   const values = await page
     .locator(
-      '.login-title, .login-description, .login-content input, .login-content .primary, .login-content .secondary'
+      '.login-title, .login-method-title, .login-description, .login-content input, .login-content .primary, .login-content .secondary'
     )
     .evaluateAll((nodes) =>
       nodes.map((el) => ({
@@ -585,6 +586,43 @@ try {
       assert.ok((await page.locator('.login-brand').boundingBox()).y < 140)
       await shot(page, 'expired-session-login-375')
     })
+    await check('switch-identifiers-without-carrying-secrets', async ({ page, state }) => {
+      const switchToPassword = page.getByRole('button', { name: '使用密码登录', exact: true })
+      const switchToSms = page.getByRole('button', { name: '使用短信验证码登录', exact: true })
+      const account = page.getByRole('textbox', { name: '登录账号' })
+      const password = page.locator('input[aria-label="登录密码"]')
+      await page.setViewportSize({ width: 320, height: 740 })
+      await page.addStyleTag({ content: 'html { font-size: 24px !important; }' })
+      await fill(page)
+      await switchToPassword.press('Enter')
+      await poll(() => account.evaluate(el => el === document.activeElement),
+        'keyboard login switch should focus the replacement account field')
+      const brand = await page.locator('.login-brand').boundingBox()
+      const toggle = await switchToSms.boundingBox()
+      const selected = await page.locator('.login-current').boundingBox()
+      assert.ok(brand.y + brand.height <= toggle.y && Math.abs(selected.y - toggle.y) < 2 &&
+        Math.abs(selected.width - toggle.width) < 2 && toggle.x + toggle.width <= selected.x + 1,
+        'both login modes must align below the brand at 320px with large text')
+      await shot(page, 'login-password-large-320')
+      assert.equal(await account.inputValue(), fixturePhone)
+      assert.equal(await page.getByText('手机号不会公开展示').count(), 0)
+      for (const value of ['test@example.invalid', 'DY000000000001']) {
+        await account.fill(value)
+        await password.fill('test-only-password')
+        await switchToSms.click()
+        assert.equal(await phone(page).inputValue(), '')
+        assert.equal(await code(page).inputValue(), '')
+        await switchToPassword.click()
+        assert.equal(await account.inputValue(), value)
+        assert.equal(await password.inputValue(), '')
+      }
+      await switchToSms.click()
+      await phone(page).fill(fixturePhone)
+      await switchToPassword.click()
+      assert.equal(await account.inputValue(), fixturePhone)
+      assert.equal(await consent(page).getAttribute('aria-checked'), 'true')
+      assert.equal(state.requests.length, 0)
+    })
     await check('password-login-without-location', async ({ page, state }) => {
       await page.getByRole('button', { name: '使用密码登录', exact: true }).click()
       await page.getByRole('textbox', { name: '登录账号' }).fill(fixturePhone)
@@ -654,7 +692,7 @@ try {
       await shot(page, 'login-dark-375')
       await page.setViewportSize({ width: 320, height: 740 })
       await page.waitForTimeout(200)
-      const title = page.locator('.login-title')
+      const title = page.locator('.login-method-title, .login-title')
       const baseline = await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
       const textStyle = await page.addStyleTag({ content: 'html { font-size: 24px !important; }' })
       await page.waitForFunction(
@@ -662,7 +700,7 @@ try {
       )
       await overflow(page, 'login-dark-large-320')
       const values = await page
-        .locator('.login-title, .mobile-field__label, .text-action, .primary')
+        .locator('.login-method-title, .login-title, .mobile-field__label, .text-action, .primary')
         .evaluateAll((nodes) =>
           nodes.map((el) => ({
             text: el.textContent.trim(),

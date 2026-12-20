@@ -2,6 +2,7 @@
 import { ref, shallowRef, watch } from 'vue'
 import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
+import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import AccountPhoneVerification from '@/components/AccountPhoneVerification.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import { accountIdentity, createAccountSecurityFlow } from '@/services/account-security'
@@ -56,6 +57,7 @@ async function open() {
   busy.value = false
   try {
     await hydrateSession()
+    if (current !== version || !auth.signedIn) return
     const identity = await accountIdentity()
     if (current !== version) return
     oldPhone.value = identity.phone
@@ -126,7 +128,13 @@ function restart() {
 </script>
 <template>
   <FishingShell title="更换手机号" back narrow :confirm-back="async () => !busy">
-    <view class="fishing-content account-content">
+    <view v-if="!auth.signedIn" class="fishing-content stack">
+      <FishingEmptyState icon="shield" show-actions title="登录后更换手机号"
+        description="先验证原手机号，再绑定新号码。记录和收藏都会保留。">
+        <MobileAction class="primary" @click="auth.requireLogin()">手机号登录</MobileAction>
+      </FishingEmptyState>
+    </view>
+    <view v-else class="fishing-content account-content">
       <text v-if="loading" class="caption account-section account-caption" role="status">正在读取手机号…</text>
       <template v-else-if="step === 3">
         <view class="account-heading account-section" role="status"

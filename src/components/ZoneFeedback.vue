@@ -9,8 +9,8 @@ import { zoneFeedback } from '@/services/zones'
 import type { Zone, ZoneFeedback } from '@/domain/zones'
 import { errorText } from '@/domain/rules'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
-const props = defineProps<{ zone: Zone }>()
-const emit = defineEmits<{ change: [zone: Zone]; refresh: [] }>()
+const props = defineProps<{ zone: Zone; inSheet?: boolean }>()
+const emit = defineEmits<{ change: [zone: Zone]; refresh: []; keyboard: [height: number] }>()
 const auth = useAuthStore(),
   state = ref<ZoneFeedback | null>(null),
   busy = ref(false),
@@ -19,6 +19,9 @@ const auth = useAuthStore(),
   stale = ref(false),
   note = ref(''),
   expanded = ref(false)
+watch(expanded, visible => {
+  if (!visible && props.inSheet) emit('keyboard', 0)
+})
 let requestVersion = 0
 async function load() {
   const current = ++requestVersion
@@ -122,7 +125,9 @@ async function vote(choice: 'can_fish' | 'cannot_fish') {
       <MobileField
         v-if="expanded"
         v-model="note"
-        :field="`zone-feedback-${zone.source}-${zone.id}`"
+        :field="inSheet ? 'zone-sheet-feedback' : `zone-feedback-${zone.source}-${zone.id}`"
+        :adjust-position="!inSheet"
+        @keyboard="inSheet && emit('keyboard', expanded ? $event : 0)"
         label="补充依据"
         multiline
         :maxlength="500"

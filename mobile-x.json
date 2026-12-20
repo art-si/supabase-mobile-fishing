@@ -1,4 +1,5 @@
 {
+  "nativeGlass": true,
   "harmonyLocation": true,
   "harmonySystemText": true,
   "harmonyServices": true,

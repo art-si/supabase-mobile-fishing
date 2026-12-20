@@ -1,4 +1,4 @@
-import type { Audience, ContentStatus, Media, Profile } from './models'
+import type { Audience, ContentStatus, Media, Post, Profile } from './models'
 export type ReviewType = 'post' | 'spot' | 'comment'
 export type ReviewDecision = 'published' | 'rejected' | 'hidden'
 export interface ReviewCursor {
@@ -38,6 +38,18 @@ export const reviewLabels = {
   hidden: '暂时隐藏',
   deleted: '已删除'
 }
+
+// Spot discussions and legacy comment responses omit status for visible rows.
+export function isPublished(status?: ContentStatus) {
+  return status === undefined || status === 'published'
+}
+
+export function postReviewLabel(post: Pick<Post, 'status' | 'content_update'>) {
+  if (!isPublished(post.status)) return reviewLabels[post.status]
+  if (post.content_update) return post.content_update.status === 'pending' ? '修改待审核' : '修改未通过审核'
+  return ''
+}
+
 export const decisionLabels: Record<ReviewDecision, string> = {
   published: '通过审核',
   rejected: '退回内容',

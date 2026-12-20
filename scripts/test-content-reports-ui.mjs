@@ -129,6 +129,10 @@ async function setup(user) {
         }
       })
     if (request.method() === 'OPTIONS') return reply({})
+    if (url.pathname === '/rest/v1/rpc/fishing_dictionaries' && request.method() === 'POST') {
+      assert.deepEqual(request.postDataJSON(), {})
+      return reply([])
+    }
     if (url.pathname.startsWith('/storage/v1/object/sign/')) {
       if (request.method() === 'POST')
         return photoAvailable
@@ -237,6 +241,15 @@ try {
   const guest = await setup()
   await guest.go('/pages/content-report/index')
   await visible(guest.page, '登录后查看举报进度')
+  for (const path of [`/pages/content-report/detail?id=${reportId}`, `/pages/moderation/detail?type=post&id=${postId}`]) {
+    await guest.go(path)
+    await visible(guest.page, '仅审核员可访问')
+    assert.equal(await button(guest.page, '重试').count(), 0)
+    await button(guest.page, '登录').click()
+    await guest.page.waitForURL(url => url.hash.includes('/pages/login/index'))
+    await guest.page.goBack()
+    await visible(guest.page, '仅审核员可访问')
+  }
   assert.equal(calls.length, 0)
   await guest.context.close()
   pass('guest report history is gated without service requests')
@@ -294,6 +307,9 @@ try {
   allowed = true
   await button(p, '刷新列表').click()
   await visible(p, report.title)
+  const before = calls.filter(c=>c.action==='queue').length
+  await button(p, '待处理').click()
+  assert.equal(calls.filter(c=>c.action==='queue').length,before)
   await snapshot(p, 'review-queue-375')
   await button(p, `处理举报：${report.title}`).click()
   await visible(p, post.body)

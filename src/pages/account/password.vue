@@ -37,6 +37,13 @@ const flow = shallowRef<ReturnType<typeof createAccountSecurityFlow>>()
 let verifiedOwner = '',
   savingPassword = false
 let alive = true
+watch(password, () => {
+  if (passwordError.value) passwordError.value = passwordIssue(password.value)
+  if (password.value === confirmation.value) confirmationError.value = ''
+})
+watch(confirmation, () => {
+  if (password.value === confirmation.value) confirmationError.value = ''
+})
 watch(
   () => auth.context,
   () => {
@@ -212,7 +219,7 @@ function done() {
             step === 1
               ? '验证已绑定的手机号后，即可设置新密码。'
               : fromLogin
-                ? '手机号已注册成功。设置密码后，下次可直接使用账号或手机号登录。'
+                ? '手机号已验证。设置后，下次可用钓友号或手机号和密码登录。'
                 : '设置后可用手机号和密码登录，无需每次获取短信。'
           }}</text></view
         >

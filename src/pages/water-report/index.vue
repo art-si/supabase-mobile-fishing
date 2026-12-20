@@ -22,6 +22,10 @@ import { revealControl } from '@mobile-core/form-focus'
 import { preserveMediaPickerPage, resumeMediaPickerPage } from '@mobile-core/media-picker-session'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import ReportRecords from '@/components/ReportRecords.vue'
+// #ifdef H5
+import WaterCasePanel from './WaterCasePanel.vue'
+import { waterCaseSource } from '@/domain/water-case'
+// #endif
 import { useListRefresh } from '@/composables/useListRefresh'
 import type { MediaUploadEntry } from '@mobile-core/media-upload'
 import {
@@ -39,8 +43,10 @@ import { useDraftOwner } from '@/composables/useDraftOwner'
 import { useMutation } from '@/composables/useMutation'
 import { sessionScope, assertSession } from '@/services/session'
 import { read, write } from '@/services/repository'
+import { ApiError } from '@/services/http'
 import { photoUploadRecovery, uploadPhoto, uploadVideo, resolvePhotos } from '@/services/media'
 import { canLocateReport,locateReport,describeReportLocation, type ReportLocation } from '@/platforms/report-location'
+import { readEntryPermission } from '@/platforms/entry-location'
 import { errorText, createId, validCoordinates } from '@/domain/rules'
 import { unknownErrorMessage } from '@/domain/user-errors'
 import { pickMap, consumeSelection } from '@/platforms/map-navigation'
@@ -135,6 +141,7 @@ function canFillCurrentRegion(){
 }
 function resumeCurrentLocation(){
  if(!mounted || !prepared || !active.value || locating.value || tab.value!=='publish' || id.value || editing.value)return
+ if(!available.value && !publicDirectoryOpen.value)return
  const fill=canFillCurrentRegion()
  if(currentRegion.value && fill && !validCoordinates(draft.value.longitude,draft.value.latitude)){
   applying=true;Object.assign(draft.value,currentRegion.value);applying=false
@@ -142,6 +149,10 @@ function resumeCurrentLocation(){
  }
  if(!currentRegion.value || fill)void currentLocation(fill)
 }
+watch(publicDirectoryOpen, open => {
+  if(open) resumeCurrentLocation()
+  else if(!available.value) cancelLocation()
+})
 watch(draft,()=>{if(!applying)edited=true}, {deep:true,flush:'sync'})
 watch(()=>[draft.value.province,draft.value.city,draft.value.district],(_next,previous)=>{
  if(applying || !previous[0] || !previous[1] || !validCoordinates(draft.value.longitude,draft.value.latitude))return
@@ -237,12 +248,19 @@ async function prepareDraft(){
 }
 async function currentLocation(fillDraft=false){
  if(!canLocateReport || locating.value)return
- locationAttempted=true
  const current=++locationVersion,scope=sessionScope.value,locationOwner=auth.userId,draftId=draft.value.id,version=formVersion
  const point=fillDraft && canFillCurrentRegion() && validCoordinates(draft.value.longitude,draft.value.latitude)
   ? [draft.value.longitude!,draft.value.latitude!] as [number,number] : undefined
  locating.value=true;locationMessage.value='';locationError.value=''
  try{
+  // Only the region picker's “当前位置” action may open a permission dialog.
+  const permission = await readEntryPermission()
+  if(current!==locationVersion || !active.value || version!==formVersion || tab.value!=='publish')return
+  if(permission!=='granted'){
+   if(permission==='denied')locationMessage.value='暂未获取当前位置，请选择事发地区。'
+   return
+  }
+  locationAttempted=true
   const value=await locateReport()
   if(current!==locationVersion || (scope!==sessionScope.value && Boolean(locationOwner || auth.userId)) || !active.value)return
   rememberCurrentLocation(value)
@@ -298,9 +316,12 @@ async function loadReport() {
   await reportRead.run(async () => {
     try {
       const value = await read<WaterReport>('water_reports', { id: target })
+      if (!value?.id || value.id !== target) throw new ApiError('NOT_FOUND', 404, 'NOT_FOUND')
       if (current()) report.value = value
     } catch (failure) {
-      if (current()) throw failure
+      if (!current()) return
+      if (failure instanceof ApiError && [401, 403, 404].includes(failure.status)) report.value = null
+      throw failure
     }
   })
 }
@@ -439,14 +460,17 @@ async function save() {
 }
 async function selectTab(value:string){
  if(value===tab.value||busy.value||recordsBusy.value||uploader.value?.uploading||uploader.value?.choosing)return
- if(value==='records' && tab.value==='publish')rememberUnfinishedMedia()
+ if(value==='records' && tab.value==='publish'){
+  rememberUnfinishedMedia()
+  if(locating.value)cancelLocation()
+ }
  if(value==='records' && editing.value){await cancelEdit();return}
  tab.value=value;copyOpen.value=false;error.value='';reportRead.error.value=''
  if(value==='publish' && !editing.value && (id.value || !initialized)){
   id.value='';report.value=null;initialized=false;photos.value=[]
   await prepareDraft()
   if(!edited && currentPosition.value)void currentLocation(true)
- }
+ }else if(value==='publish')resumeCurrentLocation()
  if(value==='records'){report.value=null;id.value='';recordsVersion.value++}
 }
 function viewReport(value:WaterReport){report.value=value;id.value=value.id;tab.value='records';reportRead.error.value='';uni.pageScrollTo({scrollTop:0,duration:0})}
@@ -467,8 +491,9 @@ async function editReport(value:WaterReport){
 async function cancelEdit(){
  if(busy.value||uploader.value?.uploading||uploader.value?.choosing)return
  rememberUnfinishedMedia()
+ tab.value='records'
  editing.value=null;editConflict.value=false;initialized=false;id.value='';report.value=null;photos.value=[];errors.value={};error.value=''
- await prepareDraft();tab.value='records';recordsVersion.value++
+ await prepareDraft();recordsVersion.value++
 }
 async function reloadEdit(){
  const target=editing.value
@@ -529,13 +554,20 @@ function copyMaterial() {
           </template>
         </MobileActionPair>
         <view class="panel stack mobile-stack-item">
-          <text class="heading">到官方渠道完成上报</text>
+          <view class="row">
+            <view class="fishing-menu__icon"><MobileIcon name="organization" :size="19" tone="accent" /></view>
+            <text class="heading grow">到官方渠道完成上报</text>
+          </view>
           <text class="body mobile-stack-item">材料已存入「我的上报记录」。选择机构后，请在电话中说明情况，或按官方入口要求提交材料。</text>
           <MobileAction id="report-choose-agency" class="primary mobile-stack-item" aria-haspopup="dialog" @click="agencyPickerOpen = true">选择举报机构</MobileAction>
           <MobileAction class="secondary mobile-stack-item" @click="copyOpen = true">复制文字材料</MobileAction>
           <text v-if="copied" class="notice mobile-stack-item" role="status">{{ copied }}</text>
           <text v-if="contactDirectory?.recordFeedback" class="notice mobile-stack-item" role="status">{{ contactDirectory.recordFeedback }}</text>
         </view>
+        <!-- #ifdef H5 -->
+        <WaterCasePanel v-if="active" :key="`${auth.context}-${report.id}-${report.revision}`"
+          :source="waterCaseSource(report)" class="mobile-stack-item" @reload="loadReport" />
+        <!-- #endif -->
         <view class="panel stack mobile-stack-item">
           <text class="heading">上报材料</text>
           <text class="name mobile-stack-item">{{
@@ -672,8 +704,13 @@ function copyMaterial() {
       </template>
       <view v-else-if="tab==='publish' && !available" class="stack mobile-stack-item">
         <view class="panel stack">
-          <text class="heading">向主管部门举报</text>
-          <text class="body mobile-stack-item">按事发地查询，无需登录。</text>
+          <view class="report-choice">
+            <view class="fishing-menu__icon"><MobileIcon name="organization" :size="19" tone="accent" /></view>
+            <view class="report-choice__copy">
+              <text class="heading">向主管部门举报</text>
+              <text class="muted">按事发地查询，无需登录。</text>
+            </view>
+          </view>
           <MobileAction class="primary mobile-stack-item" block aria-controls="report-public-directory"
             :aria-expanded="publicDirectoryOpen" @click="publicDirectoryOpen = !publicDirectoryOpen">{{ publicDirectoryOpen ? '收起举报渠道' : '查看举报渠道' }}</MobileAction>
         </view>
@@ -695,8 +732,13 @@ function copyMaterial() {
           />
         </view>
         <view class="panel stack mobile-stack-item">
-          <text class="name">整理私密材料</text>
-          <text class="caption mobile-stack-item">图片、视频和现场记录仅自己可见，不会自动提交。</text>
+          <view class="report-choice">
+            <view class="fishing-menu__icon"><MobileIcon name="lock" :size="19" tone="accent" /></view>
+            <view class="report-choice__copy">
+              <text class="heading">整理私密材料</text>
+              <text class="muted">图片、视频和现场记录仅自己可见，不会自动提交。</text>
+            </view>
+          </view>
           <MobileAction class="secondary mobile-stack-item" block @click="auth.requireLogin()">登录后保存材料</MobileAction>
         </view>
       </view>
@@ -715,6 +757,19 @@ function copyMaterial() {
 </template>
 
 <style scoped>
+.report-choice {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+}
+.report-choice__copy {
+  display: flex;
+  flex-direction: column;
+  margin-left: 12px;
+  flex: 1;
+  min-width: 0;
+}
+.report-choice__copy .muted { margin-top: 4px; }
 .report-notice {
   flex-direction: row;
   background: var(--lake-soft);
@@ -741,7 +796,9 @@ function copyMaterial() {
   display: flex;
   flex-direction: column;
   flex: 1;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 2px;
+  /* #endif */
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -761,9 +818,8 @@ function copyMaterial() {
   /* #endif */
 }
 /* #ifdef APP && VUE3-VAPOR */
-.report-notice { gap: 0; }
 .report-notice__icon { flex-shrink: 0; margin-right: 8px; margin-top: 2px; }
-.report-notice__copy { gap: 0; color: var(--reed); }
+.report-notice__copy { color: var(--reed); }
 .report-notice__body { color: var(--reed); margin-top: 2px; }
 /* #endif */
 </style>

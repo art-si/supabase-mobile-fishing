@@ -7,8 +7,8 @@ import ZoneFeedback from './ZoneFeedback.vue'
 import type { Zone } from '@/domain/zones'
 import { safeSourceUrl, zoneSourceLabel, zoneStatus } from '@/domain/zones'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
-const props = defineProps<{ zone: Zone; personal?: boolean }>()
-defineEmits<{ feedback: [zone: Zone]; refresh: [] }>()
+const props = defineProps<{ zone: Zone; personal?: boolean; inSheet?: boolean }>()
+defineEmits<{ feedback: [zone: Zone]; refresh: []; keyboard: [height: number] }>()
 const location = computed(() => {
   const text = props.zone.location_label?.trim()
   return text && !props.zone.title.includes(text) ? text : ''
@@ -32,24 +32,24 @@ function openSpot() {
   <view class="zone-info">
     <view class="zone-info__place">
       <text class="zone-info__title" role="heading" aria-level="3">{{ zone.title }}</text>
-      <text v-if="location" class="caption">{{ location }}</text>
-      <view class="zone-info__meta">
-        <text class="badge">{{ zoneSourceLabel(zone) }}</text>
-        <text v-if="attribution" class="caption">{{ attribution }}</text>
+      <text v-if="location" class="caption mobile-stack-item--tight">{{ location }}</text>
+      <view class="zone-info__meta mobile-stack-item--tight">
+        <text class="badge zone-info__source">{{ zoneSourceLabel(zone) }}</text>
+        <text v-if="attribution" class="caption zone-info__source">{{ attribution }}</text>
         <text v-if="personal" class="caption">{{ zoneStatus[zone.status] }}</text>
       </view>
     </view>
-    <text v-if="zone.description" class="body zone-description">{{ zone.description }}</text>
+    <text v-if="zone.description" class="body zone-description mobile-stack-item">{{ zone.description }}</text>
     <view v-if="zone.boundary_note || zone.water_attribution || (!zone.boundary && zone.source !== 'spot')"
-      class="zone-info__boundary">
-      <text v-if="zone.boundary_note" class="caption">{{ zone.boundary_note }}</text>
-      <text v-if="zone.water_attribution" class="caption">水面边界：{{ zone.water_attribution }}</text>
+      class="zone-info__boundary mobile-stack-item">
+      <text v-if="zone.boundary_note" class="caption zone-info__note">{{ zone.boundary_note }}</text>
+      <text v-if="zone.water_attribution" class="caption zone-info__note">水面边界：{{ zone.water_attribution }}</text>
       <text v-if="!zone.boundary && zone.source !== 'spot'" class="caption">旧记录未提供水域边界，暂不绘制围栏。</text>
     </view>
-    <text v-if="zone.review_note" class="notice">处理说明：{{ zone.review_note }}</text>
+    <text v-if="zone.review_note" class="notice mobile-stack-item">处理说明：{{ zone.review_note }}</text>
     <MobileAction
       v-if="zone.spot_id"
-      class="secondary zone-info__spot-action"
+      class="secondary zone-info__spot-action mobile-stack-item"
       @click="openSpot"
       ><text>查看上报钓位</text><MobileIcon name="chevron" :size="16" aria-hidden="true" /></MobileAction>
     <MobileAction
@@ -73,6 +73,8 @@ function openSpot() {
     <ZoneFeedback
       v-if="(zone.source === 'official' || zone.source === 'community') && zone.status === 'published' && zone.boundary"
       :zone="zone"
+      :in-sheet="inSheet"
+      @keyboard="$emit('keyboard', $event)"
       @change="$emit('feedback', $event)"
       @refresh="$emit('refresh')"
     />
@@ -86,6 +88,7 @@ function openSpot() {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* #ifndef APP && VUE3-VAPOR */
 .zone-info {
   gap: 12px;
 }
@@ -95,6 +98,7 @@ function openSpot() {
 .zone-info__boundary {
   gap: 4px;
 }
+/* #endif */
 .zone-info__title {
   color: var(--ink);
   font-size: var(--mobile-type-subtitle, 16px);
@@ -106,7 +110,9 @@ function openSpot() {
   display: flex;
   align-items: flex-start;
   flex-wrap: wrap;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 4px 8px;
+  /* #endif */
   min-width: 0;
 }
 .zone-description {
@@ -114,4 +120,9 @@ function openSpot() {
   overflow-wrap: anywhere;
   line-height: 1.55;
 }
+/* #ifdef APP && VUE3-VAPOR */
+.zone-info__meta { flex-direction: row; }
+.zone-info__source { margin-right: 8px; }
+.zone-info__note { margin-bottom: 4px; }
+/* #endif */
 </style>

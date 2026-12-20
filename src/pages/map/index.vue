@@ -37,6 +37,8 @@ import { returnMapSelection, type SelectedPlace } from '@/platforms/map-navigati
 import { placeSelection, waterSelection } from '@/domain/map'
 import type { EntryLocation } from '@/platforms/entry-location'
 // #ifdef H5
+import { config } from '@/config'
+import { readEntryPermission } from '@/platforms/entry-location'
 import { entryPosition } from '@/services/entry-location'
 import { useMapPlaceSearch } from './useMapPlaceSearch'
 import {
@@ -242,6 +244,10 @@ function openZonesList() {
   zonePanel.value?.openList()
 }
 function editSearch(value: string) {
+  if (!focusedPlace.value && query.value.trim() === value.trim()) {
+    query.value = value
+    return
+  }
   focusedPlace.value = ''
   query.value = value
   interacted()
@@ -352,6 +358,20 @@ function mapFailed(cause: unknown) {
   locationHint.value = ''
   focusedPlace.value = ''
   waterAttribution.value = ''
+  // #ifdef H5
+  if (!config.amapKey) {
+    error.value = '当前版本未启用互动地图。'
+    return
+  }
+  if (navigator.onLine === false) {
+    error.value = '网络已断开，请联网后重新加载。'
+    return
+  }
+  if (cause instanceof Error && cause.message === '地图加载超时，请重新加载。') {
+    error.value = '地图加载超时，请重新加载。'
+    return
+  }
+  // #endif
   const message = errorText(cause)
   error.value =
     message === unknownErrorMessage ? '地图服务暂时没有响应，请检查网络后重试。' : message
@@ -538,6 +558,12 @@ async function position(initial?: EntryLocation | null) {
   locating.value = true
   locationHint.value = ''
   try {
+    // Opening the map passes the cached fix or null. Only the locate button
+    // calls without an argument and may ask the user for a new permission.
+    if (initial === null) {
+      const permission = await readEntryPermission().catch(() => 'unavailable')
+      if (!current() || permission !== 'granted') return
+    }
     const { point, accuracyM } = initial
       ? { point: [initial.longitude, initial.latitude] as MapPoint, accuracyM: initial.accuracyM }
       : await locate()
@@ -771,14 +797,15 @@ function confirm() {
       >
         <template #search>
           <view ref="searchStack" class="map-search-stack">
-            <WaterMapUnavailable v-if="error && !loading" :message="error" :signed-in="auth.signedIn" @retry="init" @static-search="openStaticSearch" />
+            <WaterMapUnavailable v-if="error && !loading" :message="error" :signed-in="auth.signedIn"
+              :retryable="!!config.amapKey" @retry="init" @static-search="openStaticSearch" />
             <template v-else>
               <MobileSearch
                 :key="auth.context"
                 :model-value="focusedPlace || query"
                 name="map-search"
                 label="搜索高德地点"
-                placeholder="城市或水域"
+                :placeholder="placePick ? '搜索地点或地标' : '搜索城市或水域'"
                 action-label=""
                 :live="!focusedPlace"
                 :auto-select-first="!focusedPlace && allowAutoPreview"
@@ -787,7 +814,7 @@ function confirm() {
                 :suggestions="suggestions"
                 :suggestion-status="searchLoading ? '' : searchHint"
                 :loading="loading || searchLoading || locating || locationHint === waterLookupHint"
-                loading-label="正在查找城市或水域"
+                :loading-label="loading ? '正在加载地图' : locating ? '正在定位' : locationHint === waterLookupHint ? waterLookupHint : '正在查找地点'"
                 :disabled="!mapReady"
                 @update:model-value="editSearch"
                 @search="search($event)"
@@ -795,8 +822,16 @@ function confirm() {
                 @preview="previewPlace"
                 @dismiss="dismissSearch"
               />
-              <text v-if="searchError" class="map-status" role="alert">{{ searchError }}</text>
+              <view v-if="searchError" class="map-status map-status--error" role="alert">
+                <text class="map-status__message">{{ searchError }}</text>
+                <MobileAction v-if="(focusedPlace || query).trim()" class="text-action" @click="search(focusedPlace || query, false, true)">重试</MobileAction>
+              </view>
               <text v-else-if="locationHint && locationHint !== waterLookupHint" class="map-status" role="status">{{ locationHint }}</text>
+              <view v-if="zonePanel?.loadFailed && !searchError && !searchLoading && !results.length"
+                class="zone-error map-status map-status--error" role="status">
+                <text class="map-status__message">禁钓区域未加载</text>
+                <MobileAction class="text-action" aria-label="重试加载禁钓区域" @click="zonePanel?.retry()">重试</MobileAction>
+              </view>
               <text class="map-place-announcement" role="status">{{ focusedPlace }}</text>
             </template>
           </view>
@@ -855,6 +890,7 @@ function confirm() {
   </FishingShell>
 </template>
 <style scoped>
+/* #ifdef H5 */
 .map-stage {
   position: relative;
   flex: 1 0 220px;
@@ -924,11 +960,9 @@ function confirm() {
 }
 .map-stage :deep(.water-map-drag-pin) { display: flex; align-items: flex-start; justify-content: center; width: 48px; height: 56px; padding-top: 6px; box-sizing: border-box; cursor: grab; touch-action: none; }
 .map-stage :deep(.water-map-drag-pin:active) { cursor: grabbing; }
-/* #ifdef H5 */
 .map-water-credit a {
   color: inherit;
 }
-/* #endif */
 .map-place-announcement {
   position: absolute;
   clip-path: inset(50%);
@@ -940,12 +974,14 @@ function confirm() {
 .map-status {
   display: block;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--fishing-control-radius, 14px);
   background: var(--paper);
   color: var(--ink);
   font-size: var(--fishing-label-size);
   overflow-wrap: anywhere;
 }
+.map-status--error { display: flex; align-items: center; gap: 8px; padding-block: 4px; }
+.map-status__message { flex: 1; min-width: 0; }
 .map-stage--failed :deep(.mobile-map__canvas) {
   opacity: 0;
   visibility: hidden;
@@ -957,4 +993,5 @@ function confirm() {
 .map-stage--failed .map-search-stack {
   height: 100%;
 }
+/* #endif */
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FishingEmptyState from './FishingEmptyState.vue'
 import { optionLabel } from '@/services/dictionaries'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onHide } from '@dcloudio/uni-app'
@@ -80,15 +81,15 @@ async function remove(){
 </script>
 <template>
   <view class="stack report-records">
-    <text class="caption">仅你可见。可查看、编辑和删除；官方受理情况以官方渠道回复为准。</text>
-    <template v-if="!auth.userId">
-      <text class="notice">登录后查看你私密保存的上报记录。</text>
+    <FishingEmptyState v-if="!auth.userId" icon="shield" show-actions
+      title="登录后查看上报记录" description="你保存的图片、视频和现场记录仅自己可见。">
       <MobileAction class="primary" @click="auth.requireLogin()">手机号登录</MobileAction>
-    </template>
+    </FishingEmptyState>
     <template v-else>
-      <MobileLoadError v-if="error" title="上报记录暂未更新" :message="error" @retry="refresh" />
-      <MobileSkeleton v-if="loading && !data.items.length" label="正在读取上报记录…" />
-      <MobileLoadingStatus v-else-if="loading" label="正在更新上报记录…" />
+      <text class="caption">仅你可见。可查看、编辑和删除。受理情况以官方渠道回复为准。</text>
+      <MobileLoadError v-if="error" class="mobile-stack-item" title="上报记录暂未更新" :message="error" @retry="refresh" />
+      <MobileSkeleton v-if="loading && !data.items.length" class="mobile-stack-item" row="text" label="正在读取上报记录…" />
+      <MobileLoadingStatus v-else-if="loading" class="mobile-stack-item" label="正在更新上报记录…" />
       <view v-for="item in data.items" :key="item.id" class="panel stack report-records__item mobile-stack-item">
         <MobileAction class="report-records__content" aria-label="查看详情" :aria-describedby="'report-place-' + item.id"
           :disabled="mutation.busy.value" @click="emit('open',item)">
@@ -111,8 +112,8 @@ async function remove(){
         </MobileActionPair>
       </view>
       <template v-if="!loading && !error && !data.items.length">
-        <text class="notice">还没有保存的上报记录。</text>
-        <MobileAction class="secondary" @click="emit('create')">记录水域线索</MobileAction>
+        <text class="notice mobile-stack-item--tight">还没有保存的上报记录。</text>
+        <MobileAction class="secondary mobile-stack-item--tight" @click="emit('create')">记录水域线索</MobileAction>
       </template>
       <MobileListFooter :loading="more.busy.value" :error="more.error.value"
         :can-load-more="!!data.next && !loading && !error && !mutation.busy.value"
@@ -120,7 +121,7 @@ async function remove(){
         loading-label="正在加载更多上报记录…" @more="loadMore" />
       <text v-if="storageNotice" class="notice" role="status">{{ storageNotice }}</text>
     </template>
-    <MobileConfirmDialog v-model="confirm" title="删除这份材料？" message="将删除应用内的文字、位置和附件访问权限，无法恢复。已发送给官方的材料或下载副本不会删除。" confirm-text="删除材料"
+    <MobileConfirmDialog v-model="confirm" title="删除这份材料？" message="将删除材料并关闭附件访问，无法恢复。已提交的线索会从平台处理列表移除，处理记录会保留。已发送给官方的材料或下载副本不会删除。" confirm-text="删除材料"
       busy-text="正在删除…" keep-open-on-confirm :busy="mutation.busy.value" @confirm="remove">
       <text v-if="mutation.error.value" class="error" role="alert">{{ mutation.error.value === unknownErrorMessage ? '暂未确认删除结果，可再次尝试。' : mutation.error.value }}</text>
     </MobileConfirmDialog>

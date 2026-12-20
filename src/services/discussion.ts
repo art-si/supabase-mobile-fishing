@@ -1,4 +1,4 @@
-import type { CommentPage } from '@/domain/models'
+import type { Comment, CommentPage } from '@/domain/models'
 import type { CommentAttempt } from '@/domain/comments'
 import { read, write } from './repository'
 import { sessionRequest } from './session'
@@ -7,9 +7,10 @@ import {
   type SpotCommunitySummary, type SpotDiscussion
 } from './spot-community'
 
-export type DiscussionItem = SpotDiscussion & { status?: 'published' | 'hidden' }
+export type DiscussionItem = SpotDiscussion & { status?: Comment['status'] }
 export interface CommentAccess {
   enabled: boolean
+  review?: boolean
   read: boolean
   write: boolean
   reply: boolean

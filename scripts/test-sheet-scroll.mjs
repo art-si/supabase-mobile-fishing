@@ -36,7 +36,9 @@ await context.route('**/*', route => {
   if (url.origin !== 'https://jupuypvmgjpnpntfetqv.supabase.co') return route.abort()
   if (route.request().method() === 'POST') {
     const { action, payload } = route.request().postDataJSON() || {}
-    if (path.endsWith('/fishing_comments_enabled')) return route.fulfill({ json: true })
+    if (path.endsWith('/fishing_comment_access')) return route.fulfill({
+      json: { enabled: true, read: true, write: true, reply: true }
+    })
     if (path.endsWith('/fishing_read') && action === 'spot') return route.fulfill({ json: spot })
     if (path.endsWith('/fishing_read') && action === 'discussion_likes') {
       return route.fulfill({ json: payload.cursor ? { items: likes.slice(18), next: null } : { items: likes.slice(0, 18), next: likes[17].id } })

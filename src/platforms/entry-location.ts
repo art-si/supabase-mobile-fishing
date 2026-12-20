@@ -67,7 +67,7 @@ export function releaseEntryPermissionListener() {
 }
 
 export async function readEntryPermission(
-  onChanged: (state: PermissionState) => void
+  onChanged?: (state: PermissionState) => void
 ): Promise<EntryPermission> {
   // #ifdef H5
   if (Capacitor.isNativePlatform()) {
@@ -83,6 +83,8 @@ export async function readEntryPermission(
   const permission = await navigator.permissions
     ?.query({ name: 'geolocation' })
     .catch(() => undefined)
+  // A one-off check on another page must leave the nearby list subscribed.
+  if (!onChanged) return permission?.state ?? 'unknown'
   releaseEntryPermissionListener()
   if (!permission) return 'unknown'
   observedPermission = permission

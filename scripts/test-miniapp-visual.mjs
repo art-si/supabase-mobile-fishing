@@ -1,19 +1,16 @@
 // Run against the actual WeChat simulator. Screenshots are evidence for manual
 // review, not an automatic claim that the UI or real-device flows passed.
+import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 const value = (key, fallback) => {
   const index = process.argv.indexOf(key)
   return index < 0 ? fallback : process.argv[index + 1]
 }
-const sdkRoot = resolve(value('--sdk-root', 'artifacts/miniapp-tools'))
-const require = createRequire(resolve(sdkRoot, 'package.json'))
-const automator = require('miniprogram-automator')
 const output = resolve(value('--output', 'artifacts/miniapp-acceptance/pages'))
 const detail = (path, id) => id ? `${path}?id=${encodeURIComponent(id)}` : path
-const client = await automator.connect({ wsEndpoint: value('--endpoint', 'ws://127.0.0.1:9422') })
 const routes = [
   ['feed', '/pages/home/index'],
   ['spots', '/pages/home/index?tab=spots'],
@@ -22,7 +19,9 @@ const routes = [
   ['login', '/pages/login/index'],
   ['security', '/pages/account/security'],
   ['password', '/pages/account/password'],
+  ['password-set', '/pages/account/password?mode=set'],
   ['phone', '/pages/account/phone'],
+  ['email', '/pages/account/email'],
   ['connections', '/pages/account/connections'],
   ['settings', '/pages/settings/index'],
   ['privacy', '/pages/settings/legal?type=privacy'],
@@ -39,6 +38,7 @@ const routes = [
   ['map-marks', '/pages/map/marks'],
   ['map-bridge', '/pages/map/bridge'],
   ['notifications', '/pages/notifications/index'],
+  ['notification-settings', '/pages/notifications/index?settings=1'],
   ['person', detail('/pages/people/detail', process.env.FISHING_VISUAL_PERSON_ID)],
   ['library', '/pages/mine/library?type=posts'],
   ['saved', '/pages/mine/library?type=saved'],
@@ -56,6 +56,23 @@ const routes = [
   ['water-report-detail', detail('/pages/water-report/index', process.env.FISHING_VISUAL_WATER_REPORT_ID)]
 ]
 const selected = value('--only', '').split(',').filter(Boolean)
+const manifest = JSON.parse(await readFile(new URL('../src/pages.json', import.meta.url), 'utf8'))
+const registered = [
+  ...manifest.pages.map(page => '/' + page.path),
+  ...manifest.subPackages.flatMap(pkg => pkg.pages.map(page => '/' + pkg.root + '/' + page.path))
+]
+const names = new Set(routes.map(([name]) => name))
+assert.equal(names.size, routes.length, 'Duplicate screenshot names')
+assert.deepEqual([...new Set(routes.map(([, url]) => url.split('?')[0]))].sort(), registered.sort())
+for (const name of selected) assert.ok(names.has(name), 'Unknown screenshot name ' + name)
+if (process.argv.includes('--check-routes')) {
+  console.log(`Registered ${registered.length} pages, ${routes.length} visual cases. No simulator connected.`)
+  process.exit(0)
+}
+const sdkRoot = resolve(value('--sdk-root', 'artifacts/miniapp-tools'))
+const require = createRequire(resolve(sdkRoot, 'package.json'))
+const automator = require('miniprogram-automator')
+const client = await automator.connect({ wsEndpoint: value('--endpoint', 'ws://127.0.0.1:9422') })
 const destinations = {
   'map-bridge': '/pages/map/index',
   'spot-discover': '/pages/home/index?tab=spots',
@@ -103,8 +120,9 @@ try {
       // A successfully opened route can still contain only its loading skeleton.
       // Wait for rendered async content before recording visual evidence.
       const loadingDeadline = Date.now() + 15000
+      let loading = true
       while (Date.now() < loadingDeadline) {
-        const loading = await client.evaluate(() => {
+        loading = await client.evaluate(() => {
           const seen = new Set()
           function visit(vm) {
             if (!vm || seen.has(vm)) return false
@@ -116,12 +134,14 @@ try {
         if (!loading) break
         await pause(500)
       }
+      if (loading) throw new Error('Skeleton still visible after 15s')
       // glass-easel's document proxy reports only the viewport through the
       // legacy SDK Page.size(). Use WeChat's own selector API for long pages.
       const viewport = await client.evaluate(() => new Promise((done) => {
         wx.createSelectorQuery().selectViewport().scrollOffset().exec((items) => done(items[0]))
       }))
       const size = { width: viewport.scrollWidth, height: viewport.scrollHeight }
+      assert.ok(size.width > 0 && size.width <= info.windowWidth + 1, 'Page width must fit the viewport')
       const screens = []
       const maximum = Math.max(0, size.height - info.windowHeight)
       const positions = [0]

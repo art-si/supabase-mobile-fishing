@@ -135,7 +135,7 @@ export async function waterReportContract({
   await button('获取验证码').click()
   await page.getByText(/^验证码已发送/).waitFor()
   await fill('短信验证码', '123456')
-  await button('登录 / 注册').click()
+  await button('登录或注册').click()
   await page.waitForURL((u) => !u.hash.startsWith('#/pages/login'))
   await go('/pages/water-report/index')
   await page.locator('#report-region').click()

@@ -39,6 +39,7 @@ const blockedRequests = []
 let failLikes = false, commentsEnabled = false
 let photoSignatures = 0, denyPhotoSignature = false
 let heldPhotoSignature
+let pendingAccess, pendingLikes, pendingPreference
 const expiredPhotoTokens = new Set()
 const expireFirstPhotoToken = new Set()
 const photoTokens = new Map()
@@ -60,7 +61,12 @@ try {
       ['GET', 'HEAD'].includes(route.request().method()))) return route.continue()
     if (url.origin !== 'https://jupuypvmgjpnpntfetqv.supabase.co') return route.abort()
     const path = url.pathname
-    if (path.endsWith('/fishing_comments_enabled')) return route.fulfill({ json: commentsEnabled })
+    if (path.endsWith('/fishing_comment_access')) {
+      await pendingAccess?.promise
+      return route.fulfill({
+        json: { enabled: true, read: true, write: commentsEnabled, reply: commentsEnabled }
+      })
+    }
     if (path.endsWith('/media-upload') || (path.includes('/rpc/fishing_') && ['comment', 'delete_comment'].includes(route.request().postDataJSON()?.action))) {
       blockedRequests.push(path)
       return route.abort()
@@ -88,6 +94,7 @@ try {
       if (action === 'post') return route.fulfill({json:{post,comments:[first],comments_next:null}})
       if (action === 'comments') return route.fulfill({json:{items:[first],total:1,next:null}})
       if (action === 'discussion_likes') {
+        await pendingLikes?.promise
         if (failLikes) return route.fulfill({status:503,json:{message:'fixture outage'}})
         const roster=payload.target==='post:'+post.id ? postLikers : likers
         return route.fulfill({json:payload.cursor ? {items:roster.slice(18),next:null} :
@@ -96,6 +103,10 @@ try {
     }
     if (path.endsWith('/fishing_notifications')) {
       const { action }=route.request().postDataJSON()
+      if (action === 'set_preference') {
+        await pendingPreference.promise
+        return route.fulfill({ json: { likes: false, comments: true } })
+      }
       const notification={id:'1',kind:'like',category:'interaction',created_at:first.created_at,read:false,available:true,
         actor:owner,title:owner.nickname+'赞了你的动态',preview:post.title,target:{type:'post',id:post.id}}
       return route.fulfill({json:action==='preferences' ? {likes:true,comments:true} : {items:[notification],summary:{interaction:1,system:0},next:null}})
@@ -115,8 +126,52 @@ try {
   page = await context.newPage()
   page.on('pageerror', error => errors.push(error.message))
   page.setDefaultTimeout(12000)
+  async function openWithSlowComments(label) {
+    // Hold the real permission request until the normally transient sheet has been measured.
+    pendingAccess = Promise.withResolvers()
+    const opening = openInteractionSheet(page)
+    const list = page.getByRole('dialog', { name: '评论', exact: true }).locator('.discussion-list')
+    const measurements = []
+    try {
+      await list.locator('.mobile-skeleton__avatar').waitFor()
+      for (const [width, height, dark, scale] of [[375, 812, false, 16], [320, 740, true, 32]]) {
+        await page.setViewportSize({ width, height })
+        await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' })
+        await setH5TextScale(page, scale)
+        await page.waitForTimeout(160)
+        measurements.push(await list.evaluate(el => {
+          const bounds = selector => el.querySelector(selector).getBoundingClientRect()
+          const avatar = bounds('.mobile-skeleton__avatar')
+          const text = bounds('.mobile-skeleton__line')
+          const last = [...el.querySelectorAll('.mobile-skeleton__line, .discussion-loading__line')].at(-1).getBoundingClientRect()
+          return {
+            width: innerWidth, avatar: avatar.width, gap: text.left - avatar.right,
+            top: avatar.top - bounds('.discussion-list__context').bottom,
+            bottom: el.getBoundingClientRect().bottom - last.bottom,
+            indent: last.left - text.left, overflow: el.scrollWidth - el.clientWidth,
+            emptyFooter: !!el.closest('[role="dialog"]')?.querySelector('.mobile-sheet__footer')
+          }
+        }))
+        await page.screenshot({ path: output + '/loading-' + label + '-' + width + '.png' })
+      }
+    } finally {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await page.emulateMedia({ colorScheme: 'light' })
+      await setH5TextScale(page, 16)
+      pendingAccess.resolve()
+      pendingAccess = undefined
+      await opening
+    }
+    console.log('loading', label, JSON.stringify(measurements))
+    for (const m of measurements) {
+      assert.ok(m.top >= 12 && m.bottom >= 12, 'comment skeleton clears both dividers')
+      assert.ok(m.avatar === 36 && m.gap >= 10 && Math.abs(m.indent) < 1, 'placeholder aligns with the real comment column')
+      assert.ok(m.overflow <= 1 && !m.emptyFooter, 'no overflow or empty composer while reading permissions')
+    }
+    return opening
+  }
   await page.goto(base + '/#/pages/spot/detail?id=' + spot.id)
-  const { sheet, dismiss, enabled } = await openInteractionSheet(page)
+  const { sheet, dismiss, enabled } = await openWithSlowComments('spot')
   assert.equal(enabled, false)
   await sheet.getByText(spot.name, { exact: true }).waitFor()
   const alignmentIssues = []
@@ -150,7 +205,7 @@ try {
     assert.ok(await sheet.evaluate(el => el.scrollWidth <= el.clientWidth+1), label + ': no likes overflow')
     await page.screenshot({ path: output + '/likes-' + label + '.png' })
     await sheet.getByRole('button', { name: /^评论/ }).click()
-    await sheet.getByText('评论和回复已关闭', { exact: true }).waitFor()
+    await sheet.getByText('当前仅可查看评论', { exact: true }).waitFor()
   }
   await dismiss()
   await page.setViewportSize({ width: 375, height: 812 })
@@ -278,7 +333,7 @@ try {
   await setH5TextScale(page, 16)
   failLikes=true
   await page.goto(base+'/#/pages/post/detail?id='+post.id)
-  const { sheet: feed, dismiss: dismissPost } = await openInteractionSheet(page)
+  const { sheet: feed, dismiss: dismissPost } = await openWithSlowComments('post')
   await feed.getByText(first.body, {exact:true}).waitFor()
   assert.equal(await feed.getByRole('button', { name: /^回复/ }).count(), 0, 'existing comments stay read-only')
   await feed.getByRole('button', { name: /^点赞/ }).click()
@@ -286,7 +341,22 @@ try {
   await retryLikes.waitFor()
   assert.ok((await retryLikes.boundingBox()).height >= 44, 'retry remains a full touch target')
   failLikes=false
-  await retryLikes.click()
+  pendingLikes = Promise.withResolvers()
+  try {
+    await retryLikes.click()
+    const placeholders = feed.locator('.discussion-likes__list .mobile-skeleton__icon')
+    const avatar = placeholders.first()
+    await avatar.waitFor()
+    assert.equal(await placeholders.count(), Math.min(postLikers.length, 8))
+    assert.ok(await avatar.evaluate(el => {
+      const rect = el.getBoundingClientRect()
+      const list = el.closest('.discussion-likes__list').getBoundingClientRect()
+      return rect.top - list.top >= 12 && rect.width === 36 && parseFloat(getComputedStyle(el).borderRadius) >= 18
+    }), 'likes keep a round avatar and clear the sheet header')
+    await page.screenshot({ path: output + '/loading-likes.png' })
+  } finally {
+    pendingLikes.resolve()
+  }
   await aligned(feed)
   const rosterScroll=feed.locator('.mobile-sheet__body .uni-scroll-view-scrollbar-hidden')
   await rosterScroll.evaluate(el=>{el.scrollTop=el.scrollHeight})
@@ -308,6 +378,20 @@ try {
   const preferences = page.getByRole('dialog', { name: '通知设置', exact: true })
   await preferences.getByText('点赞提醒', { exact: true }).waitFor()
   assert.equal(await preferences.getByRole('button', { name: /评论与回复/ }).getAttribute('aria-pressed'), 'true')
+  const toggle = preferences.getByRole('button', { name: '点赞提醒', exact: true })
+  const panelHeight = () => preferences.evaluate(panel => panel.offsetHeight)
+  const initialHeight = await panelHeight()
+  pendingPreference = Promise.withResolvers()
+  try {
+    await toggle.click()
+    await toggle.getByText('保存中', { exact: true }).waitFor()
+    assert.equal(await preferences.locator('.mobile-skeleton').count(), 0)
+    assert.equal(await panelHeight(), initialHeight, 'saving a preference must not resize the sheet')
+    await page.screenshot({ path: output + '/saving-preference.png' })
+  } finally {
+    pendingPreference.resolve()
+  }
+  await toggle.getByText('已关闭', { exact: true }).waitFor()
   await page.keyboard.press('Escape')
   await preferences.waitFor({ state: 'hidden' })
   await page.goto(base + '/#/pages/home/index?tab=spots')

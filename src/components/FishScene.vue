@@ -9,13 +9,13 @@ withDefaults(defineProps<{ social?: boolean; place?: boolean }>(), { social: fal
     :class="{ 'fish-scene--social': social, 'fish-scene--place': place }"
     aria-hidden="true"
   >
-    <view class="fish-scene__fish"><FishMark :size="social ? 58 : 76" /></view>
+    <view class="fish-scene__fish" :class="{ 'fish-scene__fish--social': social, 'fish-scene__fish--place': place }"><FishMark :size="social ? 58 : 76" /></view>
     <view v-if="social" class="fish-scene__friend"><FishMark :size="42" /></view>
     <view class="fish-scene__ripple" />
     <view class="fish-scene__ripple fish-scene__ripple--far" />
-    <view class="fish-scene__bubble" />
-    <view class="fish-scene__bubble fish-scene__bubble--small" />
-    <view v-if="place" class="fish-scene__float" />
+    <view class="fish-scene__bubble" :class="{ 'fish-scene__bubble--social': social }" />
+    <view class="fish-scene__bubble fish-scene__bubble--small" :class="{ 'fish-scene__bubble--friend': social }" />
+    <view v-if="place" class="fish-scene__float"><view class="fish-scene__line" /></view>
   </view>
 </template>
 <style scoped>
@@ -72,17 +72,17 @@ withDefaults(defineProps<{ social?: boolean; place?: boolean }>(), { social: fal
   transform: scaleX(-1);
   opacity: 0.65;
 }
-.fish-scene--social .fish-scene__fish {
+.fish-scene__fish--social {
   left: 4px;
   top: 18px;
 }
-.fish-scene--social .fish-scene__bubble {
+.fish-scene__bubble--social {
   right: 48px;
 }
-.fish-scene--social .fish-scene__bubble--small {
+.fish-scene__bubble--friend {
   right: 39px;
 }
-.fish-scene--place .fish-scene__fish {
+.fish-scene__fish--place {
   left: 12px;
 }
 .fish-scene__float {
@@ -94,8 +94,7 @@ withDefaults(defineProps<{ social?: boolean; place?: boolean }>(), { social: fal
   border-radius: 3px;
   background: var(--float);
 }
-.fish-scene__float::before {
-  content: '';
+.fish-scene__line {
   position: absolute;
   width: 1px;
   height: 16px;

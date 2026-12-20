@@ -35,13 +35,22 @@ export async function accountIdentity() {
   return { id: owner, phone: normalizePhone(user.phone) }
 }
 
-type AccountEmail = { id?: string; email?: string; email_confirmed_at?: string; new_email?: string }
+type AccountEmail = {
+  id?: string
+  email?: string
+  email_confirmed_at?: string
+  new_email?: string
+  email_change_sent_at?: string
+}
+function pendingEmail(user: AccountEmail) {
+  return (user.new_email || (!user.email_confirmed_at && user.email) || '').trim().toLowerCase()
+}
 export async function emailIdentity() {
   const owner = session.value?.user.id
   const user = await sessionRequest<AccountEmail>('/auth/v1/user')
   if (!owner || user.id !== owner) throw new ApiError('账号已切换，请重新登录', 401, 'SESSION_CHANGED')
   const email = user.email_confirmed_at ? user.email || '' : ''
-  return { email, pending: user.new_email || (!email ? user.email || '' : '') }
+  return { email, pending: pendingEmail(user), sentAt: Date.parse(user.email_change_sent_at || '') || 0 }
 }
 export async function requestEmail(value: string) {
   const owner = session.value?.user.id
@@ -49,13 +58,15 @@ export async function requestEmail(value: string) {
   if (!owner) throw new ApiError('请先登录', 401, 'NOT_AUTHENTICATED')
   const user = await sessionRequest<AccountEmail>('/auth/v1/user', { method: 'PUT', data: { email } })
   if (user.id !== owner) throw new ApiError('账号已切换，请重新登录', 401, 'SESSION_CHANGED')
+  if (pendingEmail(user) !== email)
+    throw new ApiError('未能确认待验证邮箱，请刷新绑定状态。', 409, 'EMAIL_CHANGE_NOT_PENDING')
   return email
 }
 export async function verifyEmail(email: string, code: string) {
   const owner = session.value?.user.id
   const scope = sessionScope.value
-  if (!owner || !email || !/^\d{6,10}$/.test(code.trim()))
-    throw new ApiError('请填写邮件中的验证码', 400, 'INVALID_EMAIL_CODE')
+  if (!owner || !email || !/^\d{8}$/.test(code.trim()))
+    throw new ApiError('请输入邮件中的 8 位数字验证码', 400, 'INVALID_EMAIL_CODE')
   const data = await request<{ user?: AccountEmail }>('/auth/v1/verify', {
     method: 'POST', data: { type: 'email_change', email: normalizeEmail(email), token: code.trim() }
   })

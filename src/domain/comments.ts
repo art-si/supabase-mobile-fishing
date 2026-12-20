@@ -1,6 +1,14 @@
 import type { Comment } from './models'
+import { isPublished } from './moderation'
 
 export const commentPlaceholder = '分享钓鱼经验'
+
+export function commentReceipt(reply: boolean, review: boolean, item?: Pick<Comment, 'status'>) {
+  const label = reply ? '回复' : '评论'
+  if (item && isPublished(item.status)) return label + '已发表'
+  if (item?.status === 'pending' || (review && !item)) return label + '已提交，审核通过后展示'
+  return label + '已提交'
+}
 
 export interface CommentAttempt {
   id: string

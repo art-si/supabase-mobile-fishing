@@ -104,6 +104,7 @@ export async function sessionContract({
       return reply({}, failLogout ? 503 : 200)
     }
     if (rejectA && who === 'A') return reply({ message: 'JWT expired' }, 401)
+    if (url.pathname === '/rest/v1/rpc/fishing_dictionaries' && req.method() === 'POST') return reply([])
     if (url.pathname === '/rest/v1/rpc/fishing_password_configured') return reply(true)
     if (url.pathname === '/functions/v1/amap') return reply({ code: 'MAP_SERVICE_UNAVAILABLE' }, 503)
     if (url.pathname === '/rest/v1/rpc/fishing_moderation') return reply({ allowed: false })
@@ -167,7 +168,7 @@ export async function sessionContract({
     await target.getByRole('button', { name: '获取验证码', exact: true }).click()
     await target.getByText(/^验证码已发送/).waitFor()
     await target.locator('input[aria-label="短信验证码"]').fill('123456')
-    await target.getByRole('button', { name: '登录 / 注册', exact: true }).click()
+    await target.getByRole('button', { name: '登录或注册', exact: true }).click()
     await target.waitForURL((url) => !url.hash.startsWith('#/pages/login/index'))
   }
   async function waitUntil(predicate) {
@@ -369,10 +370,12 @@ export async function sessionContract({
     )
     await go('/pages/post/compose?mode=trip')
     await page.reload()
-    await visible('登录后记录鱼情，草稿只归属于你的账号。')
+    await visible('登录后记录出钓')
+    await visible('可以边写边存草稿，只有你能看到。')
     assert.equal(await page.locator('input[aria-label="标题"]').count(), 0)
     await go('/pages/spot/create')
-    await visible('登录后记录钓位，草稿只归属于你的账号。')
+    await visible('登录后记录钓位')
+    await visible('可以边写边存草稿，只有你能看到。')
     assert.equal(await page.locator('input[aria-label="钓位名称"]').count(), 0)
     pass('unsigned private editors do not restore or adopt guest drafts')
     await login(page, 'A')

@@ -5,11 +5,11 @@ const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVis
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { onHide, onShow } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
-import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import MobileLoadingStatus from '@mobile-core/components/MobileLoadingStatus.vue'
@@ -58,7 +58,7 @@ const browser = !Capacitor.isNativePlatform()
 // Nearby is mounted only after the user opens the tab. This checks an existing grant without prompting.
 void restoreNearbyLocation()
 function searchByName() {
-  suspendEntryLocation()
+  if (!origin.value) suspendEntryLocation()
   uni.navigateTo({ url: '/pages/map/search' })
 }
 const locationTitle = computed(() => {
@@ -70,7 +70,7 @@ const locationTitle = computed(() => {
   if (entryLocationStatus.value === 'timeout') return '定位超时'
   if (entryLocationStatus.value === 'unavailable') return '暂时无法定位'
   if (locationUnsupported.value) return '当前页面无法定位'
-  return entryLocationStatus.value === 'denied' ? '未授权位置' : '按地名查找钓位'
+  return entryLocationStatus.value === 'denied' ? '未授权位置' : '查看附近钓位'
 })
 const locationDescription = computed(() => {
   if (outsideCoverage.value) return '可按地名查看其他地区的水域。'
@@ -85,7 +85,7 @@ const locationDescription = computed(() => {
   if (browser && entryLocationStatus.value === 'denied') return '可按地名搜索，或在浏览器的网站设置中允许使用位置。'
   // #endif
   if (entryLocationStatus.value === 'denied') return '请在权限设置中允许钓友集使用位置，也可以按地名搜索。'
-  return '可以直接按地名搜索，使用附近推荐时再开启位置。'
+  return '按地名搜索无需开启定位。'
 })
 const locationAction = computed(() => {
   if (entryLocationStatus.value === 'service-off') {
@@ -127,11 +127,13 @@ rememberCity()
 async function refresh() {
   rememberCity()
   more.error.value = ''
+  if (searchPending.value) return
   await Promise.all([refreshLeads(), refreshCommunity(), load()])
 }
 const query = ref(''),
   submitted = ref(''),
   type = ref('')
+const searchPending = ref(false)
 const hasFilters = computed(() => Boolean(submitted.value.trim() || type.value))
 function spotPage(cursor: string | null) {
   const point = origin.value
@@ -152,6 +154,7 @@ watch(
     listCity.value = ''
     query.value = ''
     submitted.value = ''
+    searchPending.value = false
   },
   { flush: 'sync' }
 )
@@ -169,11 +172,11 @@ onContentDeleted(value => {
   data.value = { ...data.value, items: data.value.items.filter(spot => spot.id !== value.id) }
   if (reload && active) void load()
 })
-const searchScope = computed(() => JSON.stringify([auth.context, query.value, submitted.value, type.value, origin.value]))
+const searchScope = computed(() => JSON.stringify([auth.context, query.value.trim(), submitted.value, type.value, origin.value]))
 watch(searchScope, () => { more.error.value = '' }, { flush: 'sync' })
 async function loadMore() {
   const previous = data.value, scope = searchScope.value
-  if (!previous.next || loading.value || error.value || query.value.trim() !== submitted.value.trim()) return
+  if (searchPending.value || !previous.next || loading.value || error.value) return
   await more.run(async () => {
     try {
       const page = await spotPage(previous.next)
@@ -190,7 +193,7 @@ function reachBottom() {
 }
 watch(origin, (point, previous) => {
   if (point?.longitude === previous?.longitude && point?.latitude === previous?.latitude) return
-  if (previous !== undefined) void load()
+  if (previous !== undefined) reloadForFilters()
   locationCity.value = ''
   const version = ++locationVersion
   if (!point) return
@@ -259,12 +262,12 @@ watch(cityLeads, (leads) => {
   }
   for (let i = 0, parallel = Math.min(3, queue.length); i < parallel; i++) void locateNext()
 }, { immediate: true })
-const readingSpots = computed(() => loading.value || catalogLoading.value ||
+const readingSpots = computed(() => searchPending.value || loading.value || catalogLoading.value ||
   cityLeads.value.some(lead => !leadPlaces.value.has(leadKey(lead))))
 
 const candidateCards = computed(() => {
   const point = origin.value
-  if (!canSearch.value) return []
+  if (!canSearch.value || searchPending.value) return []
   const from = point ? [point.longitude, point.latitude] as const : undefined
   const coarse = entryPosition.value?.coarse
   const rows: {
@@ -369,53 +372,72 @@ watch(() => cards.value.map(card => card.spot.id), (next, previous) => {
 watch([() => cards.value.length, () => data.value.next, loading, more.busy], ([count, next]) => {
   if (!count && next && !more.error.value) void loadMore()
 })
-watch(type, () => void load(), { immediate: true })
+// Keep the existing list for a same-scope refresh only. A different phrase,
+// water type or location must never expose the previous locations on failure.
+function reloadForFilters() {
+  data.value = { items: [], next: null }
+  if (!searchPending.value) void load()
+}
+watch(type, reloadForFilters, { immediate: true })
 watch(
-  query,
-  invalidate,
+  () => query.value.trim(),
+  () => {
+    searchPending.value = true
+    invalidate()
+  },
   { flush: 'sync' }
 )
 function search(value: string) {
   submitted.value = value
-  void load()
+  searchPending.value = false
+  reloadForFilters()
 }
+function clearFilters() {
+  query.value = ''
+  type.value = ''
+}
+// Vapor re-creates the search field after a tab switch. Its debounce timer
+// may have been disposed before the last edit was submitted.
+watch(() => props.panelVisible, visible => {
+  if (visible && searchPending.value) search(query.value.trim())
+})
 defineExpose({ refresh, reachBottom })
 </script>
 <template>
-  <view v-if="props.panelVisible" class="stack">
-    <template v-if="!canSearch && entryLocationStatus === 'checking'">
-      <MobileLoadingStatus block label="正在获取当前位置…" />
-      <MobileAction class="text-action" @click="searchByName">按地名搜索</MobileAction>
-    </template>
-    <FishingEmptyState show-actions v-else-if="!canSearch" icon="location" :title="locationTitle" :description="locationDescription">
-      <MobileAction v-if="locationUnsupported" class="primary" @click="searchByName">按地名搜索</MobileAction>
-      <MobileControlRow v-else class="spots-location-actions" :field-basis="120" :action-basis="134" :field-grow="1" :action-grow="1" :gap="8" stretch>
-        <MobileAction :class="!entryPosition || outsideCoverage ? 'primary' : 'secondary'"
-          @click="searchByName">按地名搜索</MobileAction>
-        <template #action><MobileAction :class="!entryPosition || outsideCoverage ? 'secondary' : 'primary'" :disabled="locating"
-          @click="relocate">{{ locationAction }}</MobileAction></template>
-      </MobileControlRow>
+  <view v-if="props.panelVisible" class="stack fishing-spots">
+    <MobileSearch
+      v-if="canSearch"
+      :key="auth.context"
+      v-model="query"
+      name="spot-search"
+      label="按水域、城市或鱼种搜索钓位"
+      placeholder="水域、城市或鱼种"
+      action-label=""
+      live
+      dismiss-on-submit
+      @search="search"
+    />
+    <MobileAction v-else class="spots-search-link" @click="searchByName">
+      <MobileIcon name="search" :size="18" color="var(--reed)" />
+      <text class="spots-search-label">按地名搜索</text>
+    </MobileAction>
+    <MobileLoadingStatus v-if="!canSearch && entryLocationStatus === 'checking'" block label="正在获取当前位置…" />
+    <FishingEmptyState v-else-if="!canSearch" icon="location" :title="locationTitle" :description="locationDescription" :show-actions="!locationUnsupported">
+      <MobileAction v-if="!locationUnsupported" class="secondary" :disabled="locating" @click="relocate">
+        <MobileIcon name="locate" :size="18" color="var(--lake)" />
+        <text class="spots-locate-label" :class="{ 'spots-locate-label--busy': locating }">{{ locationAction }}</text>
+      </MobileAction>
     </FishingEmptyState>
     <template v-else>
-      <MobileSearch
-        :key="auth.context"
-        v-model="query"
-        name="spot-search"
-        label="按水域、城市或鱼种搜索钓位"
-        placeholder="水域/城市/鱼种"
-        action-label=""
-        live
-        @search="search"
-      />
       <MobileSegmented
         v-model="type"
-        class="mobile-stack-item"
+        class="mobile-stack-item spots-filters"
         label="水域类型"
-        single-row
         :options="waterFilters"
       />
-      <MobileLoadError v-if="error" class="mobile-stack-item" title="钓位暂未加载" :message="error" @retry="refresh" />
-      <MobileSkeleton v-if="readingSpots && !cards.length" class="mobile-stack-item" label="正在读取钓位…" />
+      <MobileLoadError v-if="error && !searchPending" class="mobile-stack-item" title="钓位暂未加载" :message="error" @retry="refresh" />
+      <MobileLoadingStatus v-if="readingSpots && !cards.length && query.trim()" class="mobile-stack-item" block label="正在搜索钓位…" />
+      <MobileSkeleton v-else-if="readingSpots && !cards.length" class="mobile-stack-item" label="正在读取钓位…" />
       <view v-else-if="cards.length > 0" :key="listRevision" class="stack mobile-stack-item">
         <view v-for="(card, index) in cards" :key="card.spot.id" :class="{ 'mobile-stack-item': index > 0 }">
           <SpotCard :spot="card.spot"
@@ -428,10 +450,11 @@ defineExpose({ refresh, reachBottom })
         </view>
       </view>
       <MobileListFooter
+        v-if="!searchPending"
         class="mobile-stack-item"
         :loading="more.busy.value || (readingSpots && !!cards.length && !more.error.value)"
         :error="more.error.value"
-        :can-load-more="!!data.next && !loading && !error && query.trim() === submitted.trim()"
+        :can-load-more="!!data.next && !loading && !error"
         :finished="!readingSpots && !data.next && !error"
         :count="cards.length"
         loading-label="正在加载更多钓位…"
@@ -445,14 +468,56 @@ defineExpose({ refresh, reachBottom })
         v-if="!readingSpots && !more.busy.value && !error && !cards.length && !data.next"
         icon="location"
         :title="hasFilters ? '没有匹配的钓位' : '附近暂无钓位'"
-        :description="hasFilters ? '试试其他关键词，或切换水域类型。' : undefined"
-      />
+        :description="hasFilters ? '换个关键词或水域类型试试。' : '可以按地名查找其他水域。'"
+        show-actions
+      >
+        <MobileAction v-if="hasFilters" class="secondary" @click="clearFilters">清除筛选</MobileAction>
+        <MobileAction v-else class="secondary" @click="searchByName">按地名搜索</MobileAction>
+      </FishingEmptyState>
     </template>
   </view>
 </template>
 <style scoped>
-.spots-location-actions {
-  width: 100%;
-  max-width: 320px;
+/* #ifdef APP && VUE3-VAPOR */
+.spots-locate-label {
+  margin-left: 8px;
+  color: var(--lake);
+  font-size: var(--mobile-type-action, 14px);
+  line-height: 1.45;
+  font-weight: 600;
+  flex-shrink: 1;
 }
+.spots-locate-label--busy { color: var(--reed); }
+/* #endif */
+.fishing-spots { gap: var(--fishing-gap-small); }
+.spots-search-link.mobile-action {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: var(--fishing-target, 48px);
+  padding: 0 14px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--fishing-control-radius, 14px);
+}
+.spots-search-label {
+  margin-left: 8px;
+  color: var(--reed);
+  font-size: var(--fishing-input-size, 16px);
+}
+.spots-filters {
+  --mobile-segmented-background: transparent;
+  --mobile-segmented-selection: var(--lake-soft);
+  padding: 0;
+}
+/* #ifndef APP && VUE3-VAPOR */
+.spots-filters :deep(.mobile-action.mobile-segmented__option) {
+  flex: 1 1 auto;
+  min-width: 48px;
+  min-height: var(--fishing-target, 48px);
+  box-shadow: none;
+  border-radius: var(--fishing-control-radius, 14px);
+}
+/* #endif */
 </style>

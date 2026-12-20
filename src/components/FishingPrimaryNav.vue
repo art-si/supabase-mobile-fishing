@@ -1,23 +1,45 @@
 <script setup lang="ts">
 import MobileBottomNav from '@mobile-core/components/MobileBottomNav.vue'
+import { computed } from 'vue'
+// #ifdef MP-WEIXIN
+import { useAppearanceStore } from '@/stores/appearance'
+const theme = useAppearanceStore()
+// #endif
+// #ifndef MP-WEIXIN
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import FishMark from './FishMark.vue'
+// #endif
 
-defineProps<{ active: string }>()
+defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } })
+const props = defineProps<{ active: string }>()
 defineEmits<{ navigate: [key: string] }>()
-const tabs = [
-  { key: 'feed', label: '钓友圈', icon: 'home' },
-  { key: 'spots', label: '找钓位', icon: 'location' },
-  { key: 'reports', label: '举报', icon: 'shield' },
-  { key: 'mine', label: '我的', icon: 'user' }
-] as const
+const tabs = computed(() => {
+  // #ifdef MP-WEIXIN
+  // Keep all icons inside the actual tab loop. WeChat can lose the scoped
+  // slot's item when the parent page restores a hidden tab.
+  const fish = `/static/brand/${theme.markName}-${props.active === 'feed' ? 'brand' : 'muted'}`
+  // #endif
+  return [
+    {
+      key: 'feed', label: '钓友圈', icon: 'home',
+      // #ifdef MP-WEIXIN
+      iconLayers: [`${fish}-tail.png`, `${fish}-body.png`]
+      // #endif
+    },
+    { key: 'spots', label: '找钓位', icon: 'location' },
+    { key: 'reports', label: '举报', icon: 'shield' },
+    { key: 'mine', label: '我的', icon: 'user' }
+  ] as const
+})
 </script>
 
 <template>
-  <MobileBottomNav :items="tabs" :active="active" in-place @navigate="$emit('navigate', $event)">
+  <MobileBottomNav :items="tabs" :active="props.active" in-place liquid @navigate="$emit('navigate', $event)">
+    <!-- #ifndef MP-WEIXIN -->
     <template #icon="{ item, active: selected }">
-      <FishMark v-if="item.key === 'feed'" :size="28" :tone="selected ? 'brand' : 'muted'" />
+      <FishMark v-if="item.key === 'feed'" :size="24" :tone="selected ? 'brand' : 'muted'" />
       <MobileIcon v-else :name="item.icon" :size="20" :tone="selected ? 'accent' : 'muted'" />
     </template>
+    <!-- #endif -->
   </MobileBottomNav>
 </template>

@@ -138,9 +138,9 @@ async function run(kind: 'send' | 'verify') {
 </script>
 <template>
   <view class="account-form">
-    <view v-if="readonlyPhone" class="account-number account-form-item">
+    <view v-if="readonlyPhone" class="account-number account-form-item verification-number">
       <text class="account-label">当前手机号</text
-      ><text class="account-phone-value">{{ maskPhone(phone) }}</text>
+      ><text class="account-phone-value verification-phone">{{ maskPhone(phone) }}</text>
     </view>
     <view v-else class="account-form-item">
       <MobileField
@@ -214,3 +214,14 @@ async function run(kind: 'send' | 'verify') {
     }}</MobileAction>
   </view>
 </template>
+<style scoped>
+.account-number.verification-number {
+  background-color: var(--lake-soft);
+  border-radius: var(--fishing-card-radius, 18px);
+  padding: var(--fishing-card-padding, 12px);
+}
+.verification-phone {
+  color: var(--lake);
+  line-height: 1.3;
+}
+</style>

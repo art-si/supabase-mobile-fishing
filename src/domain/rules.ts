@@ -148,7 +148,9 @@ export function validateDraft(draft: PostDraft, mode: 'post' | 'trip' = 'post') 
   const errors: Record<string, string> = {}
   if (mode === 'trip' && !draft.title.trim()) errors.title = '给这次记录起个名字'
   if (mode === 'post' && !draft.body.trim() && !draft.media.length)
-    errors.body = '写一点鱼情或添加照片 / 视频，至少提供一项'
+    errors.body = draft.kind === 'experience'
+      ? '写一点心得或添加照片、视频'
+      : '写一点鱼情或添加照片、视频'
   if (draft.title.length > compositionLimits.title) errors.title = '标题最多 60 字'
   if (draft.body.length > compositionLimits.body) errors.body = '正文最多 2000 字'
   if (draft.media.length > compositionLimits.photos) errors.media = '最多添加 9 项图片或视频'

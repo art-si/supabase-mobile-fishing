@@ -27,6 +27,7 @@
   height: 100%;
   overflow: visible;
 }
+/* #ifndef APP && VUE3-VAPOR */
 .fish-mark--swimming {
   animation: fish-swim 1.8s ease-in-out infinite;
 }
@@ -71,3 +72,4 @@
     animation: none !important;
   }
 }
+/* #endif */

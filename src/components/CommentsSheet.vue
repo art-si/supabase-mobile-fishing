@@ -26,7 +26,8 @@ import { useAppearanceStore } from '@/stores/appearance'
 import { useLoginAction } from '@/composables/useLoginAction'
 import { useListEnd } from '@/composables/useListEnd'
 import { errorText, createId } from '@/domain/rules'
-import { commentAttempt, commentThreads, type CommentAttempt } from '@/domain/comments'
+import { commentAttempt, commentReceipt, commentThreads, type CommentAttempt } from '@/domain/comments'
+import { isPublished } from '@/domain/moderation'
 import { photoUploadRecovery, uploadPhoto, uploadVideo } from '@/services/media'
 import { canUseCamera, chooseCommentCamera, chooseCommentMedia } from '@/platforms/comment-camera'
 import { analyseSpotComments, type SpotCommunitySummary } from '@/services/spot-community'
@@ -44,7 +45,7 @@ const nativeComposerStyle = computed(() => {
   return undefined
 })
 const open = defineModel<boolean>({ required: true })
-const props = defineProps<{ target: string; title: string; likes?: number; authorId?: string }>()
+const props = defineProps<{ target: string; title: string; likes?: number; authorId?: string; privatePost?: boolean; nativeHosted?: boolean }>()
 const emit = defineEmits<{ summary: [value: SpotCommunitySummary]; count: [value: number] }>()
 const auth = useAuthStore()
 const theme = useAppearanceStore()
@@ -55,8 +56,8 @@ const next = ref<string | null>(null)
 const total = ref<number>()
 const isPost = computed(() => props.target.startsWith('post:'))
 const access = ref<CommentAccess>()
-const enabled = computed(() => access.value?.write)
-const canReply = computed(() => access.value?.reply === true)
+const enabled = computed(() => access.value?.write && !(props.privatePost && access.value.review))
+const canReply = computed(() => enabled.value && access.value?.reply === true)
 const ownOnly = computed(() => access.value?.enabled && !access.value.read)
 const likesTab = ref(false)
 const likesList = ref<InstanceType<typeof DiscussionLikes>>()
@@ -76,7 +77,7 @@ const reporting = ref<DiscussionItem>()
 const reportAction = ref<InstanceType<typeof ContentReportAction>>()
 const draft = ref('')
 const reply = ref<DiscussionItem>()
-const replyTarget = computed(() => reply.value && items.value.find(item => item.id === reply.value?.id && item.status !== 'hidden'))
+const replyTarget = computed(() => reply.value && items.value.find(item => item.id === reply.value?.id && isPublished(item.status)))
 const replyName = computed(() => replyTarget.value?.author?.nickname || '钓友')
 const media = ref<MediaUploadEntry[]>([])
 const uploader = ref<InstanceType<typeof MobileMediaUploader>>()
@@ -95,6 +96,7 @@ const error = ref('')
 const pageError = ref('')
 const actionError = ref('')
 const notice = ref('')
+const showComposer = computed(() => !likesTab.value && Boolean(access.value?.enabled || notice.value || actionError.value))
 let version = 0
 let request: CommentAttempt | undefined
 
@@ -268,7 +270,7 @@ async function focusComposer() {
   focus.value = true
 }
 function selectReply(item: DiscussionItem) {
-  if (busy.value || !canReply.value || !signedIn(item.id)) return
+  if (busy.value || !canReply.value || !isPublished(item.status) || !signedIn(item.id)) return
   reply.value = item
   actionError.value = notice.value = ''
   void focusComposer()
@@ -327,8 +329,12 @@ async function submit() {
     if (props.target === target && request === attempt) {
       clearDraft()
       editing.value = focus.value = false
-      notice.value = attempt.reply_to_id ? '回复已发表' : '评论已发表'
+      const review = access.value?.review === true
+      notice.value = commentReceipt(!!attempt.reply_to_id, review)
       if (open.value) await load()
+      if (!open.value || scope !== auth.context || props.target !== target) return
+      const submitted = items.value.find(item => item.id === attempt.id)
+      notice.value = commentReceipt(!!attempt.reply_to_id, review, submitted)
     }
     if (body) analyse(target, true)
   } catch (cause) {
@@ -376,7 +382,8 @@ async function remove() {
 </script>
 
 <template>
-  <MobileBottomSheet v-model="open" title="评论" close-label="关闭评论" root-portal :z-index="140"
+  <MobileBottomSheet v-model="open" title="评论" close-label="关闭评论" root-portal :native-hosted="nativeHosted" :z-index="140"
+    :hide-footer="!showComposer"
     :busy="busy" :tall="editing || (likesTab ? (likes || 0) > 5 : items.length > 3 || !!next)" :keyboard-height="keyboardHeight" initial-focus=".mobile-sheet__close"
     :refreshable="open && (!likesTab || !!likes) && !editing && !busy && (!loading || refreshing) && !uploader?.choosing" :refreshing="refreshing"
     :refresh-style="theme.dark ? 'white' : 'black'" @refresh="refreshComments">
@@ -402,11 +409,18 @@ async function remove() {
     <view v-else class="discussion-list">
       <view class="discussion-list__context">
         <text class="discussion-sheet__title muted" :max-lines="2">{{ title }}</text>
-        <text v-if="total && total > 1" class="caption">最新在前</text>
+        <text v-if="total && total > 1" class="caption discussion-list__order">最新在前</text>
       </view>
-      <text v-if="ownOnly" class="caption">当前只能查看自己的评论</text>
-      <MobileLoadError v-if="error" inline :message="error" title="评论暂时无法更新" @retry="load()" />
-      <MobileSkeleton v-if="loading && !items.length" label="正在读取评论…" bare />
+      <text v-if="ownOnly" class="caption discussion-list__message">当前只能查看自己的评论</text>
+      <MobileLoadError v-if="error" class="discussion-list__message" inline :message="error" title="评论暂时无法更新" @retry="load()" />
+      <view v-if="loading && !items.length" class="discussion-loading">
+        <MobileSkeleton label="正在读取评论…" bare>
+          <view class="discussion-loading__body">
+            <view class="discussion-loading__line" />
+            <view class="discussion-loading__line discussion-loading__line--short" />
+          </view>
+        </MobileSkeleton>
+      </view>
       <view v-else-if="!items.length && !error" class="discussion-empty">
         <view class="discussion-empty__icon"><MobileIcon name="message" :size="30" color="var(--lake)" /></view>
         <text class="heading">{{ access?.enabled === false ? '评论区已关闭' : ownOnly ? '你还没有发表评论' : '还没有评论' }}</text>
@@ -414,17 +428,17 @@ async function remove() {
       </view>
       <view v-for="row in rows" :key="row.item.id" class="discussion-row" :class="{ 'discussion-row--nested': row.nested }">
         <DiscussionComment :item="row.item" :nested="row.nested" :author-id="authorId"
-          :can-reply="canReply && row.item.status !== 'hidden'" :disabled="busy" :inactive="!open"
+          :can-reply="canReply && isPublished(row.item.status)" :disabled="busy" :inactive="!open"
           :reply-label="'回复 ' + (row.item.author?.nickname || '钓友')" media-label="评论附件"
           @reply="selectReply(row.item)">
           <template #management>
             <MobileAction v-if="row.item.own" class="discussion-option" :disabled="busy || loading"
               aria-label="删除自己的评论" @click="askRemove(row.item.id)"><text class="discussion-management">删除</text></MobileAction>
-            <MobileAction v-else-if="isPost && row.item.author && row.item.status !== 'hidden'" class="discussion-option"
+            <MobileAction v-else-if="isPost && row.item.author && isPublished(row.item.status)" class="discussion-option"
               :disabled="busy || loading" :aria-label="'举报 ' + row.item.author.nickname + ' 的评论'" @click="report(row.item)"><text class="discussion-management">举报</text></MobileAction>
           </template>
-          <ContentReviewStatus v-if="row.item.status === 'hidden' && row.item.author" :id="row.item.id"
-            type="comment" status="hidden" :owner="row.item.author.id" />
+          <ContentReviewStatus v-if="isPost && row.item.author && !isPublished(row.item.status)" :id="row.item.id"
+            type="comment" :status="row.item.status" :owner="row.item.author.id" />
         </DiscussionComment>
         <MobileAction v-if="row.more" class="discussion-expand" @click="toggleThread(row.root)">
           <text>{{ expanded.includes(row.root) ? '收起回复' : '展开其余 ' + row.more + ' 条回复' }}</text>
@@ -441,9 +455,8 @@ async function remove() {
         error-title="更多评论暂未加载" @more="load(true)" />
     </view>
     <template #footer>
-      <view v-if="!likesTab" class="discussion-composer" :style="nativeComposerStyle">
+      <view v-if="showComposer" class="discussion-composer" :style="nativeComposerStyle">
         <view v-if="access?.enabled && !enabled" class="discussion-sheet__notice"><text class="muted">当前仅可查看评论</text></view>
-        <MobileAction v-else-if="enabled == null && !loading" class="text-action" @click="load()">重新加载评论</MobileAction>
         <MobileAction v-else-if="enabled && !editing" class="discussion-write" @click="beginComment">
           <MobileIcon name="message" :size="18" color="var(--reed)" />
           <text class="discussion-write__text">{{ reply && !replyTarget ? '回复对象待确认' : draft || (reply ? '回复 ' + replyName : media.length ? '[附件]' : '写评论…') }}</text>
@@ -491,11 +504,22 @@ async function remove() {
 <style scoped>
 .discussion-tabs { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
 .discussion-tab__label { color: var(--reed); font-size: var(--fishing-name-size); font-weight: 500; }
-.discussion-tab__label--active { color: var(--ink); font-weight: 600; }
+.discussion-tab__label--active { color: var(--lake); font-weight: 600; }
 .discussion-management { color: var(--reed); font-size: var(--fishing-label-size); }
 .discussion-tab__count { color: var(--reed); font-size: var(--fishing-label-size); font-weight: 500; margin-left: 5px; font-variant-numeric: tabular-nums; }
 .discussion-list { padding: 0 16px 12px; min-width: 0; }
 .discussion-list__context { display: flex; flex-direction: row; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.discussion-list__order { flex: none; margin-left: 12px; }
+.discussion-list__message { display: block; margin-top: 12px; }
+.discussion-loading {
+  padding: 12px 0 8px;
+  --mobile-skeleton-title-width: 38%;
+  --mobile-skeleton-short-width: 22%;
+}
+/* Keep the body in the same column as DiscussionComment, past the avatar and gutter. */
+.discussion-loading__body { margin-left: 46px; }
+.discussion-loading__line { height: 10px; border-radius: 5px; background-color: var(--inset); }
+.discussion-loading__line--short { width: 62%; margin-top: 8px; }
 .discussion-sheet__title { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere;
   /* #ifndef APP && VUE3-VAPOR */
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;

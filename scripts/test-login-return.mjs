@@ -15,6 +15,7 @@ const id = '33333333-3333-4333-8333-333333333333',
   spotId = '44444444-4444-4444-8444-444444444444'
 const title = '续接验收鱼情',
   spotTitle = '续接验收钓位'
+const spotTarget = `spot:${spotId}`
 const checks = [],
   errors = [],
   escaped = [],
@@ -93,6 +94,14 @@ async function fixture(options = {}) {
     media: [],
     saved: signed && state.spotSaved
   })
+  const summary = (signed) => ({
+    target: spotTarget,
+    likes: 0,
+    liked: false,
+    comments: 2,
+    saved: signed && state.spotSaved,
+    status: 'open'
+  })
   await context.routeWebSocket(/supabase\.co/, (socket) => socket.close())
   await context.route('**/*', async (route) => {
     const request = route.request(),
@@ -142,6 +151,19 @@ async function fixture(options = {}) {
       if (action === 'spot') return reply(spot(signed))
       if (action === 'feed') return reply({ items: [post(signed)], next: null })
       return reply({ items: [], next: null })
+    }
+    if (url.pathname.endsWith('fishing_spot_community')) {
+      const { action, payload } = request.postDataJSON()
+      if (action === 'summary') {
+        assert.deepEqual(payload.targets, [spotTarget])
+        return reply(options.noSummary ? [] : [summary(signed)])
+      }
+      assert.ok(signed, 'guest must never write a spot reaction')
+      assert.equal(action, 'react')
+      assert.deepEqual(payload, { target: spotTarget, kind: 'bookmark', enabled: true })
+      state.writes.push({ action, payload })
+      state.spotSaved = payload.enabled
+      return reply(summary(signed))
     }
     if (url.pathname.endsWith('fishing_write')) {
       const { action, payload } = request.postDataJSON()
@@ -198,22 +220,28 @@ async function screenshot(page, name) {
   )
 }
 try {
-  for (const route of ['detail', 'feed', 'spot']) {
-    const { page, state } = await fixture({ alreadySaved: route === 'detail' })
+  for (const route of ['detail', 'feed', 'spot', 'spot-fallback']) {
+    const isSpot = route.startsWith('spot')
+    const targetTitle = isSpot ? spotTitle : title
+    const { page, state } = await fixture({ alreadySaved: route === 'detail', noSummary: route === 'spot-fallback' })
     await open(
       page,
       route === 'feed'
         ? '/pages/home/index'
-        : route === 'spot'
+        : isSpot
           ? `/pages/spot/detail?id=${spotId}`
           : detail
     )
-    await button(page, route === 'spot' ? '收藏这个钓位' : `收藏：${title}`).click()
+    // The same button uses the legacy bookmark while its discussion summary is unavailable.
+    if (route === 'spot') await button(page, `查看评论，共 2 条：${spotTitle}`).waitFor()
+    await button(page, `收藏：${targetTitle}`).click()
     assert.equal(state.writes.length, 0)
     await login(page)
     await waitWrites(state, 1)
     assert.equal(state.writes[0].payload.enabled, true)
-    await button(page, route === 'spot' ? '取消收藏' : `取消收藏：${title}`).waitFor()
+    await button(page, `取消收藏：${targetTitle}`).waitFor()
+    assert.equal(state.writes.length, 1)
+    assert.equal(state.writes[0].action, isSpot ? route === 'spot' ? 'react' : 'spot_bookmark' : 'reaction')
     if (route === 'detail') {
       await screenshot(page, 'saved-detail-375')
       for (const [width, height, font, dark] of [

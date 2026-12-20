@@ -34,40 +34,33 @@ watchPostEffect(cleanup => {
 
 <template>
   <view class="map-selection" :class="{ 'map-selection--compact': compact }">
-    <!-- #ifdef APP && VUE3-VAPOR -->
-    <scroll-view class="map-selection__details" direction="vertical">
-    <!-- #endif -->
     <!-- #ifdef H5 -->
-    <view ref="details" class="map-selection__details" role="region"
+    <view ref="details" class="map-selection__details" :class="{ 'map-selection__details--compact': compact }" role="region"
       :aria-label="scrollable ? '所选位置详情，可上下滑动' : '所选位置详情'" :tabindex="scrollable ? 0 : undefined">
     <!-- #endif -->
     <!-- #ifndef H5 -->
-    <!-- #ifndef APP && VUE3-VAPOR -->
-    <view class="map-selection__details" role="region" aria-label="所选位置详情" tabindex="0">
-    <!-- #endif -->
+    <scroll-view class="map-selection__details" :class="{ 'map-selection__details--compact': compact }" direction="vertical" scroll-y role="region" aria-label="所选位置详情">
     <!-- #endif -->
       <view class="map-selection__copy">
-        <text class="name" role="status">{{ selected.name }}</text>
-        <text v-if="selected.address && selected.address !== selected.name" class="caption map-selection__line">
+        <text class="heading map-selection__name" role="status">{{ selected.name }}</text>
+        <text v-if="selected.address && selected.address !== selected.name" class="caption map-selection__line" :class="{ 'map-selection__line--compact': compact }">
           {{ selected.address }}
         </text>
-        <text v-if="selected.kind === 'water' || selected.name === '已选位置'" class="caption map-selection__line">
+        <text v-if="selected.kind === 'water' || selected.name === '已选位置'" class="caption map-selection__line" :class="{ 'map-selection__line--compact': compact }">
           {{ formatMapCoordinates(selected.longitude, selected.latitude) }}
         </text>
         <text v-if="waterPick && !compact" class="caption map-selection__line map-selection__drag">
           {{ dragHint || '拖动标记可微调位置' }}
         </text>
       </view>
-    <!-- #ifdef APP && VUE3-VAPOR -->
+    <!-- #ifndef H5 -->
     </scroll-view>
     <!-- #endif -->
-    <!-- #ifndef APP && VUE3-VAPOR -->
-    </view>
-    <!-- #endif -->
     <!-- #ifdef H5 -->
+    </view>
     <text v-if="scrollable" class="map-selection__scroll-cue" aria-hidden="true">上滑查看完整详情</text>
     <!-- #endif -->
-    <view v-if="pick" class="map-selection__line map-selection__confirm">
+    <view v-if="pick" class="map-selection__line map-selection__confirm" :class="{ 'map-selection__line--compact': compact }">
       <MobileAction class="primary" block :disabled="disabled" @click="$emit('confirm')">
         {{ waterPick ? '确认这处水域' : '确认这个位置' }}
       </MobileAction>
@@ -80,7 +73,7 @@ watchPostEffect(cleanup => {
   display: flex;
   flex-direction: column;
   padding: 12px;
-  border-radius: 16px;
+  border-radius: var(--fishing-card-radius, 18px);
   background: var(--paper);
   box-shadow: 0 1px 6px #0002;
 }
@@ -100,10 +93,10 @@ watchPostEffect(cleanup => {
 .map-selection__confirm { flex: none; }
 .map-selection__line { margin-top: var(--fishing-gap-small, 8px); }
 .map-selection--compact { padding: 8px; }
-.map-selection--compact .map-selection__line { margin-top: 4px; }
-.map-selection--compact .map-selection__details { max-height: 112px; }
+.map-selection__line--compact { margin-top: 4px; }
+.map-selection__details--compact { max-height: 112px; }
 /* #ifndef APP && VUE3-VAPOR */
-.map-selection--compact .map-selection__details { max-height: min(112px, 20vh); }
+.map-selection__details--compact { max-height: min(112px, 20vh); }
 /* #endif */
 /* #ifdef H5 */
 .map-selection__scroll-cue {

@@ -13,6 +13,7 @@ import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileEmptyState from '@/components/FishingEmptyState.vue'
 import { invalidatePendingReads, read, write } from '@/services/repository'
 import { onContentDeleted } from '@/services/content-deletion'
+import { returnToHomeTab } from '@/services/primary-navigation'
 import { useResource } from '@/composables/useResource'
 import { useListRefresh } from '@/composables/useListRefresh'
 import { useMutation } from '@/composables/useMutation'
@@ -37,7 +38,7 @@ const auth = useAuthStore(),
   mutation = useMutation()
 const savedSpotMutation = useMutation(), savedSpotTarget = ref('')
 const emptyPage = <T,>(): Page<T> => ({ items: [], next: null })
-const initial = { posts: emptyPage<Post>(), spots: emptyPage<Spot>(), trips: emptyPage<Trip>(), leads: [] as SpotLead[] }
+const initial = { posts: emptyPage<Post>(), spots: emptyPage<Spot>(), trips: emptyPage<Trip>(), leads: [] as SpotLead[], leadsUnavailable: false }
 const { data, error, loading, load, invalidate } = useResource(async () => {
   if (!auth.signedIn) return initial
   const category = type.value
@@ -45,9 +46,9 @@ const { data, error, loading, load, invalidate } = useResource(async () => {
     category === 'posts' || category === 'saved' ? read<Page<Post>>('library_posts', { type: category }) : initial.posts,
     category === 'spots' || category === 'saved' ? read<Page<Spot>>('library_spots', { type: category }) : initial.spots,
     category === 'trips' || category === 'posts' ? read<Page<Trip>>('library_trips') : initial.trips,
-    category === 'saved' ? savedSpotLeads().catch(() => [] as SpotLead[]) : initial.leads
+    category === 'saved' ? savedSpotLeads().catch(() => null) : initial.leads
   ])
-  return { posts, spots, trips, leads }
+  return { posts, spots, trips, leads: leads ?? [], leadsUnavailable: leads === null }
 }, initial)
 let active = true
 onHide(() => { active = false })
@@ -113,7 +114,6 @@ const itemCount = computed(() => data.value.posts.items.length + data.value.spot
   data.value.trips.items.length + visibleLeads.value.length)
 onLoad((options) => {
   type.value = libraryTypes.find((kind) => kind === options?.type) ?? 'trips'
-  void load()
 })
 onShow(() => { active = true; void load() })
 const empty = computed(() =>
@@ -129,7 +129,7 @@ const libraryEmpty = {
   trips: { title: '还没有出钓日志', description: '记下日期、渔获和心得，方便下次回看。', action: '记录鱼情', url: '/pages/post/compose' },
   posts: { title: '还没有鱼情记录', description: '渔获和钓法心得都可以记在这里。', action: '记录鱼情', url: '/pages/post/compose' },
   spots: { title: '还没有保存自己的钓位', description: '留下钓位位置和现场信息，下次可以直接找到。', action: '新增钓位', url: '/pages/spot/create' },
-  saved: { title: '还没有收藏', description: '收藏鱼情或钓位后，可以在这里回看。', action: '浏览钓友圈', url: '/pages/home/index' }
+  saved: { title: '还没有收藏', description: '收藏鱼情或钓位后，可以在这里回看。', action: '浏览钓友圈', url: '' }
 }
 const emptyState = computed(() => libraryEmpty[type.value])
 async function react(post: Post, kind: 'like' | 'bookmark') {
@@ -187,7 +187,9 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
     </view>
     <view v-else class="fishing-content stack">
       <MobileLoadError v-if="error" :message="error" @retry="load" />
-      <MobileSkeleton v-if="loading && empty" label="正在翻阅你的出钓记录…" />
+      <MobileLoadError v-else-if="data.leadsUnavailable && !loading" :inline="!empty"
+        title="部分收藏暂未加载" message="未能读取收藏的钓位线索，请重试。" @retry="load" />
+      <MobileSkeleton v-if="loading && empty" :label="'正在读取' + title + '…'" />
       <template v-if="type === 'posts' || type === 'saved'"
         ><view v-for="(post, index) in data.posts.items" :key="post.id" class="stack stack--tight"
           :class="{ 'mobile-stack-item': index > 0 || !!error }"
@@ -235,18 +237,18 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
           :likes="summaries[commentTarget.id]?.likes" @summary="applySummary" />
       </template>
       <MobileEmptyState show-actions
-        v-if="empty && !loading && !error && (type !== 'saved' || !hasMore)"
+        v-if="empty && !loading && !error && !data.leadsUnavailable && !hasMore"
         icon="document"
         :title="emptyState.title"
         :description="emptyState.description"
         ><MobileAction
           class="secondary"
-          @click="type === 'saved' ? uni.reLaunch({ url: emptyState.url }) : uni.navigateTo({ url: emptyState.url })"
+          @click="type === 'saved' ? returnToHomeTab('feed') : uni.navigateTo({ url: emptyState.url })"
           >{{ emptyState.action }}</MobileAction
         ></MobileEmptyState
       >
       <MobileListFooter class="mobile-stack-item" :loading="more.busy.value" :error="more.error.value"
-        :can-load-more="hasMore && !loading && !error" :finished="!hasMore && !loading && !error"
+        :can-load-more="hasMore && !loading && !error" :finished="!hasMore && !loading && !error && !data.leadsUnavailable"
         :count="itemCount" loading-label="正在加载更多记录…" @more="loadMore" />
       <text v-if="mutation.error.value" class="error" role="alert">{{
         mutation.error.value

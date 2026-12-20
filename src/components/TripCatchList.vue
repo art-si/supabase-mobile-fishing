@@ -13,8 +13,8 @@ const visible = computed(() => (expanded.value ? rows.value : rows.value.slice(0
 </script>
 <template>
   <view v-if="rows.length" class="trip-catch-list">
-    <view v-for="(row, index) in visible" :key="index" class="trip-catch-list__row">
-      <text class="name">{{ optionLabel('fishSpecies', row.species) || `渔获 ${index + 1}` }}</text>
+    <view v-for="(row, index) in visible" :key="index" class="trip-catch-list__row" :class="{ 'mobile-stack-item': index > 0 }">
+      <text class="name trip-catch-list__species">{{ optionLabel('fishSpecies', row.species) || `渔获 ${index + 1}` }}</text>
       <text class="caption"
         >{{
           row.count === null ? '尾数未记' : row.count === 0 ? '0 尾（空军）' : `${row.count} 尾`
@@ -24,12 +24,12 @@ const visible = computed(() => (expanded.value ? rows.value : rows.value.slice(0
     </view>
     <MobileAction
       v-if="rows.length > 3"
-      class="text-action"
+      class="text-action mobile-stack-item"
       :aria-expanded="expanded"
       @click="expanded = !expanded"
       >{{ expanded ? '收起渔获明细' : `查看全部 ${rows.length} 条渔获` }}</MobileAction
     >
-    <text v-if="rows.length > 1" class="caption trip-catch-list__total"
+    <text v-if="rows.length > 1" class="caption trip-catch-list__total mobile-stack-item"
       >{{ total.count === null ? '部分尾数未记录' : `合计 ${total.count} 尾` }} ·
       {{ total.weight_kg === null ? '部分未称重' : `共 ${total.weight_kg} kg` }}</text
     >
@@ -38,20 +38,28 @@ const visible = computed(() => (expanded.value ? rows.value : rows.value.slice(0
 <style lang="scss">
 .trip-catch-list {
   display: flex; flex-direction: column;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 12px;
+  /* #endif */
 }
 .trip-catch-list__row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 4px 16px;
+  /* #endif */
 }
-.trip-catch-list__row .name {
+.trip-catch-list__species {
   overflow-wrap: anywhere;
 }
 .trip-catch-list__total {
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
+/* #ifdef APP && VUE3-VAPOR */
+.trip-catch-list__row { flex-direction: row; }
+.trip-catch-list__species { margin-right: 16px; }
+/* #endif */
 </style>

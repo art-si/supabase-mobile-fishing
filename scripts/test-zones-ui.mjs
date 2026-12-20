@@ -197,12 +197,15 @@ try {
     waitUntil: 'domcontentloaded'
   })
   await page.getByRole('button', { name: '通过提醒', exact: true }).click()
+  assert.equal(await page.getByRole('button', { name: '退回', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: '查看已公开', exact: true }).getAttribute('aria-disabled'), 'true')
   await page.getByRole('button', { name: '确认通过', exact: true }).click()
   await page.getByText('请先填写核验与处理说明。', { exact: true }).waitFor()
   const beforeReview = writes.length
   await page
     .locator('textarea[aria-label="核验与处理说明"]')
     .fill('隔离审核测试，不是真实审核结论。')
+  await page.getByText('请先填写核验与处理说明。', { exact: true }).waitFor({ state: 'hidden' })
   await page.getByRole('button', { name: '确认通过', exact: true }).click()
   await page.getByText('没有符合条件的提醒。', { exact: true }).waitFor()
   assert.equal(writes.length, beforeReview + 1)

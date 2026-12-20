@@ -4,6 +4,7 @@ import { onLoad, onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-a
 import FishingShell from '@/components/FishingShell.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
+import ReviewLogin from '@/components/ReviewLogin.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
@@ -83,6 +84,7 @@ async function load(more = false) {
   }
 }
 function change(value: 'pending' | 'closed') {
+  if (section.value === value) return
   section.value = value
   clear()
   void load()
@@ -115,13 +117,16 @@ onUnload(() => {
 <template>
   <FishingShell title="社区举报" back>
     <view class="fishing-content stack">
-      <template v-if="!auth.signedIn">
+      <ReviewLogin v-if="review && !auth.signedIn" />
+      <template v-else-if="!auth.signedIn">
         <FishingEmptyState
           icon="shield"
-          :title="review ? '仅审核员可访问' : '登录后查看举报进度'"
+          title="登录后查看举报进度"
           description="举报记录不会向其他钓友公开。"
-        />
-        <MobileAction class="primary" @click="auth.requireLogin()">登录</MobileAction>
+          show-actions
+        >
+          <MobileAction class="primary" @click="auth.requireLogin()">登录</MobileAction>
+        </FishingEmptyState>
       </template>
       <template v-else>
         <view class="section-head row--wrap">
@@ -141,12 +146,12 @@ onUnload(() => {
           </view>
           <text v-else class="caption">社区内容与钓位纠错</text>
           <MobileAction class="text-action" :disabled="loading" @click="load()"
-            >刷新列表</MobileAction
+            >{{ loading && !loadingMore && items.length ? '刷新中…' : '刷新列表' }}</MobileAction
           >
         </view>
-        <MobileLoadError v-if="error" title="无法读取举报记录" :message="error" @retry="load()" />
+        <MobileLoadError v-if="error" class="mobile-stack-item" title="无法读取举报记录" :message="error" @retry="load()" />
         <template v-if="review">
-          <view v-if="items.length" class="panel">
+          <view v-if="items.length" class="panel mobile-stack-item">
             <MobileAction
               v-for="(item, index) in items"
               :key="item.id"
@@ -159,8 +164,8 @@ onUnload(() => {
                 <text class="caption"
                   >{{ reportTypeLabels[item.type] }} · {{ reportStatusLabels[item.status] }}</text
                 >
-                <text class="name report-text">{{ item.title || '已举报内容' }}</text>
-                <text class="caption">{{ relativeTime(item.created_at) }}</text>
+                <text class="name report-text mobile-stack-item--tight">{{ item.title || '已举报内容' }}</text>
+                <text class="caption mobile-stack-item--tight">{{ relativeTime(item.created_at) }}</text>
               </view>
               <MobileIcon name="chevron" :size="18" />
             </MobileAction>
@@ -195,9 +200,10 @@ onUnload(() => {
             :count="items.length" loading-label="正在加载更多举报记录…"
             error-title="更多举报记录暂未加载" @more="load(true)" />
         </view>
-        <MobileSkeleton v-if="loading && !loadingMore" label="正在读取举报记录…" />
+        <MobileSkeleton v-if="loading && !loadingMore && !items.length" class="mobile-stack-item" row="text" label="正在读取举报记录…" />
         <FishingEmptyState
           v-else-if="!items.length && !error && !next"
+          class="mobile-stack-item"
           icon="shield"
           :title="
             review
@@ -222,7 +228,9 @@ onUnload(() => {
 .content-report-record {
   display: flex;
   flex-direction: column;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 14px;
+  /* #endif */
   color: var(--ink);
 }
 .content-report-record__header {
@@ -230,13 +238,17 @@ onUnload(() => {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: 8px 12px;
+  /* #endif */
 }
 .content-report-record__state {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  /* #ifndef APP && VUE3-VAPOR */
   gap: var(--fishing-gap-small);
+  /* #endif */
 }
 .content-report-record__resolution {
   border-top: 1px solid var(--line);
@@ -250,6 +262,8 @@ onUnload(() => {
 .content-report-record__title,
 .content-report-record__reason,
 .content-report-record__resolution { margin-top: 14px; }
-.content-report-record__type { margin-left: var(--fishing-gap-small); }
+.content-report-record__type { margin-left: 8px; }
+.content-report-record__header, .content-report-record__state { flex-direction: row; }
+.content-report-record__state { margin-right: 12px; }
 /* #endif */
 </style>

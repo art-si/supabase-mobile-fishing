@@ -3,16 +3,22 @@
 // Emit concrete values for aliases as well as their semantic source. Native
 // Vapor does not resolve a custom property's value containing another var().
 $gap-small: 8px;
-$target: 48px;
+$target: 44px;
 
 @mixin text-tokens() {
-  // Keep the shared input and small-print sizes, with a lighter reading scale.
-  --mobile-type-title: 17px;
+  // Note uses a 14px reading scale and a 16px input to avoid focus zoom.
+  --mobile-type-title: 16px;
   --mobile-type-subtitle: var(--mobile-type-heading);
-  --mobile-type-body: 15px;
+  --mobile-type-heading: 15px;
+  --mobile-type-body: 14px;
+  --mobile-type-action: 14px;
+  --mobile-type-nav: 11px;
   /* #ifdef MP-WEIXIN */
-  --mobile-type-title: calc(9px + 8px * var(--mobile-text-scale, 1));
-  --mobile-type-body: calc(5px + 10px * var(--mobile-text-scale, 1));
+  --mobile-type-title: calc(8px + 8px * var(--mobile-text-scale, 1));
+  --mobile-type-heading: calc(7px + 8px * var(--mobile-text-scale, 1));
+  --mobile-type-body: calc(4px + 10px * var(--mobile-text-scale, 1));
+  --mobile-type-action: calc(6px + 8px * var(--mobile-text-scale, 1));
+  --mobile-type-nav: calc(5px + 6px * var(--mobile-text-scale, 1));
   /* #endif */
   --fishing-title-weight: 600;
   --fishing-title-size: var(--mobile-type-title);
@@ -21,9 +27,6 @@ $target: 48px;
   --fishing-input-size: var(--mobile-type-input);
   --fishing-action-size: var(--mobile-type-action);
   --mobile-empty-description-width: 210px;
-  /* #ifdef H5 */
-  --mobile-empty-description-width: 30ch;
-  /* #endif */
   /* #ifdef MP-WEIXIN */
   --mobile-empty-description-width: calc(210px * var(--mobile-text-scale, 1));
   /* #endif */
@@ -78,27 +81,38 @@ $target: 48px;
     @include typography.tokens();
     @include text-tokens();
     --fishing-gap-small: #{$gap-small};
-    --fishing-gap: 12px;
-    --fishing-inset: 16px;
+    --fishing-gap: 10px;
+    --fishing-inset: 12px;
     --fishing-page-inset: clamp(16px, 4vw, 24px);
     --fishing-page-start: max(var(--fishing-page-inset), var(--mobile-safe-left, 0px));
     --fishing-page-end: max(var(--fishing-page-inset), var(--mobile-safe-right, 0px));
-    --fishing-page-top: 12px;
+    --fishing-page-top: 6px;
     --fishing-form-width: 480px;
-    --fishing-card-padding: 20px;
-    --fishing-card-radius: 20px;
-    --fishing-control-radius: 14px;
+    --fishing-card-padding: 12px;
+    --fishing-card-radius: 24px;
+    --fishing-control-radius: 16px;
     --fishing-target: #{$target};
     --tms-control-height: max(var(--fishing-target), calc(1.45rem + 16px));
-    --fishing-auth-control-radius: 12px;
+    --fishing-auth-control-radius: 16px;
     --tms-control-font-size: var(--fishing-action-size);
     --tms-control-radius: var(--fishing-control-radius);
     --mobile-select-options-top: 8px;
     --mobile-select-option-border-width: 0px;
     --mobile-workspace-inset: var(--fishing-page-inset);
     --mobile-workspace-max-width: 600px;
+    /* #ifdef MP-WEIXIN */
+    --mobile-rail-max-width: 480px;
+    --mobile-rail-inset: 12px;
+    --mobile-auth-title-size: calc(10px + 8px * var(--mobile-text-scale, 1));
+    /* #endif */
     --mobile-workspace-card-radius: var(--fishing-card-radius);
     --mobile-workspace-card-padding: var(--fishing-card-padding);
+    --mobile-skeleton-avatar-size: 36px;
+    --mobile-skeleton-header-gap: 10px;
+    --mobile-skeleton-header-margin: 2px;
+    --mobile-skeleton-line-height: 10px;
+    --mobile-skeleton-line-gap: #{$gap-small};
+    --mobile-skeleton-fill: var(--inset);
     --mobile-workspace-canvas: var(--mist);
     --mobile-workspace-muted: var(--reed);
     --mobile-workspace-ink: var(--ink);
@@ -106,16 +120,31 @@ $target: 48px;
     --mobile-workspace-accent: var(--lake);
     --mobile-workspace-on-accent: var(--on-lake);
     --mobile-workspace-line: var(--line);
-    --mobile-segmented-background: var(--inset);
-    --mobile-segmented-selection: var(--paper);
+    --mobile-segmented-background: var(--paper);
+    --mobile-segmented-selection: var(--lake-soft);
+    --mobile-segmented-radius: 24px;
+    --mobile-group-radius: var(--fishing-card-radius);
+    --mobile-action-primary-radius: 24px;
+    --mobile-control-radius: var(--fishing-control-radius);
+    --mobile-directory-active-fill: var(--lake-soft);
+    --mobile-workspace-accent-surface: var(--lake-soft);
     --mobile-action-link-font-size: var(--fishing-label-size);
     --mobile-header-background: var(--mist);
-    --mobile-header-title-size: var(--fishing-title-size);
+    --mobile-header-title-size: 16px;
+    --mobile-header-content-height: 44px;
+    --mobile-header-min-height: 44px;
+    --mobile-header-icon-size: 18px;
+    /* #ifdef MP-WEIXIN */
+    --mobile-header-title-size: calc(8px + 8px * var(--mobile-text-scale, 1));
+    /* #endif */
+    /* #ifdef H5 */
+    --mobile-header-title-size: clamp(16px, 1rem, 26px);
+    /* #endif */
     --mobile-header-padding: calc(var(--fishing-page-top) + var(--mobile-safe-top, 0px))
-      var(--fishing-page-end) var(--fishing-gap-small) var(--fishing-page-start);
+      var(--fishing-page-end) 4px var(--fishing-page-start);
     --mobile-header-padding-top: calc(var(--fishing-page-top) + var(--mobile-safe-top, 0px));
     --mobile-header-padding-right: var(--fishing-page-end);
-    --mobile-header-padding-bottom: #{$gap-small};
+    --mobile-header-padding-bottom: 4px;
     --mobile-header-padding-left: var(--fishing-page-start);
     /* #ifdef APP && VUE3-VAPOR */
     --mobile-header-padding-right: var(--mobile-page-inset-right, 16px);
@@ -132,14 +161,6 @@ $target: 48px;
     --mobile-action-link-font-size: var(--fishing-label-size);
   }
   /* #endif */
-  @media (max-width: 360px) {
-    :root,
-    page,
-    .fishing-page,
-    .wd-root-portal {
-      --fishing-card-padding: 16px;
-    }
-  }
   @media (prefers-color-scheme: dark) {
     :root,
     page,

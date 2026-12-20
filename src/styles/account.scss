@@ -1,6 +1,14 @@
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
 /* #ifndef APP */
+.account-content, .login-content {
+  // Keep the password visibility control fully inside the input.
+  --tms-control-height: max(48px, calc(1.45rem + 16px));
+  /* #ifdef MP-WEIXIN */
+  --tms-control-height: max(48px, calc(1.45 * var(--mobile-type-input) + 16px));
+  /* #endif */
+}
+
 .mobile-checkbox .caption {
   display: inline-flex;
   align-items: center;
@@ -13,11 +21,11 @@
   --tms-control-radius: var(--fishing-auth-control-radius);
   --fishing-control-radius: var(--fishing-auth-control-radius);
   width: 100%;
-  padding-block: 12px 24px;
+  padding-block: 8px 20px;
   display: flex;
   flex-direction: column;
   /* #ifndef APP */
-  gap: 16px;
+  gap: 12px;
   /* #endif */
   .mobile-field__required {
     display: none;
@@ -53,17 +61,17 @@
 }
 .account-heading {
   /* #ifndef APP */
-  gap: 6px;
+  gap: 4px;
   /* #endif */
 }
 .account-form {
   /* #ifndef APP */
-  gap: 16px;
+  gap: 12px;
   /* #endif */
 }
 .account-number {
   /* #ifndef APP */
-  gap: 10px;
+  gap: 6px;
   /* #endif */
 }
 .account-title {
@@ -87,7 +95,7 @@
 }
 .account-phone-value {
   color: var(--ink);
-  font-size: var(--fishing-value-size);
+  font-size: var(--fishing-heading-size);
   font-weight: 600;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
@@ -134,18 +142,18 @@
   /* #endif */
 }
 .account-list {
-  padding: 0 16px;
+  padding: 0 var(--fishing-card-padding, 12px);
   background: var(--paper);
-  border-radius: 20px;
+  border-radius: var(--fishing-card-radius, 14px);
 }
 /* #ifndef APP */
 .account-list .list-row {
   width: 100%;
-  min-height: 72px;
+  min-height: 56px;
   /* #ifndef APP */
   gap: 12px;
   /* #endif */
-  padding-inline: 0;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
 .account-list .list-row:last-child {
@@ -157,7 +165,7 @@
   flex-direction: column;
   align-items: flex-start;
   /* #ifndef APP */
-  gap: 4px;
+  gap: 2px;
   /* #endif */
   flex: 1;
   min-width: 0;
@@ -169,11 +177,10 @@
 /* #endif */
 
 /* #ifdef APP && VUE3-VAPOR */
-// Every visible top-level section contributes 16px; the final margin plus 8px
-// padding matches H5's 24px bottom inset without a native :last-child selector.
+// The final section margin plus 8px padding matches H5's 20px bottom inset.
 .account-content {
   width: 100%;
-  padding-top: 12px;
+  padding-top: 8px;
   padding-bottom: 8px;
   --tms-control-radius: 12px;
   --fishing-control-radius: 12px;
@@ -187,39 +194,36 @@
   --mobile-field-error-focus-radius: 13px;
   --mobile-field-error-surface-focus-radius: 13px;
 }
-.account-content .mobile-field__focus-ring--error,
-.login-content .mobile-field__focus-ring--error {
+.mobile-field__focus-ring--error {
   border-color: var(--mobile-field-error, #c52228);
   top: -1px;
   right: -1px;
   bottom: -1px;
   left: -1px;
 }
-.account-section, .account-form-item { margin-bottom: 16px; }
-.account-step { font-size: var(--mobile-type-label, 13px); margin-bottom: 6px; }
+.account-section, .account-form-item { margin-bottom: 12px; }
+.account-step { font-size: var(--mobile-type-label, 13px); margin-bottom: 4px; }
 .account-title { font-size: var(--mobile-type-heading, 16px); }
-.account-description { font-size: var(--mobile-type-name, 14px); margin-top: 6px; }
+.account-description { font-size: var(--mobile-type-name, 14px); margin-top: 4px; }
 .account-label { font-size: var(--mobile-type-label, 13px); }
 .account-code-label { margin-bottom: 6px; }
-.account-phone-value { font-size: var(--mobile-type-body, 16px); margin-top: 10px; }
+.account-phone-value { font-size: var(--mobile-type-heading, 16px); margin-top: 6px; }
 .account-caption { font-size: var(--mobile-type-label, 13px); line-height: 1.6; }
 .mobile-action.account-send { min-height: var(--tms-control-height, 48px); padding-left: 12px; padding-right: 12px; }
-.account-content .mobile-action.primary,
-.account-content .mobile-action.secondary { border-radius: 12px; }
 .account-row {
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  min-height: native-layout.inset-minimum(72px, 28px, 1px);
-  padding: 14px 0;
+  min-height: native-layout.inset-minimum(56px, 20px, 1px);
+  padding: 10px 0;
   border-bottom-width: 1px;
   border-bottom-style: solid;
   border-bottom-color: var(--line);
 }
-.account-row--last { min-height: native-layout.inset-minimum(72px, 28px); border-bottom-width: 0; }
+.account-row--last { min-height: native-layout.inset-minimum(56px, 20px); border-bottom-width: 0; }
 .account-row-copy { margin-right: 12px; }
-.account-row-value { margin-top: 4px; }
+.account-row-value { margin-top: 2px; }
 .account-row-tail { margin-right: 12px; }
 /* #endif */

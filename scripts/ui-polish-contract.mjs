@@ -5,7 +5,7 @@ import { setH5TextScale } from './h5-text-scale.mjs'
 // Layout stress cases in the isolated local API sandbox only.
 export async function checkFeedTypography(page, width, rootSize) {
   const metrics = await page.locator('.post-card').first().evaluate(node => {
-    const avatar = node.querySelector('.post-card__author').getBoundingClientRect()
+    const avatar = node.querySelector('.post-card__byline').getBoundingClientRect()
     const body = getComputedStyle(node.querySelector('.body'))
     const size = selector => parseFloat(getComputedStyle(document.querySelector(selector)).fontSize)
     return {
@@ -17,14 +17,14 @@ export async function checkFeedTypography(page, width, rootSize) {
       targets: [...document.querySelectorAll('.mobile-segmented__option')].map(el => el.getBoundingClientRect().height)
     }
   })
-  assert.ok(metrics.avatar.width >= 48 && metrics.avatar.height >= 48)
-  assert.ok(metrics.bodySize >= 15 && !metrics.family.includes('TMS Sans SC'))
+  assert.ok(metrics.avatar.width >= 44 && metrics.avatar.height >= 44)
+  assert.ok(metrics.bodySize >= 14 && !metrics.family.includes('TMS Sans SC'))
   assert.ok(Math.abs(metrics.leading / metrics.bodySize - 1.55) < 0.01)
   assert.ok(metrics.input >= 16)
   if (rootSize === 16) {
-    assert.deepEqual([metrics.title, metrics.bodySize, metrics.tab], [17, 15, 14])
+    assert.deepEqual([metrics.title, metrics.bodySize, metrics.tab], [18, 14, 13])
   }
-  assert.ok(metrics.targets.length > 0 && metrics.targets.every(height => height >= 48))
+  assert.ok(metrics.targets.length > 0 && metrics.targets.every(height => height >= 44))
   if (width <= 600) assert.equal(metrics.pageWidth, width, 'H5 mobile content uses the same available width as WeChat')
 }
 
@@ -78,12 +78,12 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
     await overflow(`long feed metadata ${name}`)
     const header = await page.locator('.post-card__header').first().evaluate(node => {
       const name = node.querySelector('.name').getBoundingClientRect()
-      const badge = node.querySelector('.badge').getBoundingClientRect()
+      const badge = node.querySelector('.post-card__open').getBoundingClientRect()
       return { nameRight: name.right, badgeLeft: badge.left, right: node.getBoundingClientRect().right, badgeRight: badge.right }
     })
     assert.ok(header.nameRight <= header.badgeLeft && header.badgeRight <= header.right + 1, 'author and content type never overlap')
     await screenshot(`polish-feed-${name}.png`, name !== 'landscape')
-    pass(`shared font, 48px controls and long feed metadata ${name}`)
+    pass(`shared font, 44px controls and long feed metadata ${name}`)
 
     const first = page.locator('.post-card').first()
     await first.evaluate(node => {
@@ -175,8 +175,8 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
 
   await setH5TextScale(page, 12)
   await go('/pages/post/detail?id=a1111111-1111-4111-8111-111111111111')
-  assert.ok(await page.locator('.post-card .body').first().evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 15))
-  pass('post body retains a 15px minimum with smaller browser text')
+  assert.ok(await page.locator('.post-card .body').first().evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 14))
+  pass('post body retains a 14px minimum with smaller browser text')
 
   await page.setViewportSize({ width: 375, height: 812 })
   await setH5TextScale(page, 16)

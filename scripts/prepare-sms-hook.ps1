@@ -3,7 +3,10 @@
 # Default: read-only status. -Prepare: prebind the hook with all sending disabled.
 # -EnableLogin: enable phone + hook routing, requiring delivery to remain disabled.
 # -EnableDelivery / -DisableDelivery: toggle SMS delivery for mainland numbers.
-param([switch]$Prepare, [switch]$EnableLogin, [switch]$ConfigurePassword,
+# -EmailStatus / -ConfigureEmailChange: inspect or update only the email change template.
+# -ConfigureQqSmtp <sender>: interactive QQ SMTP setup, then apply the email change template.
+param([switch]$Prepare, [switch]$EnableLogin, [switch]$ConfigurePassword, [switch]$EmailStatus,
+  [switch]$ConfigureEmailChange, [string]$ConfigureQqSmtp,
   [switch]$EnableDelivery, [Alias('DisableTestDelivery')][switch]$DisableDelivery)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -56,7 +59,60 @@ function Invoke-ProjectApi([string]$Path, [string]$Method = 'GET', [object]$Body
     # Upstream bodies or request dumps can contain secrets: never emit them.
     $responseProperty = $_.Exception.PSObject.Properties['Response']
     $status = if ($responseProperty -and $responseProperty.Value) { [int]$responseProperty.Value.StatusCode } else { 0 }
+    if (($ConfigureEmailChange -or $ConfigureQqSmtp) -and $Method -eq 'PATCH' -and $status -eq 400 -and
+        $_.ErrorDetails.Message -match '(?i)custom.smtp|smtp.provider|default.smtp|free.plan|free.tier|custom email provider') {
+      throw 'The email service requires custom SMTP or a plan supporting template changes.'
+    }
     throw "Project configuration request failed (HTTP $status). Sensitive diagnostics withheld."
+  }
+}
+function Set-FishingQqSmtp([string]$Sender) {
+  if ($Sender -notmatch '^[1-9][0-9]{4,11}@qq\.com$' -or $authConfig.smtp_host -or [Console]::IsInputRedirected) {
+    throw 'Expected an interactive console, a numeric QQ email and no existing custom SMTP.'
+  }
+  $python = (Get-Command python.exe -CommandType Application | Select-Object -First 1).Source
+  # Pass the code only through stdin, never through argv, environment variables or files.
+  $probe = @'
+import smtplib, ssl, sys
+try:
+    with smtplib.SMTP_SSL("smtp.qq.com", 465, timeout=10, context=ssl.create_default_context()) as client:
+        client.login(sys.argv[1], sys.stdin.readline().strip())
+except smtplib.SMTPAuthenticationError:
+    sys.exit(2)
+except Exception:
+    sys.exit(1)
+'@
+  Write-Host "钓友集 · QQ 邮箱发信设置  |  $Sender"
+  Write-Host "仅连接 QQ 邮箱验证授权，并保存到钓友集 Supabase ($projectRef)。不会发送测试邮件。"
+  Write-Host '验证通过后自动启用 8 位绑定邮箱验证码。留空按回车取消。'
+  $secret = Read-Host '请粘贴 16 位 QQ 邮箱授权码，按回车确认（请勿输入 QQ 密码）' -AsSecureString
+  try {
+    $code = [Net.NetworkCredential]::new('', $secret).Password.Trim()
+    if ($code -cnotmatch '^[a-zA-Z0-9]{16}$') { throw '未输入有效的 16 位授权码，未更改后台。' }
+    $code | & $python -I -B -c $probe $Sender
+    if ($LASTEXITCODE -eq 2) { throw 'QQ 邮箱拒绝授权，未更改后台。请确认邮箱和授权码。' }
+    if ($LASTEXITCODE -ne 0) { throw '无法验证 QQ 邮箱连接，未更改后台。' }
+    $current = Invoke-ProjectApi '/config/auth'
+    if ($current.smtp_host -or $current.hook_send_email_enabled -or !$current.external_email_enabled -or
+        !$current.mailer_secure_email_change_enabled -or $current.mailer_otp_length -ne 8) {
+      throw 'Email settings changed while waiting. No changes made.'
+    }
+    $null = Invoke-ProjectApi '/config/auth' 'PATCH' @{
+      smtp_host = 'smtp.qq.com'
+      smtp_port = '465'
+      smtp_admin_email = $Sender
+      smtp_user = $Sender
+      smtp_sender_name = '钓友集'
+      smtp_pass = $code
+    }
+  } finally {
+    $code = $null
+    $secret.Dispose()
+  }
+  $saved = Invoke-ProjectApi '/config/auth'
+  if ($saved.smtp_host -ne 'smtp.qq.com' -or $saved.smtp_port -ne '465' -or
+      $saved.smtp_user -ne $Sender -or $saved.smtp_admin_email -ne $Sender -or $saved.smtp_sender_name -ne '钓友集') {
+    throw 'Could not verify SMTP settings. Check email status before retrying.'
   }
 }
 function Secret-Digest([string]$Value) {
@@ -69,11 +125,54 @@ function Auth-SecretDigest([string]$Value) {
   finally { $hmac.Dispose() }
 }
 try {
-  if (@(@($Prepare, $EnableLogin, $ConfigurePassword, $EnableDelivery, $DisableDelivery) | Where-Object { $_ }).Count -gt 1) { throw 'Configuration operations must be separate.' }
+  if (@(@($Prepare, $EnableLogin, $ConfigurePassword, $EnableDelivery, $DisableDelivery, $EmailStatus, $ConfigureEmailChange, $ConfigureQqSmtp) | Where-Object { $_ }).Count -gt 1) { throw 'Configuration operations must be separate.' }
+  if ($ConfigureQqSmtp) { $ConfigureEmailChange = $true }
   $token = [FishingSupabaseCredential]::ReadCliDefault()
   if ($token -notmatch '^sbp_(oauth_)?[a-f0-9]{40}$') { throw 'Supabase CLI default login not available. No changes made.' }
   $headers = @{ Authorization = "Bearer $token" }
   $authConfig = Invoke-ProjectApi '/config/auth'
+  if ($EmailStatus -or $ConfigureEmailChange) {
+    $content = (Get-Content -LiteralPath (Join-Path $PSScriptRoot '../supabase/templates/email-change.html') -Raw -Encoding utf8).Replace([string][char]13,'').Trim()
+    $subject = '钓友集 · 邮箱验证码'
+    if ($ConfigureEmailChange) {
+      if (!$authConfig.external_email_enabled -or $authConfig.hook_send_email_enabled -or
+          !$authConfig.mailer_secure_email_change_enabled -or $authConfig.mailer_otp_length -ne 8 -or
+          !$content.Contains('{{ .Token }}') -or $content -match 'ConfirmationURL|TokenHash|href=') {
+        throw 'Unexpected email configuration. No changes made.'
+      }
+      if ($ConfigureQqSmtp) { Set-FishingQqSmtp $ConfigureQqSmtp }
+      $null = Invoke-ProjectApi '/config/auth' 'PATCH' @{
+        mailer_subjects_email_change = $subject
+        mailer_templates_email_change_content = $content
+      }
+      $authConfig = Invoke-ProjectApi '/config/auth'
+    }
+    $template = [string]$authConfig.mailer_templates_email_change_content
+    $matchesTemplate = $template -ceq $content -and $authConfig.mailer_subjects_email_change -ceq $subject
+    if ($ConfigureEmailChange -and !$matchesTemplate) { throw 'Email change template readback mismatch.' }
+    [pscustomobject]@{
+      Project = $projectRef
+      EmailEnabled = $authConfig.external_email_enabled
+      SiteHost = ([uri]$authConfig.site_url).Host
+      SitePort = ([uri]$authConfig.site_url).Port
+      RedirectHosts = @($authConfig.uri_allow_list.Split(',') | ForEach-Object {
+        if ($_ -match '^https?://[a-z0-9.-]+(:[0-9]+)?(/|$)') { ([uri]$_).Host }
+      } | Select-Object -Unique)
+      CustomHook = $authConfig.hook_send_email_enabled
+      CustomSmtp = [bool]$authConfig.smtp_host
+      QqSmtp = $authConfig.smtp_host -eq 'smtp.qq.com' -and $authConfig.smtp_port -eq '465'
+      EmailLimitPerHour = $authConfig.rate_limit_email_sent
+      DoubleConfirm = $authConfig.mailer_secure_email_change_enabled
+      OTPCharacters = $authConfig.mailer_otp_length
+      ExpirySeconds = $authConfig.mailer_otp_exp
+      MinimumInterval = $authConfig.smtp_max_frequency
+      EmailChangeTemplate = [bool]$template
+      MatchesTemplate = $matchesTemplate
+      ContainsCode = $template -match '\{\{\s*\.Token\s*\}\}'
+      ContainsLink = $template -match 'ConfirmationURL|TokenHash|href='
+    } | ConvertTo-Json -Compress
+    return
+  }
   $stored = @(Invoke-ProjectApi '/secrets')
   if ($DisableDelivery) {
     $null = Invoke-ProjectApi '/secrets' 'POST' @(@{ name = 'SMS_DELIVERY_ENABLED'; value = 'false' })

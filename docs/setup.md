@@ -101,7 +101,7 @@ GitHub Pages 的 `docs` 打包、正式环境变量、仓库设置和独立高�
 
 H5/Capacitor 使用高德 JS API 与 `_AMapService` 服务器代理。代理限制上游路径、请求大小、频率，不能任意转发 URL；安全码不放客户端。
 
-2026-11-19 已复用相邻 `supabase-mobile-pro/modules/supabase-mobile-tms-driver/.env.local` 的 JS Key 和配对安全码。`node scripts/reuse-amap.mjs` 只迁移高德字段，不修改短信或登录配置，不回写 Pro。公开 Key 在 `VITE_AMAP_KEY`；安全码改名为**非 VITE** 的 `AMAP_SECURITY_JS_CODE`，仅供开发服务器读取。`.env.local` 忽略提交且禁止通过 Vite HTTP 读取。
+本机首次配置时，钓友集与驾驶员子仓同在 Pro 的 `modules` 目录，或钓友集独立克隆在 `supabase-mobile-pro` 旁边，均可复用驾驶员子仓的高德网页地图配置。先准备钓友集的 `.env.local`，再运行下面的命令并重新打开工作台中的钓友集。该命令仅补缺，已有一项与来源不配对时会停止。`node scripts/reuse-amap.mjs` 只迁移高德字段，不修改短信或登录配置，不回写 Pro。公开 Key 在 `VITE_AMAP_KEY`；安全码改名为**非 VITE** 的 `AMAP_SECURITY_JS_CODE`，仅供开发服务器读取。`.env.local` 忽略提交且禁止通过 Vite HTTP 读取。
 
 云端 `amap-js` 已部署，HTTPS 代理地址为 `https://jupuypvmgjpnpntfetqv.supabase.co/functions/v1/amap-js/_AMapService`。2026-11-24 已实测高德 JS SDK 可以保留该完整前缀转发，前端和发行检查已允许这一精确地址；GitHub Pages 默认直接使用它，无需独立代理域名。已有 Nginx 也可将一级 `/_AMapService/*` 转发到该目标。云函数将 Pages 精确来源与现有来源合并，安全码只在服务端。详见 [GitHub Pages 配置](github-pages.md)。`node scripts/configure-amap-cloud.mjs` 只用于首次配置或轮换服务端凭据。
 

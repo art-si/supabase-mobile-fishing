@@ -23,7 +23,8 @@ function scan(dir) {
     }
   }
 }
-for (const path of ['dist/build/h5', 'dist/build/mp-weixin']) {
+const buildRoot = process.env.FISHING_BUILD_ROOT || 'dist/build'
+for (const path of [resolve(buildRoot, 'h5'), resolve(buildRoot, 'mp-weixin')]) {
   assert.ok(existsSync(path), `Missing build: ${path}`)
   scan(path)
 }

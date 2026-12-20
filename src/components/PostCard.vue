@@ -19,14 +19,30 @@ import { useAuthStore } from '@/stores/auth'
 import type { Post } from '@/domain/models'
 import { createId, relativeTime } from '@/domain/rules'
 import { postCaption } from '@/domain/composition'
+import { isPublished, postReviewLabel } from '@/domain/moderation'
 const props = defineProps<{ post: Post; busy?: boolean; full?: boolean; mediaPending?: boolean }>()
 const emit = defineEmits<{ react: [kind: 'like' | 'bookmark']; open: []; deleted: [id: string] }>()
 const auth = useAuthStore(), card = ref<unknown>(), deletion = ref<InstanceType<typeof ContentDeleteAction>>()
 // Mount on first use, then let the sheet finish dismissal and restore focus.
 const commentsOpen = ref<boolean>()
 const commentCount = ref<number>()
+const reviewLabel = computed(() => props.full ? '' : postReviewLabel(props.post))
 watch(() => [props.post.id, props.post.comment_count, auth.context], () => { commentCount.value = undefined })
-function showComments() { if (longPress.allowClick()) commentsOpen.value = true }
+// #ifdef APP-ANDROID && VUE3-VAPOR
+import { inject } from 'vue'
+import { feedCommentsKey } from '@/services/feed-comments'
+const openHosted = inject(feedCommentsKey, undefined)
+// #endif
+function showComments() {
+  if (!longPress.allowClick()) return
+  // #ifdef APP-ANDROID && VUE3-VAPOR
+  if (openHosted) {
+    openHosted({ post: props.post, onCount: count => { commentCount.value = count } })
+    return
+  }
+  // #endif
+  commentsOpen.value = true
+}
 const authorMetaId = `post-author-meta-${createId()}`
 const authorTime = computed(() => relativeTime(props.post.created_at))
 const authorMeta = computed(() => [authorTime.value, props.post.author.city].filter(Boolean).join(' · '))
@@ -59,7 +75,7 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
         @click="person"
       >
         <view class="post-card__author">
-          <MobileAvatar :src="post.author.avatar?.url" :name="post.author.nickname" />
+          <MobileAvatar :size="36" :src="post.author.avatar?.url" :name="post.author.nickname" />
         </view>
         <view class="stack post-card__identity">
           <text class="name">{{ post.author.nickname }}</text>
@@ -78,9 +94,13 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
         <text class="caption post-card__detail-label">{{ kindLabel }}详情</text>
         <MobileIcon name="chevron" :size="16" color="var(--lake)" />
       </MobileAction>
+      <MobileAction v-else-if="!full" class="post-card__open" :aria-label="`查看${kindLabel}详情：${postCaption(post)}`" @click="open">
+        <text class="post-card__kind">{{ kindLabel }}</text>
+        <MobileIcon name="chevron" :size="14" color="var(--lake)" />
+      </MobileAction>
       <text v-else class="badge">{{ kindLabel }}</text>
     </view>
-    <text v-if="full && post.title.trim()" class="heading post-card__section">{{ post.title }}</text>
+    <text v-if="full && post.title.trim()" class="heading post-card__headline post-card__headline--full post-card__section" role="heading" aria-level="2">{{ post.title }}</text>
     <text v-if="full && post.body.trim()" class="body post-card__section">{{ post.body }}</text>
     <MobileAction
       v-else-if="!full && previewHasText"
@@ -89,7 +109,7 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
       :aria-label="`${post.body.trim() ? '阅读全文' : '阅读'}：${postCaption(post)}`"
       @click="open"
     >
-      <text v-if="post.title.trim()" class="heading">{{ post.title }}</text>
+      <text v-if="post.title.trim()" class="heading post-card__headline">{{ post.title }}</text>
       <text v-if="post.body.trim()" class="body post-card__summary" :class="{ 'post-card__summary--titled': !!post.title.trim() }" :max-lines="3">{{ post.body }}</text>
     </MobileAction>
     <MobileSkeleton
@@ -130,18 +150,19 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
         />
       </view>
     </view>
-    <view v-if="post.audience !== 'public' || post.status === 'hidden'" class="row row--wrap post-card__section">
+    <view v-if="post.audience !== 'public' || reviewLabel" class="row row--wrap post-card__section">
       <text v-if="post.audience !== 'public'" class="badge">{{
         optionLabel('audience', post.audience)
       }}</text>
-      <text v-if="post.status === 'hidden'" class="badge badge--warm">暂不可见</text>
+      <text v-if="reviewLabel" class="badge badge--warm">{{ reviewLabel }}</text>
     </view>
-    <DiscussionActions class="post-card__section" :class="{ 'mobile-list-card__actions': !full }"
+    <DiscussionActions v-if="isPublished(post.status)" class="post-card__section" :class="{ 'mobile-list-card__actions': !full }"
       :title="postCaption(post)" :likes="post.like_count" :comments="commentCount ?? post.comment_count"
       :liked="post.liked" :saved="post.saved" :busy="busy" @react="react" @comments="showComments" />
     <slot name="management" />
     <ContentDeleteAction ref="deletion" :id="post.id" type="post" :owner="post.author.id" :title="postCaption(post)" compact :show-button="false" :disabled="busy" @deleted="$emit('deleted',$event)" />
-    <CommentsSheet v-if="commentsOpen !== undefined" v-model="commentsOpen" :target="'post:' + post.id"
+    <CommentsSheet v-if="commentsOpen !== undefined && isPublished(post.status)" v-model="commentsOpen"
+      :target="'post:' + post.id" :private-post="post.audience === 'private'"
       :title="postCaption(post)" :likes="post.like_count" :author-id="post.author.id" @count="commentCount = $event" />
   </view>
 </template>
@@ -162,6 +183,18 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
 .post-card__header {
   align-items: center;
 }
+.post-card__headline.heading {
+  font-size: var(--fishing-title-size, 17px);
+  line-height: 1.45;
+  font-weight: 700;
+}
+.post-card__headline--full.heading { font-size: var(--mobile-header-title-size, 19px); }
+.post-card__kind {
+  margin-right: 3px;
+  color: var(--lake);
+  font-size: var(--fishing-label-size, 14px);
+  font-weight: 600;
+}
 .post-card__header--textless { flex-wrap: wrap; }
 .post-card__author {
   display: flex;
@@ -169,9 +202,9 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
   align-items: center;
   justify-content: center;
   flex: none;
-  width: var(--fishing-target, 48px);
-  min-height: var(--fishing-target, 48px);
-  margin-right: 10px;
+  width: 36px;
+  min-height: var(--fishing-target, 44px);
+  margin-right: 8px;
 }
 .post-card__identity {
   flex: 1;

@@ -60,7 +60,7 @@ export interface Post {
 }
 export interface Comment {
   media?: Media[]
-  status?: 'published' | 'hidden'
+  status?: Exclude<ContentStatus, 'deleted'>
   id: string
   post_id: string
   author: Profile

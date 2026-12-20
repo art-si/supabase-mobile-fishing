@@ -60,7 +60,7 @@ onLoad((options) => {
 })
 onShow(() => {
   if (resumeMediaPickerPage()) return
-  if (id.value) void load()
+  if (id.value && !loading.value) void load()
 })
 type Reaction = { id: string; kind: 'like' | 'bookmark'; enabled: boolean }
 const loginAction = useLoginAction<Reaction>((intent) => applyReaction(intent, true))
@@ -107,12 +107,15 @@ async function applyReaction(intent: Reaction, resumed = false) {
         :message="error"
         @retry="load"
       />
-      <template v-else-if="data">
+      <FishingEmptyState v-else-if="!data?.post" icon="document" title="暂时无法查看这条鱼情" show-actions>
+        <MobileAction class="secondary" @click="returnToHomeTab('feed')">返回钓友圈</MobileAction>
+      </FishingEmptyState>
+      <template v-else>
         <ContentReviewStatus
-          v-if="data.post.status === 'hidden'"
           :id="data.post.id"
           type="post"
           :status="data.post.status"
+          :update="data.post.content_update"
           :owner="data.post.author.id"
         />
         <PostCard

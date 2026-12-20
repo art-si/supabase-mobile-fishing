@@ -31,13 +31,21 @@ function message(error: unknown) {
       <text v-if="nickname?.trim()">{{ Array.from(nickname.trim())[0] }}</text>
       <FishMark v-else :size="44" />
     </MobileAvatarEditor>
-    <text class="caption">头像会公开显示。点击“保存资料”后生效。</text>
+    <text class="caption mobile-stack-item--tight">保存后，新头像会在个人主页和动态中显示。</text>
   </view>
 </template>
 
 <style scoped>
-.profile-avatar-field { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-/* #ifdef APP && VUE3-VAPOR */
-.profile-avatar-field > .caption { margin-top: 8px; }
-/* #endif */
+.profile-avatar-field {
+  display: flex;
+  flex-direction: column;
+  /* #ifndef APP && VUE3-VAPOR */
+  gap: 8px;
+  /* #endif */
+  padding: var(--fishing-inset, 16px);
+  border-radius: var(--fishing-card-radius, 18px);
+  background-color: var(--lake-soft);
+  --mobile-workspace-accent-soft: var(--paper);
+  --mobile-avatar-background: var(--paper);
+}
 </style>

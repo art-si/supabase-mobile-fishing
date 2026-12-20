@@ -2,6 +2,7 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
+import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
@@ -148,9 +149,14 @@ async function unlink() {
 
 <template>
   <FishingShell title="第三方账号" back narrow>
-    <view class="fishing-content account-content">
-      <MobileSkeleton v-if="loading && !accounts.length" class="account-section" label="正在读取账号绑定…" />
-      <MobileAction v-else-if="!auth.signedIn" class="primary account-section" @click="auth.requireLogin()">登录后管理绑定</MobileAction>
+    <view v-if="!auth.signedIn" class="fishing-content stack">
+      <FishingEmptyState icon="user" show-actions title="登录后管理第三方账号"
+        description="查看已绑定的平台，或解除不再使用的绑定。">
+        <MobileAction class="primary" @click="auth.requireLogin()">手机号登录</MobileAction>
+      </FishingEmptyState>
+    </view>
+    <view v-else class="fishing-content account-content">
+      <MobileSkeleton v-if="loading && !accounts.length" class="account-section" row="text" label="正在读取账号绑定…" />
       <template v-else>
         <MobileLoadingStatus v-if="loading" class="account-section" label="正在更新账号绑定…" />
         <text v-if="!canBind && accounts.some(row => row.available)" class="caption account-section account-caption">绑定请在钓友集网页版完成。</text>
@@ -166,6 +172,10 @@ async function unlink() {
               :aria-label="'绑定' + platforms[account.platform]" :disabled="busy" @click="bind(account.platform)">绑定</MobileAction>
           </view>
         </view>
+        <FishingEmptyState v-if="!loading && !accounts.length && !error && !notice && !busy"
+          icon="user" title="暂无可绑定的第三方账号" show-actions>
+          <MobileAction class="secondary" @click="load">刷新列表</MobileAction>
+        </FishingEmptyState>
         <text v-if="notice" class="caption account-section account-caption" role="status">{{ notice }}</text>
         <MobileLoadError class="account-section" v-if="error && !busy" title="账号绑定暂未加载" :message="error" @retry="load" />
       </template>

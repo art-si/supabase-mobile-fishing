@@ -6,8 +6,11 @@ import { chromium } from 'playwright'
 
 // Reuse test-login's isolated fixture build. All external requests terminate here.
 // This script never sends real SMS or changes a remote account.
-const root = resolve('dist/test/login-active')
-const output = resolve('artifacts/account-security')
+const root = resolve(process.env.H5_BUILD_DIR || 'dist/test/login-active')
+const emailOtp = process.env.VITE_EMAIL_CHANGE_OTP !== 'false'
+const sendEmail = emailOtp ? '获取邮箱验证码' : '发送验证邮件'
+const resendEmail = emailOtp ? '重新获取验证码' : '重新发送验证邮件'
+const output = resolve(process.env.UI_OUTPUT_DIR || 'artifacts/account-security')
 mkdirSync(output, { recursive: true })
 const mime = {
   '.html': 'text/html',
@@ -33,7 +36,7 @@ const server = createServer((req, res) => {
     res.end()
   }
 })
-await new Promise((done) => server.listen(0, '0.0.0.0', done))
+await new Promise((done) => server.listen(0, '127.0.0.1', done))
 const base = `http://127.0.0.1:${server.address().port}`
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const id = '22222222-2222-4222-8222-222222222222'
@@ -168,9 +171,8 @@ async function setup(signedIn = false) {
         body: JSON.stringify(body)
       })
     if (request.method() === 'OPTIONS') return json(200, {})
-    assert.equal(
-      request.headers().apikey,
-      'sb_publishable_contract_test_only',
+    assert.ok(
+      request.headers().apikey === 'sb_publishable_contract_test_only',
       'isolated fixture key required'
     )
     if (url.pathname === '/rest/v1/rpc/fishing_dictionaries')
@@ -201,7 +203,13 @@ async function setup(signedIn = false) {
       if (state.wrongCode)
         return json(403, { error_code: 'otp_expired', msg: 'PRIVATE_UPSTREAM_SENTINEL' })
       if (data.type === 'email_change') {
-        assert.equal(data.email,state.pendingEmail)
+        assert.match(data.token, /^\d{8}$/)
+        assert.ok(data.email === state.pendingEmail || (state.email && data.email === state.email))
+        if (state.email && !state.firstVerifiedEmail) {
+          state.firstVerifiedEmail = data.email
+          return json(200, { message: 'confirmation required' })
+        }
+        assert.notEqual(data.email, state.firstVerifiedEmail)
         state.email = state.pendingEmail
         state.pendingEmail = ''
       }
@@ -219,7 +227,12 @@ async function setup(signedIn = false) {
         if (state.updateGate) await state.updateGate
         if (data.phone && state.conflict)
           return json(422, { error_code: 'phone_exists', msg: 'PRIVATE_UPSTREAM_SENTINEL' })
-        if (data.email) state.pendingEmail = data.email
+        if (data.email) {
+          if (state.limitMail) return json(429, { error_code: 'over_email_send_rate_limit' }, { 'Retry-After': '90' })
+          state.pendingEmail = data.email
+          state.emailChangeSentAt = new Date().toISOString()
+          state.firstVerifiedEmail = ''
+        }
         if (data.password) {
           state.password = data.password
           state.passwordConfigured = true
@@ -231,6 +244,7 @@ async function setup(signedIn = false) {
         phone_confirmed_at: '2026-11-18T00:00:00Z',
         email: state.email || '',
         new_email: state.pendingEmail || '',
+        email_change_sent_at: state.emailChangeSentAt || null,
         email_confirmed_at: state.email ? '2026-12-18T00:00:00Z' : null,
         new_phone: data?.phone || ''
       })
@@ -259,6 +273,15 @@ async function setup(signedIn = false) {
 async function open(page, route) {
   await page.goto(base + '/#/' + route, { waitUntil: 'networkidle' })
   await page.locator('.fishing-page').waitFor()
+}
+async function logoutToHome(page) {
+  await open(page, 'pages/settings/index')
+  await button(page, '退出登录').click()
+  await button(page, '清除草稿并退出').click()
+  await page.waitForFunction(() => !localStorage.getItem('dyj.auth.v1'))
+  // The session is cleared before the settings page finishes relaunching Home.
+  await page.waitForURL((url) => url.hash === '#/' || url.hash.startsWith('#/pages/home'))
+  await page.getByRole('navigation', { name: '主导航' }).waitFor()
 }
 async function text(page, value) {
   await page.getByText(value, { exact: true }).first().waitFor()
@@ -309,14 +332,17 @@ async function centeredLoginSwitch(page, name) {
     const button = el.getBoundingClientRect(),
       text = range.getBoundingClientRect(),
       row = el.parentElement.getBoundingClientRect(),
-      brand = el.parentElement.querySelector('.login-brand').getBoundingClientRect()
+      brand = el.closest('.login-content').querySelector('.login-brand').getBoundingClientRect(),
+      selected = el.parentElement.querySelector('.login-current').getBoundingClientRect()
     return {
       buttonCenter: button.x + button.width / 2,
       textCenter: text.x + text.width / 2,
       width: button.width, height: button.height,
-      wrapped: button.top >= brand.bottom - 1,
-      brandGap: button.left - brand.right,
-      rightGap: row.right - button.right,
+      brandGap: row.top - brand.bottom,
+      controlOffset: Math.abs(button.top - selected.top),
+      widthDifference: Math.abs(button.width - selected.width),
+      outsideGap: Math.abs(row.right - Math.max(button.right, selected.right) -
+        (Math.min(button.left, selected.left) - row.left)),
       visible: button.left >= 0 && button.right <= innerWidth + 1 &&
         button.top >= 0 && button.bottom <= innerHeight + 1,
       textFits: text.left >= button.left - 1 && text.right <= button.right + 1 &&
@@ -329,10 +355,9 @@ async function centeredLoginSwitch(page, name) {
   )
   assert.ok(value.width >= 44 && value.height >= 48, name + ' login switch tap target')
   assert.ok(value.visible && value.textFits, name + ' clipped login switch')
-  if (!value.wrapped) {
-    assert.ok(value.brandGap >= 8, name + ' login switch too close to brand')
-    assert.ok(Math.abs(value.rightGap) <= 1, name + ' login switch must align with row end')
-  }
+  assert.ok(value.brandGap >= 8, name + ' login switch too close to brand')
+  assert.ok(value.controlOffset <= 1 && value.widthDifference <= 1 && value.outsideGap <= 1,
+    name + ' login methods must share a row with equal widths and symmetric insets')
   metrics.push({ name: name + '-switch-text-centers', ...value })
 }
 async function check(name, signedIn, action) {
@@ -440,16 +465,113 @@ try {
     }
     assert.equal(state.requests.length, 0, 'review must not send OTP requests')
   })
+  await check('delete-cancel-clears-confirmation', true, async ({page, state}) => {
+    await open(page, 'pages/settings/index')
+    const dialog = page.getByRole('dialog', { name: '注销钓友集账号' })
+    const confirmation = field(page, '输入“注销”确认')
+    await button(page, '注销账号').click()
+    await confirmation.fill('不注销')
+    await button(page, '取消注销').click()
+    await dialog.waitFor({ state: 'hidden' })
+    await button(page, '注销账号').click()
+    await dialog.waitFor()
+    assert.equal(await confirmation.inputValue(), '')
+    assert.equal(await button(page, '永久注销账号').isEnabled(), false)
+    await button(page, '取消注销').click()
+    assert.equal(state.requests.filter(r => r.path.includes('account-delete')).length, 0)
+  })
+  await check('email-link-returns-to-server-confirmed-state', true, async ({page, state}) => {
+    state.pendingEmail = 'new@example.test'
+    state.emailChangeSentAt = new Date().toISOString()
+    await open(page,'pages/account/email')
+    await button(page,'刷新绑定状态').waitFor()
+    assert.equal(await field(page,'邮箱验证码').count(),emailOtp ? 1 : 0)
+    assert.equal(await page.getByRole('button',{name:/秒后可重新获取/}).isEnabled(),false)
+    await shot(page, emailOtp ? 'email-code-pending' : 'email-link-pending')
+    await button(page,'刷新绑定状态').click()
+    if (emailOtp) await field(page,'邮箱验证码').waitFor()
+    else await button(page,'我收到的是数字验证码').waitFor()
+    assert.equal(await page.getByText('已绑定邮箱',{exact:true}).count(),0)
+    state.email = state.pendingEmail
+    state.pendingEmail = ''
+    await button(page,'刷新绑定状态').click()
+    await text(page,'已绑定邮箱')
+    await text(page,'邮箱已验证。')
+    assert.equal(await field(page, '新邮箱').inputValue(), '')
+    await shot(page,'email-confirmed')
+    assert.equal(state.requests.filter(r=>r.method==='PUT'||r.path==='/auth/v1/verify').length,0)
+  })
   await check('email-binding-and-verification', true, async ({page, state}) => {
     await open(page, 'pages/account/security')
     await page.getByText('登录邮箱',{exact:true}).click()
+    await field(page,'邮箱地址').fill('invalid-address')
+    await button(page,sendEmail).click()
+    await text(page,'请输入有效的邮箱地址')
+    assert.equal(await field(page,'邮箱地址').evaluate(input => document.activeElement === input),true)
+    assert.equal(state.requests.filter(r=>r.method==='PUT').length,0)
     await field(page,'邮箱地址').fill('angler@example.test')
-    await button(page,'发送验证邮件').click()
-    await field(page,'邮箱验证码').fill('123456')
+    await page.getByText('请输入有效的邮箱地址',{exact:true}).waitFor({state:'hidden'})
+    await button(page,sendEmail).click()
+    if (!emailOtp) await button(page,'我收到的是数字验证码').click()
+    await field(page,'邮箱验证码').waitFor()
+    await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '邮箱验证码')
+    assert.equal(await field(page,'邮箱验证码').getAttribute('maxlength'),'8')
+    assert.equal(await page.getByRole('button',{name:/秒后可重新获取/}).isEnabled(), false)
+    await layout(page, 'email-code-375')
+    await shot(page, 'email-code-375')
+    await field(page,'邮箱验证码').fill('12345678')
+    // A password manager can change the native value before uni-input emits an update.
+    await field(page,'邮箱地址').evaluate(input => { input.value = 'another@example.test' })
+    await button(page,'验证邮箱').click()
+    await button(page,'继续验证上次的邮箱').waitFor()
+    assert.equal(state.requests.filter(r=>r.path==='/auth/v1/verify').length,0)
+    await button(page,'继续验证上次的邮箱').click()
+    await page.waitForFunction(() => document.querySelector('input[aria-label="邮箱地址"]')?.value === 'angler@example.test')
+    await field(page,'邮箱验证码').fill('12345678')
+    await field(page,'邮箱地址').fill('another@example.test')
+    await button(page,'继续验证上次的邮箱').waitFor()
+    assert.equal(await field(page,'邮箱验证码').count(),0)
+    await button(page,'继续验证上次的邮箱').click()
+    await page.waitForFunction(() => document.querySelector('input[aria-label="邮箱地址"]')?.value === 'angler@example.test')
+    assert.equal(await field(page,'邮箱验证码').inputValue(),'')
+    await field(page,'邮箱验证码').fill('123')
+    await button(page,'验证邮箱').click()
+    await text(page,'请输入邮件中的 8 位数字验证码')
+    assert.equal(state.requests.filter(r=>r.path==='/auth/v1/verify').length,0)
+    await field(page,'邮箱验证码').fill('01234567')
+    await page.getByText('请输入邮件中的 8 位数字验证码',{exact:true}).waitFor({state:'hidden'})
     await button(page,'验证邮箱').click()
     await text(page,'已绑定邮箱')
     assert.equal(state.email,'angler@example.test')
+    assert.equal(state.requests.find(r=>r.path==='/auth/v1/verify').data.token, '01234567')
     assert.equal(state.requests.filter(r=>r.path==='/auth/v1/otp').length,0)
+  })
+  await check('email-change-both-addresses', true, async ({page, state}) => {
+    state.email = 'old@example.test'
+    state.pendingEmail = 'new@example.test'
+    await open(page, 'pages/account/email')
+    await button(page,resendEmail).click()
+    if (!emailOtp) await button(page,'我收到的是数字验证码').click()
+    await field(page,'邮箱验证码').fill('00012345')
+    await button(page,'验证新邮箱').click()
+    await text(page,'新邮箱已验证，请输入原邮箱收到的验证码。')
+    assert.equal(state.email,'old@example.test')
+    assert.equal(await field(page,'邮箱验证码').inputValue(),'')
+    await field(page,'邮箱验证码').fill('12345678')
+    await button(page,'验证原邮箱').click()
+    await text(page,'邮箱已验证。')
+    assert.equal(state.email,'new@example.test')
+    assert.equal(state.requests.filter(r=>r.path==='/auth/v1/verify').length,2)
+  })
+  await check('email-old-link-and-throttle', true, async ({page, state}) => {
+    state.pendingEmail = 'older-request@example.test'
+    state.limitMail = true
+    await open(page, 'pages/account/email')
+    await button(page,resendEmail).click()
+    await text(page,'验证邮件发送过于频繁，请稍后再试')
+    assert.equal(await page.getByRole('button',{name:/秒后可重新获取/}).isEnabled(),false)
+    assert.equal(await page.getByText('验证邮件已发送。',{exact:true}).count(),0)
+    assert.equal(state.requests.filter(r=>r.method==='PUT').length,1)
   })
   await check('password-login-visibility-errors-and-session', false, async ({ page, state }) => {
     await open(page, 'pages/login/index')
@@ -544,12 +666,7 @@ try {
         false,
         'password stays out of all app web storage'
       )
-      await open(page, 'pages/settings/index')
-      await button(page, '退出登录').click()
-      await button(page, '清除草稿并退出').click()
-      await page.waitForFunction(() => !localStorage.getItem('dyj.auth.v1'))
-      await page.waitForURL((url) => url.hash === '#/' || url.hash.startsWith('#/pages/home'))
-      await page.getByRole('navigation', { name: '主导航' }).waitFor()
+      await logoutToHome(page)
       const grants = state.requests.filter((r) => r.path.startsWith('/auth/v1/token')).length
       await open(page, 'pages/login/index')
       await text(page, '密码登录')
@@ -681,6 +798,7 @@ try {
     await text(page, '两次输入的密码不一致')
     await shot(page, 'reset-password-mismatch')
     await field(page, '确认新密码').fill('FixturePassword1')
+    await page.getByText('两次输入的密码不一致', { exact: true }).waitFor({ state: 'hidden' })
     await button(page, '保存密码并登录').click()
     await text(page, '密码已设置')
     assert.equal(state.password, 'FixturePassword1')
@@ -759,6 +877,21 @@ try {
       )
     }
   )
+  await check('mine-resumes-skipped-password-setup', recent, async ({page, state}) => {
+    state.passwordConfigured = false
+    await open(page, 'pages/home/index?tab=mine')
+    await button(page, '设置登录密码').waitFor()
+    await shot(page, 'mine-setup-375')
+    await button(page, '设置登录密码').click()
+    await field(page, '新密码').fill('FixturePassword1')
+    await field(page, '确认新密码').fill('FixturePassword1')
+    await button(page, '保存新密码').click()
+    await text(page,'密码已设置')
+    await button(page,'完成').click()
+    await text(page, '我的收藏')
+    await button(page,'设置登录密码').waitFor({state:'hidden'})
+    assert.equal(state.requests.filter(r=>r.path==='/auth/v1/otp').length,0)
+  })
   await check(
     'sms-registration-password-setup-remember-and-next-password-login',
     false,
@@ -769,7 +902,7 @@ try {
       await field(page, '手机号码').fill(oldPhone)
       await button(page, '获取验证码').click()
       await field(page, '短信验证码').fill('010203')
-      await button(page, '登录 / 注册').click()
+      await button(page, '登录或注册').click()
       await text(page, '设置登录密码')
       await field(page, '新密码').waitFor()
       assert.equal(await field(page, '短信验证码').count(), 0)
@@ -814,10 +947,7 @@ try {
         !page.url().includes('pages/login/index'),
         'completion must not return to registration'
       )
-      await open(page, 'pages/settings/index')
-      await button(page, '退出登录').click()
-      await button(page, '清除草稿并退出').click()
-      await page.waitForFunction(() => !localStorage.getItem('dyj.auth.v1'))
+      await logoutToHome(page)
       await open(page, 'pages/login/index')
       await text(page, '密码登录')
       await page.waitForFunction(
@@ -840,7 +970,7 @@ try {
       await agreeToLoginTerms(page)
       await field(page, '手机号码').fill(oldPhone)
       await field(page, '短信验证码').fill('010203')
-      await button(page, '登录 / 注册').click()
+      await button(page, '登录或注册').click()
       await page.waitForURL((url) => !url.hash.includes('pages/login'))
       assert.ok(!page.url().includes('pages/account/password'))
       assert.equal(state.requests.filter((r) => r.method === 'PUT').length, 0)
@@ -863,7 +993,7 @@ try {
       await agreeToLoginTerms(page)
       await field(page, '手机号码').fill(oldPhone)
       await field(page, '短信验证码').fill('010203')
-      await button(page, '登录 / 注册').click()
+      await button(page, '登录或注册').click()
       await text(page, '服务暂时不可用，请稍后重试')
       await button(page, '继续登录').waitFor()
       state.passwordStateError = false
@@ -882,20 +1012,23 @@ try {
       state.passwordStateGate = new Promise((done) => {
         release = done
       })
-      await open(page, 'pages/login/index')
+      await open(page, 'pages/home/index?tab=mine')
+      await button(page, '手机号登录或注册').click()
       await agreeToLoginTerms(page)
       await field(page, '手机号码').fill(oldPhone)
       await field(page, '短信验证码').fill('010203')
       const checking = page.waitForRequest((request) =>
         request.url().includes('/rpc/fishing_password_configured')
       )
-      await button(page, '登录 / 注册').click()
+      await button(page, '登录或注册').click()
       await checking
-      await button(page, '联系客服').click()
-      await page.waitForURL((url) => url.hash.includes('pages/contact'))
+      // Interactive login controls are disabled during this request. System back still works.
+      await page.goBack()
+      await page.waitForURL((url) => url.hash.includes('pages/home'))
       release()
       await page.waitForLoadState('networkidle')
-      assert.ok(page.url().includes('pages/contact'))
+      await button(page, '设置登录密码').waitFor()
+      assert.ok(page.url().includes('pages/home'))
       assert.equal(state.browserPasswordWrites, 0)
     }
   )
@@ -948,6 +1081,7 @@ try {
   await check('security-forms-all-viewport-states', true, async ({ page }) => {
     for (const route of [
       'pages/account/security',
+      'pages/account/email',
       'pages/account/password?mode=set',
       'pages/account/phone'
     ]) {

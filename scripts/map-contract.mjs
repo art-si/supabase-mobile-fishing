@@ -58,6 +58,7 @@ export async function mapContract({
     const body = request.postDataJSON()
     calls.push({ path: url.pathname, body, authorization: request.headers().authorization })
     if (url.pathname === '/rest/v1/rpc/fishing_moderation') return reply({ allowed: false })
+    if (url.pathname === '/rest/v1/rpc/fishing_dictionaries') return reply([])
     if (url.pathname === '/rest/v1/rpc/fishing_read') return reply({ items: [], next: null })
     if (url.pathname === '/rest/v1/rpc/fishing_spot_creation_check') return reply({ blocked: false, sources: [], checked_at: '2026-01-01T00:00:00Z' })
     if (url.pathname === '/rest/v1/rpc/fishing_zones_read') {
@@ -286,8 +287,14 @@ export async function mapContract({
   await page.locator('input[aria-label="搜索高德地点"]').press('Enter')
   await visible('没有找到相关水域，试试完整名称或切换到全部地点。')
   assert.equal(await page.locator('.static-map-image').count(), 0)
-  await button('全部地点').click()
+  const beforeWhitespace = searchCalls().length
+  await fill('搜索高德地点', '无结果 ')
+  await searchInput.press('Enter')
+  await visible('没有找到相关水域，试试完整名称或切换到全部地点。')
+  assert.equal(searchCalls().length, beforeWhitespace)
+  await button('在全部地点中搜索').click()
   await visible('没有找到相关地点，试试附近的桥、公园或更换城市。')
+  assert.equal(searchCalls().at(-1).body.query, '无结果')
   assert.equal(searchCalls().at(-1).body.kind, undefined)
   await button('水域').click()
   await visible('没有找到相关水域，试试完整名称或切换到全部地点。')
@@ -335,6 +342,15 @@ export async function mapContract({
   await page.locator('.spot-entry__address').getByText('北太子湖', { exact: true }).waitFor()
   await page.locator('.spot-entry__address').getByText('武汉市', { exact: true }).waitFor()
   assert.equal(await page.locator('input[aria-label="钓位名称（选填）"]').inputValue(), '保留这个草稿名')
+  await button('更换水域').click()
+  await visible('地图暂时未能加载')
+  await fallbackSearch.click()
+  await searchInput.waitFor()
+  await button('返回上一页').click()
+  await page.locator('.spot-entry__address').getByText('北太子湖', { exact: true }).waitFor()
+  await page.locator('.spot-entry__address').getByText('武汉市', { exact: true }).waitFor()
+  assert.equal(await page.locator('input[aria-label="钓位名称（选填）"]').inputValue(), '保留这个草稿名')
+  pass('cancelling a second water search keeps the original location, city and draft name')
   assert.equal(
     calls.some((c) => c.path.includes('fishing_write')),
     false

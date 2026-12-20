@@ -60,6 +60,8 @@ async function fixture(path, reply, width = 375) {
     const req = route.request()
     const url = new URL(req.url())
     if (url.origin === base || !['http:', 'https:'].includes(url.protocol)) return route.continue()
+    // Keep SDK loading offline when the local build has the map enabled.
+    if (url.hostname === 'webapi.amap.com' && req.resourceType() === 'script') return route.abort('internetdisconnected')
     if (url.origin !== backend) {
       escaped.push(url.hostname)
       return route.abort()
@@ -80,6 +82,44 @@ async function fixture(path, reply, width = 375) {
 async function down(page) {
   await page.mouse.move(150, 500)
   await page.mouse.wheel(0, 12000)
+}
+
+async function feedReturn() {
+  const refresh = Promise.withResolvers()
+  const items = eight(post)
+  let reads = 0
+  const { page, context } = await fixture('/pages/home/index', async (_, input) => {
+    if (input.action === 'post') return { json: { post: items.at(-1), comments: [], comments_next: null } }
+    if (input.action === 'feed') {
+      if (++reads > 1) await refresh.promise
+      return { json: { items, next: null } }
+    }
+    return { json: { items: [], next: null } }
+  })
+  try {
+    const last = page.getByText(items.at(-1).title, { exact: true })
+    await footer(page).waitFor()
+    await down(page)
+    await page.waitForFunction(() => scrollY > 0 && scrollY + innerHeight >= document.scrollingElement.scrollHeight - 1)
+    const before = await page.evaluate(() => scrollY)
+    await last.click()
+    await page.waitForURL(/pages\/post\/detail/)
+    await page.locator('.post-card:visible').waitFor()
+    await page.goBack()
+    await footer(page).waitFor()
+    await page.waitForFunction(() => scrollY > 0)
+    const during = await page.evaluate(() => scrollY)
+    assert.ok(reads > 1, 'feed should refresh after returning from a post')
+    refresh.resolve()
+    await footer(page).locator('.mobile-list-footer__summary').waitFor()
+    const after = await page.evaluate(() => scrollY)
+    assert.ok(Math.abs(before - during) <= 1 && Math.abs(before - after) <= 1,
+      `feed scroll changed on return: ${before} → ${during} → ${after}`)
+    checks.push({ name: 'feed-return', before, during, after })
+  } finally {
+    refresh.resolve()
+    await context.close()
+  }
 }
 
 async function backgroundSpots() {
@@ -118,6 +158,50 @@ async function backgroundSpots() {
   }
 }
 
+async function spotSearch() {
+  const delayed = Promise.withResolvers()
+  let attempts = 0
+  const { page, context } = await fixture('/pages/home/index?tab=spots', async (url, input) => {
+    if (url.endsWith('/fishing_list_spot_leads')) return { json: [] }
+    if (input.action !== 'spots') return { json: { items: [], next: null } }
+    if (!input.payload.query) return { json: { items: [spot(1)], next: null } }
+    if (++attempts === 1) {
+      await delayed.promise
+      return { status: 500, json: { message: 'fixture' } }
+    }
+    return { json: { items: [], next: null } }
+  }, 320)
+  try {
+    const original = page.getByText(spot(1).name, { exact: true })
+    const search = page.locator('input[aria-label="按水域、城市或鱼种搜索钓位"]')
+    await original.waitFor()
+    assert.equal(await page.getByRole('button', { name: '水域地图', exact: true }).count(), 0)
+    const field = await page.locator('.fishing-spots .mobile-search').boundingBox()
+    assert.ok(field && field.height >= 44 && field.width >= 280, '320px: search occupies the row')
+    const filters = page.getByRole('group', { name: '水域类型' })
+    const rows = await filters.getByRole('button').evaluateAll(buttons => buttons.map(button => {
+      const { top, height, width } = button.getBoundingClientRect()
+      return { top, height, width }
+    }))
+    assert.ok(rows.length > 1 && rows.every(row => row.top === rows[0].top && row.height >= 44 && row.width >= 48))
+    await search.fill('北岸')
+    await page.getByText('正在搜索钓位…', { exact: true }).waitFor()
+    assert.equal(await original.count(), 0)
+    delayed.resolve()
+    const retry = page.getByRole('button', { name: '重试', exact: true })
+    await retry.waitFor()
+    assert.equal(await original.count(), 0)
+    await retry.click()
+    await page.getByRole('button', { name: '清除筛选', exact: true }).click()
+    await original.waitFor()
+    await page.waitForFunction(() => document.querySelector('input[aria-label="按水域、城市或鱼种搜索钓位"]')?.value === '')
+    checks.push('搜索期间和失败时不显示上次的钓位，重试无结果时可以清除筛选')
+  } finally {
+    delayed.resolve()
+    await context.close()
+  }
+}
+
 async function pageFlight({ path, action, make, label, name, permissionLoss = false }) {
   const first = Promise.withResolvers()
   const second = Promise.withResolvers()
@@ -130,7 +214,8 @@ async function pageFlight({ path, action, make, label, name, permissionLoss = fa
     requests++
     if (requests === 1) {
       await first.promise
-      return { status: permissionLoss ? 403 : 503, json: { message: 'fixture' } }
+      // A 503 is automatically replayed on reads. Exercise the manual retry here.
+      return { status: permissionLoss ? 403 : 500, json: { message: 'fixture' } }
     }
     await second.promise
     return { json: { items: [make(8), make(9)], next: null } }
@@ -198,6 +283,8 @@ async function pageFlight({ path, action, make, label, name, permissionLoss = fa
 try {
   await backgroundSpots()
   if (!before) {
+    await feedReturn()
+    await spotSearch()
     await pageFlight({ path: '/pages/home/index?tab=spots', action: 'spots', make: spot,
       label: '正在加载更多钓位…', name: 'spots' })
     await pageFlight({ path: '/pages/home/index', action: 'feed', make: post,

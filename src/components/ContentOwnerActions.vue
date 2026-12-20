@@ -113,7 +113,7 @@ async function submit() {
         <text class="content-owner-actions__label">{{ compact ? '编辑' : type === 'spot' ? '编辑与分享设置' : '编辑这条鱼情' }}</text></MobileAction
       >
       <MobileAction
-        v-if="type === 'spot' && update"
+        v-if="update"
         class="text-action"
         :disabled="mutation.busy.value || conflict"
         @click="prepare('discard_content_update')"

@@ -45,26 +45,27 @@ export async function openWechatComments(client, mode = 'read') {
   }
 }
 
-// A closed switch blocks new comments and replies, while existing discussion stays readable.
+// A read-only discussion and a fully closed discussion have different empty states.
 export async function openInteractionSheet(page, trigger = page.getByRole('button', { name: /^查看评论/ })) {
   await trigger.scrollIntoViewIfNeeded()
   const url = page.url()
   await trigger.focus()
   const [response] = await Promise.all([
     page.waitForResponse(r => r.request().method() === 'POST' &&
-      new URL(r.url()).pathname === '/rest/v1/rpc/fishing_comments_enabled'),
+      new URL(r.url()).pathname === '/rest/v1/rpc/fishing_comment_access'),
     trigger.press('Enter')
   ])
-  assert.ok(response.ok(), 'the comment switch is available')
-  const enabled = await response.json()
-  assert.equal(typeof enabled, 'boolean')
+  assert.ok(response.ok(), 'the comment permissions are available')
+  const access = await response.json()
+  for (const field of ['enabled', 'read', 'write', 'reply']) assert.equal(typeof access[field], 'boolean', field)
+  const enabled = access.enabled && access.write
   const sheet = page.getByRole('dialog', { name: '评论', exact: true })
   const write = sheet.getByRole('button', { name: /写评论/ })
-  const closed = sheet.getByText('评论和回复已关闭', { exact: true })
+  const closed = sheet.getByText(access.enabled ? '当前仅可查看评论' : '评论区已关闭', { exact: true })
   const footer = enabled ? write : closed
   await footer.waitFor()
   assert.equal(await (enabled ? closed : write).count(), 0)
-  if (!enabled) assert.equal(await sheet.getByRole('button', { name: /^回复/ }).count(), 0)
+  if (!enabled || !access.reply) assert.equal(await sheet.getByRole('button', { name: /^回复/ }).count(), 0)
   const close = sheet.getByRole('button', { name: '关闭评论', exact: true })
   await close.and(page.locator(':focus')).waitFor()
   await close.click({ trial: true })
