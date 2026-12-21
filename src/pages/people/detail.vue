@@ -15,7 +15,7 @@ import { useResource } from '@/composables/useResource'
 import { useListRefresh } from '@/composables/useListRefresh'
 import { useMutation } from '@/composables/useMutation'
 import { useAuthStore } from '@/stores/auth'
-import { read, write } from '@/services/repository'
+import { read, write, togglePostReaction } from '@/services/repository'
 import { ApiError } from '@/services/http'
 import { onContentDeleted } from '@/services/content-deletion'
 import { returnToHomeTab } from '@/services/primary-navigation'
@@ -118,14 +118,7 @@ async function confirmRelationship() {
 }
 async function react(post: Post, kind: 'like' | 'bookmark') {
   if (!auth.requireLogin()) return
-  await mutation.run(async () => {
-    await write('reaction', {
-      id: post.id,
-      kind,
-      enabled: kind === 'like' ? !post.liked : !post.saved
-    })
-    await load()
-  })
+  await mutation.run(() => togglePostReaction(post, kind, load))
 }
 </script>
 <template>

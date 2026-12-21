@@ -1,9 +1,11 @@
+import { runtimeFailure } from '@mobile-core/runtime-failure'
+import { getApiErrorDetails } from '@mobile-core/supabase-errors'
 import { requestJson } from '@mobile-core/json-request'
 import { config } from '@/config'
 import { authErrorMessage, retryAfterFromHeaders } from '@/domain/auth-errors'
-import { serviceErrorMessage } from '@/domain/user-errors'
+import { serviceErrorMessage, UserFacingError } from '@/domain/user-errors'
 import type { UploadSignal } from '@mobile-core/upload-progress'
-export class ApiError extends Error {
+export class ApiError extends UserFacingError {
   constructor(
     message: string,
     public status = 0,
@@ -18,6 +20,13 @@ export function isTransientRequestError(error: unknown) {
     error.code !== 'REQUEST_CANCELLED' &&
     (error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500)
 }
+
+function requestFailureMessage(status: number) {
+  if (status === 429) return '请求过于频繁，请稍后重试'
+  if (status === 401) return '登录认证失败，请重试'
+  return '服务暂时不可用，请稍后重试'
+}
+
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   data?: unknown
@@ -66,47 +75,18 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
         if (settled) return
         if (response.statusCode >= 200 && response.statusCode < 300)
           return succeed(response.data as T)
-        const body =
-          response.data && typeof response.data === 'object'
-            ? (response.data as Record<string, unknown>)
-            : {}
-        const message =
-          [body.message, body.msg, body.error_description, body.error].find(
-            (value): value is string => typeof value === 'string' && value.length > 0
-          ) || ''
-        const responseCode =
-          [body.error_code, body.code].find(
-            (value): value is string => typeof value === 'string' && value.length > 0
-          ) || ''
-        // SQL RPC errors may use the message field for an exact machine code.
-        // Never search an arbitrary diagnostic for a known-code substring.
-        const known = serviceErrorMessage(responseCode)
-          ? responseCode
-          : serviceErrorMessage(message.trim())
-            ? message.trim()
-            : ''
-        fail(
-          new ApiError(
-            known
-              ? serviceErrorMessage(known)!
-              : path.startsWith('/auth/v1/')
-                ? authErrorMessage(responseCode, response.statusCode)
-                : response.statusCode === 429
-                  ? '请求过于频繁，请稍后重试'
-                  : response.statusCode === 401
-                    ? '登录已失效，请重新登录'
-                    : '服务暂时不可用，请稍后重试',
-            response.statusCode,
-            known || responseCode,
-            retryAfterFromHeaders(response.header)
-          )
-        )
+        const { code = '' } = getApiErrorDetails(response.data)
+        const status = response.statusCode
+        const display = path.startsWith('/auth/v1/')
+          ? authErrorMessage(code, status)
+          : serviceErrorMessage(code) || requestFailureMessage(status)
+        fail(new ApiError(display, status, code, retryAfterFromHeaders(response.header)))
       },
       fail: (failure) => {
         if (settled) return
         // Uni reports timeout as a transport failure too. Keep diagnostics private,
         // but do not tell people that their connection disconnected without evidence.
-        const code = /timeout|timed out/i.test(failure.errMsg || '')
+        const code = runtimeFailure(failure) === 'timeout'
           ? 'REQUEST_TIMEOUT' : 'NETWORK_ERROR'
         fail(new ApiError(serviceErrorMessage(code)!, 0, code))
       }

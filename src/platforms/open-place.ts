@@ -1,8 +1,10 @@
+import { mapSource } from '@/domain/map'
 import { mapLinks, type MapProvider, type MapLinkPlace } from '@mobile-core/map-links'
 // #ifdef APP && VUE3-VAPOR
 import { openNativeMapLink } from '@mobile-core/native-map-links'
 // #endif
 export async function openPlaceMap(provider: MapProvider, place: MapLinkPlace, webOnly = false) {
+  place = { ...place, source: mapSource }
   // #ifdef APP && VUE3-VAPOR
   return openNativeMapLink(provider, place, webOnly)
   // #endif

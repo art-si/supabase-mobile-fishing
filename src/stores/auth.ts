@@ -11,7 +11,7 @@ import {
   assertSession
 } from '@/services/session'
 import { request, ApiError } from '@/services/http'
-import { normalizePhone } from '@/domain/rules'
+import { normalizePhone, normalizeSmsCode } from '@/domain/rules'
 import { authSessionFromResponse, smsLoginUnavailable } from '@/domain/auth-errors'
 export const useAuthStore = defineStore('fishing-auth', () => {
   const userId = computed(() => session.value?.user.id || '')
@@ -31,14 +31,9 @@ export const useAuthStore = defineStore('fishing-auth', () => {
   async function verify(phone: string, code: string, options: { isActive?: () => boolean } = {}) {
     assertSmsAvailable()
     const scope = sessionScope.value
-    function assertVerificationActive() {
-      assertSession(scope)
-      if (options.isActive && !options.isActive())
-        throw new ApiError('已取消登录', 0, 'AUTH_CANCELLED')
-    }
+    const assertVerificationActive = () => assertSession(scope, options.isActive)
     assertVerificationActive()
-    const token = code.trim()
-    if (!/^\d{6}$/.test(token)) throw new Error('请输入 6 位短信验证码')
+    const token = normalizeSmsCode(code)
     const data = await request<unknown>('/auth/v1/verify', {
       method: 'POST',
       data: { phone: normalizePhone(phone), token, type: 'sms' }

@@ -1,3 +1,5 @@
+import project from '../project.json'
+
 export async function amapServiceHost(configured: string, backend: string, href: string, native: boolean) {
   if (!configured) throw new Error('MAP_NOT_CONFIGURED')
   const location = new URL(href)
@@ -5,7 +7,7 @@ export async function amapServiceHost(configured: string, backend: string, href:
   const proxy = native && configured === '/_AMapService'
     ? new URL(edgePath, backend) : new URL(configured, location)
   const localWeb = !native && proxy.protocol === 'http:' && proxy.origin === location.origin
-  const hosted = proxy.origin === backend && proxy.origin === 'https://jupuypvmgjpnpntfetqv.supabase.co' && proxy.pathname === edgePath
+  const hosted = proxy.origin === backend && proxy.origin === project.supabaseUrl && proxy.pathname === edgePath
   if ((proxy.protocol !== 'https:' && !localWeb) || (!hosted && proxy.pathname !== '/_AMapService') ||
       proxy.search || proxy.hash || proxy.username || proxy.password) throw new Error('MAP_NOT_CONFIGURED')
   if (!hosted) return proxy.href

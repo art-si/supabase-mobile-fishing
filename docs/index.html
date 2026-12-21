@@ -1,11 +1,48 @@
 <!doctype html>
 <html lang="zh-CN">
   <head>
-    <link rel="stylesheet" href="./assets/uni.6f143da8.css">
+    <link rel="stylesheet" href="./assets/uni.453b00f9.css">
+
+    <script>// Inline before the app entry so this UI still works if the module graph cannot load.
+;(() => {
+  let failed = false
+  function offerRetry() {
+    const root = document.querySelector('[data-mobile-boot-root]')
+    if (!root) return // The framework has already replaced the startup markup.
+    const message = root.querySelector('[data-mobile-boot-message]')
+    const button = root.querySelector('[data-mobile-boot-retry]')
+    if (!message || !button) return
+    root.dataset.bootState = failed ? 'failed' : 'slow'
+    message.textContent = failed
+      ? '页面未能加载，请检查网络后重试。'
+      : '加载时间较长，可以继续等候，也可以重新加载。'
+    button.hidden = false
+    button.onclick = () => window.location.reload()
+  }
+  function showFailure() {
+    failed = true
+    offerRetry()
+    if (document.readyState === 'loading')
+      document.addEventListener('DOMContentLoaded', offerRetry, { once: true })
+  }
+  function isAppModule(script) {
+    return script instanceof HTMLScriptElement && script.type === 'module' && script.src &&
+      new URL(script.src, location.href).origin === location.origin && !script.src.includes('/@vite/client')
+  }
+  window.addEventListener('error', event => {
+    // Resource errors target the script; an uncaught entry exception targets the window.
+    if (isAppModule(event.target) || (event.target === window && event.filename &&
+        Array.from(document.scripts).some(script => isAppModule(script) && script.src === event.filename)))
+      showFailure()
+  }, true)
+  window.addEventListener('vite:preloadError', showFailure)
+  window.setTimeout(() => { if (!failed) offerRetry() }, 15000)
+})()
+</script>
 
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f766e" />
+    <meta name="theme-color" content="#F5F7F5" />
     <link rel="icon" type="image/png" sizes="64x64" href="./static/brand/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="./static/brand/apple-touch-icon.png" />
     <title>钓友集</title>
@@ -38,6 +75,7 @@
   height: 100%;
   overflow: visible;
 }
+
 .fish-mark--swimming {
   animation: fish-swim 1.8s ease-in-out infinite;
 }
@@ -82,6 +120,7 @@
     animation: none !important;
   }
 }
+
 html {
   color-scheme: light dark;
 }
@@ -176,14 +215,32 @@ html {
     animation: none;
   }
 }
-.fishing-boot[data-skin="lake"]{--lake:#0F6B5B;--mist:#F5F7F5;--ink:#182D27;--reed:#53665F;--on-lake:#FFFFFF;}.fishing-boot[data-skin="ocean"]{--lake:#185F8D;--mist:#F4F7FA;--ink:#203244;--reed:#53697B;--on-lake:#FFFFFF;}.fishing-boot[data-skin="stone"]{--lake:#49515B;--mist:#F6F6F7;--ink:#24292F;--reed:#60666F;--on-lake:#FFFFFF;}@media(prefers-color-scheme:dark){.fishing-boot[data-skin="lake"]{--lake:#79CEB8;--mist:#111C19;--ink:#EAF2EE;--reed:#A4B6AE;--on-lake:#10221B;}.fishing-boot[data-skin="ocean"]{--lake:#8FC5ED;--mist:#131C25;--ink:#E9F0F7;--reed:#ACBDCC;--on-lake:#13283A;}.fishing-boot[data-skin="stone"]{--lake:#C7CDD5;--mist:#191C20;--ink:#ECEFF2;--reed:#B4BCC6;--on-lake:#24292F;}}</style>
-    <script type="module" crossorigin src="./assets/index-loVAK0sJ.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/uni-h5.es.BB788i-H.js">
-    <link rel="modulepreload" crossorigin href="./assets/preload-helper.DbYNonRq.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-B1Snjeeh.css">
+.fishing-boot[data-skin="lake"]{--lake:#0F6B5B;--mist:#F5F7F5;--ink:#182D27;--reed:#53665F;--on-lake:#FFFFFF;}.fishing-boot[data-skin="ocean"]{--lake:#C14B13;--mist:#FFF8F2;--ink:#392519;--reed:#795B48;--on-lake:#FFFFFF;}.fishing-boot[data-skin="stone"]{--lake:#C62959;--mist:#FFF6F8;--ink:#3C1D2A;--reed:#795361;--on-lake:#FFFFFF;}@media(prefers-color-scheme:dark){.fishing-boot[data-skin="lake"]{--lake:#79CEB8;--mist:#111C19;--ink:#EAF2EE;--reed:#A4B6AE;--on-lake:#10221B;}.fishing-boot[data-skin="ocean"]{--lake:#FFAB70;--mist:#1D1713;--ink:#FFF0E6;--reed:#D0B8A7;--on-lake:#371A0B;}.fishing-boot[data-skin="stone"]{--lake:#FF97B5;--mist:#20151B;--ink:#FFEBF2;--reed:#D7B4C3;--on-lake:#3A1222;}}</style>
+    <script type="module" crossorigin src="./assets/index-vk33zWLD.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DbdnTWfH.css">
+    <style>[data-mobile-boot-root] [data-mobile-boot-retry] {
+  min-height: 48px;
+  min-width: 8em;
+  max-width: 100%;
+  margin: .5em auto;
+  padding: .5em 1.1em;
+  border: 1px solid currentColor;
+  border-radius: .8em;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+[data-mobile-boot-root] [data-mobile-boot-retry][hidden] { display: none; }
+[data-mobile-boot-root] [data-mobile-boot-retry]:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+[data-mobile-boot-root][data-boot-state="failed"] *,
+[data-mobile-boot-root][data-boot-state="failed"] *::before,
+[data-mobile-boot-root][data-boot-state="failed"] *::after { animation-play-state: paused; }
+</style>
   </head>
   <body>
-    <div id="app"><div class="fishing-boot" data-skin="lake" role="status" aria-live="polite">
+    <div id="app"><div class="fishing-boot" data-mobile-boot-root data-skin="lake" role="status" aria-live="polite">
   <div class="fishing-boot__content">
     <div class="fishing-boot__water" aria-hidden="true">
       <div class="fish-mark fish-mark--swimming" style="--fish-size: 80px">
@@ -215,10 +272,25 @@ html {
       <span class="fishing-boot__ripple"></span>
     </div>
     <strong class="fishing-boot__title">钓友集</strong>
-    <span class="fishing-boot__label">正在准备鱼情…</span>
+    <span class="fishing-boot__label" data-mobile-boot-message>正在准备鱼情…</span>
+    <button type="button" data-mobile-boot-retry hidden>重新加载</button>
   </div>
 </div>
 </div>
+    <script>
+      // Normalize legacy hash links before the Uni router starts or handles history.
+      function normalizeLoginAlias(event) {
+        const match = /^#\/login\/?(\?.*)?$/.exec(window.location.hash)
+        if (!match) return
+        if (event) event.stopImmediatePropagation()
+        window.history.replaceState(window.history.state, '',
+          window.location.pathname + window.location.search + '#/pages/login/index' + (match[1] || ''))
+        if (event) window.location.reload()
+      }
+      normalizeLoginAlias()
+      window.addEventListener('popstate', normalizeLoginAlias, true)
+      window.addEventListener('hashchange', normalizeLoginAlias, true)
+    </script>
     <script>try{var saved=JSON.parse(localStorage.getItem("dyj.appearance.skin.v1")||'null');var skin=typeof saved==='string'?saved:saved&&saved.data;if(["lake","ocean","stone"].includes(skin))document.querySelector('.fishing-boot').setAttribute('data-skin',skin)}catch{}</script>
   </body>
 </html>

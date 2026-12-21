@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { returnToModule } from '@mobile-core/module-route'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 
@@ -293,8 +294,7 @@ async function run(kind: 'send' | 'login' | 'other', task: () => Promise<void>) 
   }
 }
 function done() {
-  if (getCurrentPages().length > 1) uni.navigateBack()
-  else uni.reLaunch({ url: '/pages/home/index' })
+  returnToModule('/pages/home/index')
 }
 async function send() {
   if (

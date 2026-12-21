@@ -52,7 +52,7 @@ import { catchNumber } from '@/domain/catch-measurements'
 import { write } from '@/services/repository'
 import { ApiError } from '@/services/http'
 import { takeTripDraft } from '@/services/draft-handoff'
-import { leaveDraftForUploadLogin, parkDraftUploads, parkedDraftUploadCount, returnDraftUploads } from '@/services/draft-upload-login'
+import { useDraftUploadLogin, parkDraftUploads, parkedDraftUploadCount, returnDraftUploads } from '@/services/draft-upload-login'
 import { useDraftOwner } from '@/composables/useDraftOwner'
 import { sessionScope, assertSession } from '@/services/session'
 import type { PostDraft, Post, Trip, Media } from '@/domain/models'
@@ -63,17 +63,6 @@ scrollBodyId = 'fishing-compose-scroll'
 // #endif
 const pageVisible = ref(true)
 const { adjustPosition, keyboardInset, fieldKeyboard } = usePageFieldKeyboard(() => pageVisible.value, { scrollBodyId })
-function uploadLogin() {
-  if (!editor.editing.value) {
-    photos.value = leaveDraftForUploadLogin(owner.value, draft.value.id, sessionScope.value, photos.value)
-  }
-  uni.navigateTo({ url: '/pages/login/index', fail: resumeDraftUploads })
-}
-function resumeDraftUploads() {
-  if (pageVisible.value && available.value && !editor.editing.value) {
-    photos.value = returnDraftUploads(owner.value, draft.value.id, sessionScope.value, photos.value)
-  }
-}
 const auth = useAuthStore(),
   mode = ref('post'),
   draft = ref<PostDraft>(freshDraft()),
@@ -238,6 +227,9 @@ const editor = useContentEdit({
   hydrate: ({ item }) => {
     draft.value = postEditDraft(item as Post | Trip)
   }
+})
+const { uploadLogin, resumeDraftUploads } = useDraftUploadLogin(photos, {
+  owner, draft, sessionScope, editing: editor.editing, pageVisible, available
 })
 async function loadEdit(discard = false) {
   await editor.load(discard)
@@ -584,7 +576,7 @@ async function confirmBack() {
             :options="postKindOptions"
           />
         </view>
-        <view v-for="section in composeSections" :key="section.id" class="panel stack compose-panel">
+        <view v-for="section in composeSections" :key="section.id" class="panel stack mobile-card-surface compose-panel">
           <MobileAction
             v-if="section.id === 'details'"
             class="row row--between details-toggle"
@@ -673,7 +665,6 @@ async function confirmBack() {
                   :recovery="photoUploadRecoveryWithLogin"
                   :disabled="busy || !auth.signedIn"
                   upload-label="添加附件"
-                  add-button-variant="solid"
                   @change="syncPhotos"
                   @login="uploadLogin"
                 />
@@ -845,7 +836,7 @@ async function confirmBack() {
             </template>
           </view>
         </view>
-        <view class="panel stack compose-panel">
+        <view class="panel stack mobile-card-surface compose-panel">
           <template v-if="mode === 'post'"
             ><MobileField field="audience" label="谁可以看"
               ><MobileSelect
@@ -900,7 +891,7 @@ async function confirmBack() {
           <text class="error" role="alert">{{ error }}</text>
         </view>
         <MobileAction
-          class="primary compose-submit"
+          class="primary mobile-primary-action compose-submit"
           :disabled="busy || !!attachmentMessage || awaitingReceipt || editor.conflict.value"
           :aria-busy="busy || undefined"
           @click="submit"

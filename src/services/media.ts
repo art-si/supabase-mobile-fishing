@@ -1,3 +1,4 @@
+import { runtimeFailure } from '@mobile-core/runtime-failure'
 import { config } from '@/config'
 import { accessToken, assertSession, sessionScope, sessionRequest } from './session'
 import type { Media } from '@/domain/models'
@@ -7,7 +8,7 @@ import { convertBrowserVideo } from '@/platforms/video-conversion'
 import { normalizeHeifImage } from '@/platforms/heif-image'
 import { watch } from 'vue'
 import { ApiError } from './http'
-import { serviceErrorMessage } from '@/domain/user-errors'
+import { serviceErrorMessage, UserFacingError } from '@/domain/user-errors'
 import { chooseVideoFile } from '@mobile-core/video-choose'
 import { createUploadCancellation, trackUpload, uploadMultipart, type UploadOptions } from '@mobile-core/upload-progress'
 export const videoMaxBytes = 20 * 1024 * 1024
@@ -51,9 +52,10 @@ export async function uploadVideo(filePath: string, options: UploadOptions = {})
         success(response) {
           try {
             assertSession(scope)
-            let body: any = {}
+            let body: Partial<Media> = {}
             try {
-              body = JSON.parse(response.data)
+              const parsed: unknown = JSON.parse(response.data)
+              if (parsed && typeof parsed === 'object') body = parsed
             } catch {
               /* no diagnostics */
             }
@@ -65,30 +67,20 @@ export async function uploadVideo(filePath: string, options: UploadOptions = {})
               /^[\da-f-]{36}$/i.test(body.id) &&
               typeof body.path === 'string' &&
               body.path.endsWith(`/${body.id}.mp4`) &&
-              Number.isFinite(body.width) &&
+              typeof body.width === 'number' && Number.isFinite(body.width) &&
               body.width > 0 &&
-              Number.isFinite(body.height) &&
+              typeof body.height === 'number' && Number.isFinite(body.height) &&
               body.height > 0 &&
-              Number.isFinite(body.duration) &&
+              typeof body.duration === 'number' && Number.isFinite(body.duration) &&
               body.duration >= 0 &&
-              Number.isFinite(body.size) &&
+              typeof body.size === 'number' && Number.isFinite(body.size) &&
               body.size > 0 &&
               body.size <= videoMaxBytes
             ) {
-              resolve(body)
+              resolve({ ...body, id: body.id, path: body.path, width: body.width, height: body.height })
               return
             }
-            const code =
-              response.statusCode === 413
-                ? 'VIDEO_TOO_LARGE'
-                : response.statusCode === 415
-                  ? 'VIDEO_UNSUPPORTED'
-                  : response.statusCode === 401
-                    ? 'NOT_AUTHENTICATED'
-                    : response.statusCode === 429
-                      ? 'RATE_LIMIT'
-                      : 'VIDEO_UPLOAD_FAILED'
-            reject(new ApiError(serviceErrorMessage(code)!, response.statusCode, code))
+            reject(uploadError('video', response.statusCode, body))
           } catch (error) {
             reject(error)
           }
@@ -137,26 +129,30 @@ export function photoUploadRecoveryWithLogin(error: unknown): 'login' | 'retry' 
   return photoUploadRecovery(error)
 }
 
-export function photoUploadError(status: number, response: unknown): ApiError {
-  const code = response && typeof response === 'object' && 'error' in response ? response.error : ''
-  const publicCode =
-    status === 401
-      ? 'NOT_AUTHENTICATED'
-      : status === 429
-        ? 'RATE_LIMIT'
-        : status === 413
-          ? code === 'IMAGE_DIMENSIONS_TOO_LARGE'
-            ? 'IMAGE_DIMENSIONS_TOO_LARGE'
-            : 'IMAGE_INPUT_TOO_LARGE'
-          : status === 415
-            ? 'IMAGE_UNSUPPORTED'
-            : status === 422
-              ? 'IMAGE_PREPARATION_FAILED'
-              : status >= 500
-                ? 'PHOTO_SERVICE_UNAVAILABLE'
-                : 'PHOTO_UPLOAD_FAILED'
-  return new ApiError(serviceErrorMessage(publicCode)!, status, publicCode)
+function uploadFailureCode(kind: 'photo' | 'video', status: number, response: unknown) {
+  if (status === 401) return 'NOT_AUTHENTICATED'
+  if (status === 429) return 'RATE_LIMIT'
+  if (status === 415) return kind === 'photo' ? 'IMAGE_UNSUPPORTED' : 'VIDEO_UNSUPPORTED'
+  if (kind === 'video') return status === 413 ? 'VIDEO_TOO_LARGE' : 'VIDEO_UPLOAD_FAILED'
+  if (status === 413) {
+    const data = response as { code?: unknown; error?: unknown } | null
+    // Installed edge versions return a symbolic error field. Prefer the new code.
+    return (data?.code ?? data?.error) === 'IMAGE_DIMENSIONS_TOO_LARGE'
+      ? 'IMAGE_DIMENSIONS_TOO_LARGE' : 'IMAGE_INPUT_TOO_LARGE'
+  }
+  if (status === 422) return 'IMAGE_PREPARATION_FAILED'
+  return status >= 500 ? 'PHOTO_SERVICE_UNAVAILABLE' : 'PHOTO_UPLOAD_FAILED'
 }
+
+function uploadError(kind: 'photo' | 'video', status: number, response: unknown) {
+  const code = uploadFailureCode(kind, status, response)
+  return new ApiError(serviceErrorMessage(code)!, status, code)
+}
+
+export function photoUploadError(status: number, response: unknown) {
+  return uploadError('photo', status, response)
+}
+
 export async function choosePhotos(count: number, source?: 'camera' | 'album'): Promise<string[]> {
   return new Promise((resolve, reject) =>
     uni.chooseImage({
@@ -165,9 +161,9 @@ export async function choosePhotos(count: number, source?: 'camera' | 'album'): 
       sourceType: source ? [source] : ['album', 'camera'],
       success: (r) => resolve(r.tempFilePaths as string[]),
       fail: (e) =>
-        String(e.errMsg).includes('cancel')
+        runtimeFailure(e) === 'cancel'
           ? resolve([])
-          : reject(new Error('暂时无法读取照片，请检查相册权限'))
+          : reject(new UserFacingError('暂时无法读取照片，请检查相册权限'))
     })
   )
 }
@@ -212,7 +208,7 @@ export async function uploadPhoto(filePath: string, options: UploadOptions = {})
             try {
               resolve(JSON.parse(r.data) as Media)
             } catch {
-              reject(new Error('未能确认照片上传结果，请重试'))
+              reject(new UserFacingError('未能确认照片上传结果，请重试'))
             }
           } else {
             let body: unknown

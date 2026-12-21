@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/domain/user-errors'
 import { computed, nextTick, onUnmounted, ref, watch, type Ref } from 'vue'
 import { read, write } from '@/services/repository'
 import { resolvePhotos } from '@/services/media'
@@ -155,7 +156,7 @@ export function useContentEdit<D extends PostDraft | SpotDraft>(options: {
   }
   async function save() {
     if (!editing.value || !ready.value || conflict.value || saving.value)
-      throw new Error('请先重新读取这条记录')
+      throw new UserFacingError('请先重新读取这条记录')
     const scope = sessionScope.value
     const command = editAttempt(options.type(), options.draft.value, revision.value, pending)
     pending = command.attempt

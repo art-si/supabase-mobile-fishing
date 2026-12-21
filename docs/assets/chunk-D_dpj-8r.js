@@ -1,0 +1,1 @@
+const e={pending:"待审核",published:"已通过审核",rejected:"审核未通过",hidden:"暂时隐藏",deleted:"已删除"};function t(e){return void 0===e||"published"===e}function n(n){return t(n.status)?n.content_update?"pending"===n.content_update.status?"修改待审核":"修改未通过审核":"":e[n.status]}const d={published:"通过审核",rejected:"退回内容",hidden:"隐藏内容"};export{d,t as i,n as p,e as r};

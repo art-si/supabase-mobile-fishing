@@ -13,13 +13,13 @@ import {
 import { dirname, join, resolve, sep } from 'node:path'
 import { loadEnv } from 'vite'
 import { applicationRoot } from './mobile-pro.mjs'
+import { confirmedProjectUrl as projectUrl } from './miniapp-release-config.mjs'
 
 const root = realpathSync(applicationRoot)
 const output = resolve(root, 'dist/pages/h5')
 const docs = resolve(root, 'docs')
 const manifestName = '.pages-assets.json'
 const env = loadEnv('pages', root, '')
-const projectUrl = 'https://jupuypvmgjpnpntfetqv.supabase.co'
 if ((env.VITE_SUPABASE_URL || '').replace(/\/$/, '') !== projectUrl)
   throw new Error('Pages 构建只允许已确认的 Supabase 项目。')
 if (!env.VITE_SUPABASE_KEY?.trim())

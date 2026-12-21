@@ -1,0 +1,1 @@
+import{a5 as a,al as t,a6 as o}from"./index-vk33zWLD.js";import{b as r}from"./chunk-BiSelIPJ.js";async function i(i,n={}){const s=a.value,e=await t("/rest/v1/rpc/fishing_moderation",{method:"POST",data:{action:i,payload:n}});if("item"===i||"proposal_item"===i){const a=e;await r(a.current?[a,a.current]:[a])}return o(s),e}export{i as m};

@@ -1,3 +1,4 @@
+import { uploadCancelled as cancelled } from '@mobile-core/media-signature'
 import { ImagePreparationError, type UploadImageLimits } from '@mobile-core/image-prepare'
 import type { UploadSignal } from '@mobile-core/upload-progress'
 
@@ -29,7 +30,6 @@ export async function normalizeHeifImage(
   options: { signal?: UploadSignal } = {}
 ): Promise<Blob> {
   // #ifdef H5
-  const cancelled = () => Object.assign(new Error('UPLOAD_CANCELLED'), { code: 'UPLOAD_CANCELLED' })
   if (options.signal?.aborted) throw cancelled()
   if (source.size > limits.maxBytes) throw new ImagePreparationError('IMAGE_INPUT_TOO_LARGE')
   if (!isHeifImage(new Uint8Array(await source.slice(0, 1024).arrayBuffer())))

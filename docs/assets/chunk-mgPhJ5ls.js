@@ -1,0 +1,1 @@
+import{D as o}from"./index-vk33zWLD.js";import{B as n}from"./chunk-BFE9cOgM.js";async function r(r){return o.isNativePlatform()?await n.open({url:r}):window.open(r,"_blank","noopener,noreferrer"),"opened"}export{r as o};

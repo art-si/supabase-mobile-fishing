@@ -1,3 +1,5 @@
+import { LocationError } from '@mobile-core/location-error'
+import { runtimeFailure } from '@mobile-core/runtime-failure'
 import type { LocationCoordinates } from '@mobile-core/location'
 // #ifdef APP && VUE3-VAPOR
 import { captureNativeGcj02, nativeLocationPermission } from '@mobile-core/location'
@@ -51,7 +53,7 @@ async function boundedLocation<T>(operation: Promise<T>, timeout: number): Promi
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     return await Promise.race([operation, new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error('LOCATION_TIMEOUT')), timeout)
+      timer = setTimeout(() => reject(new LocationError('LOCATION_TIMEOUT')), timeout)
     })])
   } finally {
     if (timer !== undefined) clearTimeout(timer)
@@ -118,21 +120,23 @@ export async function captureEntryLocation(requestLocationService = false): Prom
   // #endif
   // #ifdef MP-WEIXIN
   if (typeof wx === 'undefined' || typeof wx.getFuzzyLocation !== 'function')
-    throw new Error('LOCATION_UNSUPPORTED')
+    throw new LocationError('LOCATION_UNSUPPORTED')
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('LOCATION_TIMEOUT')), 15_000)
+    const timeout = setTimeout(() => reject(new LocationError('LOCATION_TIMEOUT')), 15_000)
     wx.getFuzzyLocation({
       type: 'gcj02',
       success({ longitude, latitude }) {
         clearTimeout(timeout)
         resolve({ longitude, latitude, crs: 'GCJ-02', coarse: true })
       },
-      fail({ errMsg }) {
+      fail(error) {
+        const { errMsg } = error
+        const failure = runtimeFailure(error)
         clearTimeout(timeout)
         let devtools = false
         try { devtools = wx.getDeviceInfo?.().platform === 'devtools' } catch { /* optional platform metadata */ }
         if (devtools && /no permission[\s\S]*appId\s*=/i.test(errMsg)) {
-          reject(new Error('LOCATION_DEVTOOLS_UNAVAILABLE'))
+          reject(new LocationError('LOCATION_DEVTOOLS_UNAVAILABLE'))
           return
         }
         if (
@@ -140,14 +144,14 @@ export async function captureEntryLocation(requestLocationService = false): Prom
             errMsg
           )
         ) {
-          reject(new Error('LOCATION_NOT_ENABLED'))
-        } else if (/timed?\s*out|超时/i.test(errMsg)) {
-          reject(new Error('LOCATION_TIMEOUT'))
-        } else if (/location (?:service|switch) (?:is )?(?:off|disabled)|系统定位.*(?:已关闭|未开启)/i.test(errMsg)) {
-          reject(new Error('LOCATION_SERVICE_OFF'))
-        } else if (/scope\.userFuzzyLocation|auth deny|denied|未授权|拒绝/i.test(errMsg)) {
-          reject(new Error('LOCATION_DENIED'))
-        } else reject(new Error('LOCATION_UNAVAILABLE'))
+          reject(new LocationError('LOCATION_NOT_ENABLED'))
+        } else if (failure === 'timeout') {
+          reject(new LocationError('LOCATION_TIMEOUT'))
+        } else if (failure === 'location-off') {
+          reject(new LocationError('LOCATION_SERVICE_OFF'))
+        } else if (failure === 'permission') {
+          reject(new LocationError('LOCATION_DENIED'))
+        } else reject(new LocationError('LOCATION_UNAVAILABLE'))
       }
     })
   })

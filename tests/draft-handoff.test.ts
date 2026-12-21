@@ -1,3 +1,4 @@
+import { ref } from 'vue'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { draftFromTrip, today } from '../src/domain/rules'
@@ -9,7 +10,7 @@ import {
 } from '../src/services/draft-handoff'
 import type { Trip } from '../src/domain/models'
 import type { CompositionPhoto } from '../src/domain/composition'
-import { clearDraftUploadLogin, leaveDraftForUploadLogin, returnDraftUploads } from '../src/services/draft-upload-login'
+import { clearDraftUploadLogin, leaveDraftForUploadLogin, returnDraftUploads, useDraftUploadLogin } from '../src/services/draft-upload-login'
 
 test('upload login restores the same local file in order only to the owner and original draft', () => {
   let releases = 0
@@ -110,4 +111,45 @@ test('ending a session invalidates its in-memory handoff even if the same owner 
   const value = prepareTripDraft(trip, 'owner-a', 'repeat')
   clearTripDraft()
   assert.equal(takeTripDraft(value.token, 'owner-a', 'trip'), null)
+})
+
+test('composer login rechecks the active owner, visibility and scope before restoring photos', t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'uni')
+  t.after(() => {
+    clearDraftUploadLogin()
+    if (original) Object.defineProperty(globalThis, 'uni', original)
+    else Reflect.deleteProperty(globalThis, 'uni')
+  })
+  let opened = false
+  Object.defineProperty(globalThis, 'uni', { configurable: true, value: { navigateTo() { opened = true } } })
+  const photos = ref<CompositionPhoto[]>([{ key: 'local', path: 'blob:local', busy: false, error: '登录', needsLogin: true }])
+  const context = {
+    owner: ref('owner'), draft: ref({ id: 'draft' }), sessionScope: ref(1),
+    editing: ref(false), pageVisible: ref(false), available: ref(false)
+  }
+  const actions = useDraftUploadLogin(photos, context)
+  actions.uploadLogin()
+  assert.ok(opened)
+  actions.resumeDraftUploads()
+  assert.equal(photos.value.length, 0)
+  context.pageVisible.value = true
+  actions.resumeDraftUploads()
+  assert.equal(photos.value.length, 0)
+  context.available.value = true
+  context.pageVisible.value = false
+  actions.resumeDraftUploads()
+  assert.equal(photos.value.length, 0)
+  context.pageVisible.value = true
+  context.owner.value = 'other'
+  actions.resumeDraftUploads()
+  assert.equal(photos.value.length, 0)
+  context.owner.value = 'owner'
+  context.editing.value = true
+  actions.resumeDraftUploads()
+  assert.equal(photos.value.length, 0)
+  context.editing.value = false
+  context.sessionScope.value++
+  actions.resumeDraftUploads()
+  actions.resumeDraftUploads()
+  assert.deepEqual(photos.value.map(p => [p.key, p.needsLogin]), [['local', false]])
 })

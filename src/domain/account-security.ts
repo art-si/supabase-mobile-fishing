@@ -1,9 +1,10 @@
+import { UserFacingError } from './user-errors'
 import { normalizePhone } from './rules'
 
 export function normalizeEmail(value: string) {
   const email = value.trim().toLowerCase()
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-    throw new Error('请输入有效的邮箱地址')
+    throw new UserFacingError('请输入有效的邮箱地址')
   return email
 }
 

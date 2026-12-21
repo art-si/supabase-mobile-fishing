@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { createSessionTask, exchangeRefresh, needsRefresh, RefreshGrantError, refreshGrantPath } from '@mobile-core/session-snapshot'
 import { request, ApiError, type RequestOptions } from './http'
 import { privateStorageKey } from '@/domain/private-storage'
 import { authSessionFromResponse, authSessionFromStorage } from '@/domain/auth-errors'
@@ -21,20 +22,12 @@ export const sessionNotice = ref('')
 export const sessionReady = ref(!nativeCredentialsAvailable())
 let hydration: Promise<void> | undefined
 let restorationFailed = false
-let refreshing: { generation: number; promise: Promise<string> } | undefined
+const refreshing = createSessionTask<string>()
 let generation = 0
-const invalidRefreshCodes = new Set([
-  'refresh_token_not_found',
-  'refresh_token_already_used',
-  'session_not_found',
-  'session_expired',
-  'user_not_found',
-  'user_banned',
-  'AUTH_RESPONSE_INVALID'
-])
-export function assertSession(scope: number) {
+export function assertSession(scope: number, isActive?: () => boolean) {
   if (scope !== sessionScope.value)
     throw new ApiError('账号状态已变化，请重新打开页面', 409, 'SESSION_CHANGED')
+  if (isActive && !isActive()) throw new ApiError('已取消登录', 0, 'AUTH_CANCELLED')
 }
 export async function saveSession(value: Session | null, continuing = false) {
   generation++
@@ -99,46 +92,39 @@ export function hydrateSession(): Promise<void> {
 export async function accessToken() {
   if (!sessionReady.value) await hydrateSession()
   if (!session.value) return ''
-  if (session.value.expires_at > Date.now() / 1000 + 60) return session.value.access_token
-  if (refreshing?.generation === generation) return refreshing.promise
+  if (!needsRefresh(session.value.expires_at)) return session.value.access_token
+  return renewSession(session.value)
+}
+
+async function expireSession() {
+  await saveSession(null)
+  sessionNotice.value = '登录已失效，原账号草稿已保留。请重新登录后继续。'
+}
+
+function renewSession(previous: Session) {
   const started = generation
-  const previous = session.value
-  const promise = request<Session & { expires_in: number }>(
-    '/auth/v1/token?grant_type=refresh_token',
-    { method: 'POST', data: { refresh_token: previous.refresh_token } }
-  )
-    .then(async (data) => {
-      if (generation !== started)
-        throw new ApiError('账号状态已变化，请重新打开页面', 409, 'SESSION_CHANGED')
-      const next = authSessionFromResponse(data)
-      if (!next || next.user.id !== previous.user.id)
-        throw new ApiError('登录服务返回异常，请重新登录', 401, 'AUTH_RESPONSE_INVALID')
-      await saveSession(next, true)
-      return next.access_token
+  return refreshing(started, async () => {
+    const data = await exchangeRefresh(previous.refresh_token, token =>
+      request<Session>(refreshGrantPath, { method: 'POST', data: { refresh_token: token } })
+    ).catch(async error => {
+      if (!(error instanceof RefreshGrantError)) throw error
+      if (generation === started && error.rejected) await expireSession()
+      throw error.cause
     })
-    .catch(async (error) => {
-      if (
-        generation === started &&
-        error instanceof ApiError &&
-        error.status >= 400 &&
-        error.status < 500 &&
-        error.status !== 429 &&
-        invalidRefreshCodes.has(error.code)
-      ) {
-        await saveSession(null)
-        sessionNotice.value = '登录已失效，原账号草稿已保留。请重新登录后继续。'
-      }
-      throw error
-    })
-    .finally(() => {
-      if (refreshing?.promise === promise) refreshing = undefined
-    })
-  refreshing = { generation: started, promise }
-  return promise
+    if (generation !== started)
+      throw new ApiError('账号状态已变化，请重新打开页面', 409, 'SESSION_CHANGED')
+    const next = authSessionFromResponse(data)
+    if (!next || next.user.id !== previous.user.id) {
+      await expireSession()
+      throw new ApiError('登录服务返回异常，请重新登录', 401, 'AUTH_RESPONSE_INVALID')
+    }
+    await saveSession(next, true)
+    return next.access_token
+  })
 }
 export async function resumeSession() {
   if (!sessionReady.value || restorationFailed) await hydrateSession()
-  if (!session.value || session.value.expires_at > Date.now() / 1000 + 60) return
+  if (!session.value || !needsRefresh(session.value.expires_at)) return
   try {
     // Share the generation-bound refresh with any foreground data request.
     await accessToken()
@@ -169,8 +155,8 @@ export async function sessionRequest<T>(
       token &&
       session.value?.access_token === token
     ) {
-      await saveSession(null)
-      sessionNotice.value = '登录已失效，原账号草稿已保留。请重新登录后继续。'
+      // Ask Auth about the grant. Never replay a possibly mutating business request.
+      await renewSession(session.value)
     }
     throw error
   }

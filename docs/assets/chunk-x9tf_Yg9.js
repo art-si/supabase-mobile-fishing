@@ -1,0 +1,1 @@
+import{a5 as a,al as t,a6 as o}from"./index-vk33zWLD.js";import{b as s}from"./chunk-BiSelIPJ.js";async function n(n,i={}){const r=a.value,c=await t("/rest/v1/rpc/fishing_reports",{method:"POST",data:{action:n,payload:i}});if("item"===n){const a=c.content;a&&await s([a])}return o(r),c}export{n as c};

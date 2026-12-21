@@ -1,4 +1,5 @@
-const endpoint = 'https://jupuypvmgjpnpntfetqv.supabase.co/functions/v1/amap-js'
+// Vite injects the approved project origin when emitting this standalone worker.
+const endpoint = projectOrigin + '/functions/v1/amap-js'
 
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()))
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()))

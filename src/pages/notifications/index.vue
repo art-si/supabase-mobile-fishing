@@ -155,6 +155,8 @@ async function load(more = false) {
     }
   })
 }
+const notificationBatchSize = 200
+
 async function refresh(markRead = false) {
   if (error.value) return
   await run(markRead ? 'read' : 'refresh', async (current) => {
@@ -162,12 +164,12 @@ async function refresh(markRead = false) {
     const ids = items.value.map(item => item.id)
     const action = markRead ? 'mark_read' : 'refresh'
     const [result, prefs] = await Promise.all([
-      notifications<NotificationRefresh>(action, { category: section, ids: ids.slice(0, 200) }),
+      notifications<NotificationRefresh>(action, { category: section, ids: ids.slice(0, notificationBatchSize) }),
       notifications<NotificationPreferences>('preferences')
     ])
     if (!current()) return
-    for (let offset = 200; offset < ids.length; offset += 200) {
-      const part = await notifications<NotificationRefresh>(action, { category: section, ids: ids.slice(offset, offset + 200) })
+    for (let offset = notificationBatchSize; offset < ids.length; offset += notificationBatchSize) {
+      const part = await notifications<NotificationRefresh>(action, { category: section, ids: ids.slice(offset, offset + notificationBatchSize) })
       if (!current()) return
       result.items.push(...part.items)
       result.summary = part.summary

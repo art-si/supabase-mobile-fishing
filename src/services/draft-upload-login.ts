@@ -1,3 +1,4 @@
+import type { Ref } from 'vue'
 import type { CompositionPhoto } from '../domain/composition'
 
 interface UploadHandoff {
@@ -48,4 +49,34 @@ export function returnDraftUploads(owner: string, draftId: string, scope: number
     restored.splice(index, 0, entry)
   }
   return restored
+}
+
+/** Read the current owner, draft and scope again after returning from login. */
+interface DraftUploadContext {
+  owner: Readonly<Ref<string>>
+  draft: Readonly<Ref<{ id: string }>>
+  sessionScope: Readonly<Ref<number>>
+  editing: Readonly<Ref<boolean>>
+  pageVisible: Readonly<Ref<boolean>>
+  available: Readonly<Ref<boolean>>
+}
+
+export function useDraftUploadLogin(
+  photos: Ref<CompositionPhoto[]>,
+  context: DraftUploadContext
+) {
+  function resumeDraftUploads() {
+    const { owner, draft, sessionScope, editing, pageVisible, available } = context
+    if (pageVisible.value && available.value && !editing.value) {
+      photos.value = returnDraftUploads(owner.value, draft.value.id, sessionScope.value, photos.value)
+    }
+  }
+
+  function uploadLogin() {
+    const { owner, draft, sessionScope, editing } = context
+    if (!editing.value) photos.value = leaveDraftForUploadLogin(owner.value, draft.value.id, sessionScope.value, photos.value)
+    uni.navigateTo({ url: '/pages/login/index', fail: resumeDraftUploads })
+  }
+
+  return { uploadLogin, resumeDraftUploads }
 }

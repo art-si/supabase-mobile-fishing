@@ -1,0 +1,1 @@
+import{d as s,U as a,i as e,a1 as t,h as o,j as r}from"./index-vk33zWLD.js";const n=s({__name:"discover",setup:s=>(a(()=>t({url:"/pages/home/index?tab=spots"})),(s,a)=>{const t=r;return o(),e(t)})});export{n as default};

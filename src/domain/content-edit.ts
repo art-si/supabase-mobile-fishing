@@ -25,28 +25,31 @@ export interface EditAttempt {
   requestId: string
 }
 
+export function spotDraftFields(d: SpotDraft): SpotDraft {
+  return {
+    id: d.id,
+    name: d.name,
+    city: d.city,
+    ...(d.location_label !== undefined ? { location_label: d.location_label } : {}),
+    water_type: d.water_type,
+    ...(d.fishing_status !== undefined ? { fishing_status: d.fishing_status } : {}),
+    species: d.species,
+    description: d.description,
+    fee_note: d.fee_note,
+    access_note: d.access_note,
+    observed_on: d.observed_on,
+    audience: d.audience,
+    precision: d.precision,
+    latitude: d.latitude,
+    longitude: d.longitude,
+  }
+}
+
 /** Only editable fields enter a command; signed URLs, status, owner and counters never do. */
 export function editFields(type: ContentType, value: PostDraft | SpotDraft): Payload {
   if (type === 'spot') {
-    const d = value as SpotDraft
-    return {
-      id: d.id,
-      name: d.name,
-      city: d.city,
-      ...(d.location_label !== undefined ? { location_label: d.location_label } : {}),
-      water_type: d.water_type,
-      ...(d.fishing_status !== undefined ? { fishing_status: d.fishing_status } : {}),
-      species: d.species,
-      description: d.description,
-      fee_note: d.fee_note,
-      access_note: d.access_note,
-      observed_on: d.observed_on,
-      audience: d.audience,
-      precision: d.precision,
-      latitude: d.latitude,
-      longitude: d.longitude,
-      media: (d.media || []).map(({ id }) => ({ id }))
-    }
+    const draft = value as SpotDraft
+    return { ...spotDraftFields(draft), media: (draft.media || []).map(({ id }) => ({ id })) }
   }
   const d = value as PostDraft
   const experience = type === 'post' && d.kind === 'experience'

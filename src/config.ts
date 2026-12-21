@@ -1,9 +1,6 @@
 const env = import.meta.env
 export const config = {
-  supabaseUrl: (env.VITE_SUPABASE_URL || 'https://jupuypvmgjpnpntfetqv.supabase.co').replace(
-    /\/$/,
-    ''
-  ),
+  supabaseUrl: __FISHING_SUPABASE_URL__,
   supabaseKey: (env.VITE_SUPABASE_KEY || '').trim(),
   amapKey: (env.VITE_AMAP_KEY || '').trim(),
   amapServiceHost: env.DEV ? '/_AMapService' : (env.VITE_AMAP_SERVICE_HOST || '').trim(),

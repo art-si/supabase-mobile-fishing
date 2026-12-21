@@ -1,0 +1,1 @@
+import{r as a,a7 as n,b as e}from"./index-vk33zWLD.js";function r(){const r=a(!1),u=a("");return{busy:r,error:u,run:async function(a){if(!r.value){r.value=!0,u.value="";try{await a()}catch(t){t instanceof n&&"SESSION_CHANGED"===t.code||(u.value=e(t))}finally{r.value=!1}}}}}export{r as u};

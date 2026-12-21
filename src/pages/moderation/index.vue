@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { optionLabel } from '@/services/dictionaries'
-import { ref, watch } from 'vue'
-import { onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
@@ -10,90 +8,17 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
-import { useAuthStore } from '@/stores/auth'
-import { useListRefresh } from '@/composables/useListRefresh'
-import { isTransientRequestError } from '@/services/http'
 import { moderation } from '@/services/moderation'
-import { errorText, relativeTime } from '@/domain/rules'
+import { relativeTime } from '@/domain/rules'
 import type { ReviewQueue, ReviewSummary, ReviewCursor } from '@/domain/moderation'
 import { reportTypeLabels } from '@/domain/content-reports'
-const auth = useAuthStore(),
-  items = ref<ReviewSummary[]>([]),
-  next = ref<ReviewCursor | null>(null),
-  loading = ref(false),
-  loadingMore = ref(false),
-  error = ref(''),
-  moreError = ref('')
-let version = 0
-function clear() {
-  version++
-  items.value = []
-  next.value = null
-  loading.value = false
-  loadingMore.value = false
-  error.value = ''
-  moreError.value = ''
-}
-function requestMore(automatic?: boolean) {
-  // The page owns the latest read-error state; child props can lag a render.
-  if (automatic === true && (error.value || moreError.value)) return
-  void load(true)
-}
-// Web Vapor uses the visible footer observer. Its native reach-bottom bridge
-// can still target an older cached page after navigating back to this route.
-// #ifndef H5
-onReachBottom(() => requestMore(true))
-// #endif
-useListRefresh(async () => {
-  version++; loading.value = loadingMore.value = false
-  await load()
-}, () => auth.signedIn)
-async function load(more = false) {
-  if (!auth.signedIn || loading.value || (more && !next.value)) return
-  const current = ++version
-  loading.value = true
-  loadingMore.value = more
-  error.value = ''
-  moreError.value = ''
-  try {
-    const data = await moderation<ReviewQueue>('queue', { cursor: more ? next.value : null })
-    if (current !== version) return
-    const combined = more ? [...items.value, ...data.items] : data.items
-    items.value = combined.filter(
-      (item, index) =>
-        combined.findIndex((other) => other.id === item.id && other.type === item.type) === index
-    )
-    next.value = data.next
-  } catch (e) {
-    if (current !== version) return
-    if (more && isTransientRequestError(e)) {
-      moreError.value = errorText(e)
-      return
-    }
-    // Never leave privileged content onscreen after a failed permission refresh.
-    items.value = []
-    next.value = null
-    error.value = errorText(e)
-  } finally {
-    if (current === version) {
-      loading.value = false
-      loadingMore.value = false
-    }
-  }
-}
-watch(
-  () => auth.userId,
-  () => {
-    clear()
-    void load()
-  }
-)
-onShow(() => {
-  clear()
-  void load()
-})
-onHide(clear)
-onUnload(clear)
+import { useReviewQueue } from '@/composables/useReviewQueue'
+
+const { auth, items, next, loading, loadingMore, error, moreError, load, requestMore } =
+  useReviewQueue<ReviewSummary, ReviewCursor>(
+    cursor => moderation<ReviewQueue>('queue', { cursor }),
+    item => item.type + ':' + item.id
+  )
 </script>
 <template>
   <FishingShell title="内容审核" back>

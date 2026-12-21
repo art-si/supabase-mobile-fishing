@@ -1,3 +1,4 @@
+import { UserFacingError } from '@/domain/user-errors'
 import type { PostDraft, Trip } from '../domain/models'
 import { createId, draftFromTrip } from '../domain/rules'
 
@@ -14,7 +15,7 @@ interface Handoff {
 // Single-use, account-bound memory only: private journal text never goes into a URL.
 let pending: Handoff | undefined
 export function prepareTripDraft(trip: Trip, owner: string, intent: Intent) {
-  if (!owner) throw new Error('请先登录再使用这份日志')
+  if (!owner) throw new UserFacingError('请先登录再使用这份日志')
   const token = createId()
   const mode = 'post'
   pending = {

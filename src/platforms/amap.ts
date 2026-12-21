@@ -1,10 +1,11 @@
+import { locationFailure } from '@mobile-core/location-error'
 // Browser provider configuration; SDK loading is owned by Pro.
 import { config } from '@/config'
-import { serviceErrorMessage } from '@/domain/user-errors'
+import { serviceErrorMessage, UserFacingError } from '@/domain/user-errors'
 import { Capacitor } from '@capacitor/core'
 import { amapServiceHost } from './amap-service-host'
 import { captureCapacitorGcj02 } from '@mobile-core/location'
-import { createBrowserSdkLoader } from '@mobile-core/browser-sdk'
+import { createAmapSdkLoader } from '@mobile-core/amap-js'
 import { normalizeAmapWeather, validAdcode, type WeatherTarget } from '@/domain/weather'
 import type { MapPoint, MobileMapInstance, MobileMapSdk } from '@mobile-core/map'
 import { validCoordinates } from '@/domain/rules'
@@ -121,26 +122,27 @@ declare global {
     _AMapSecurityConfig?: { serviceHost: string }
   }
 }
-const loadBrowserAmap = createBrowserSdkLoader<AmapNamespace>({
+const loadBrowserAmap = createAmapSdkLoader<AmapNamespace>({
   readSdk: () => window.AMap,
-  url: () => `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(config.amapKey)}&plugin=AMap.AutoComplete,AMap.PlaceSearch,AMap.Geolocation,AMap.Geocoder`,
+  key: config.amapKey || '',
+  plugins: ['AutoComplete', 'PlaceSearch', 'Geolocation', 'Geocoder'],
   prepare: async () => {
     try {
       const serviceHost = await amapServiceHost(config.amapServiceHost, config.supabaseUrl, window.location.href, Capacitor.isNativePlatform())
       window._AMapSecurityConfig = { serviceHost }
     } catch {
-      throw new Error(serviceErrorMessage('MAP_NOT_CONFIGURED'))
+      throw new UserFacingError(serviceErrorMessage('MAP_NOT_CONFIGURED')!)
     }
   },
-  loadError: () => new Error(serviceErrorMessage('MAP_LOAD_FAILED'))
+  loadError: () => new UserFacingError(serviceErrorMessage('MAP_LOAD_FAILED')!)
 })
 export function loadAmap(): Promise<AmapNamespace> {
-  if (!config.amapKey) return Promise.reject(new Error(serviceErrorMessage('MAP_NOT_CONFIGURED')))
+  if (!config.amapKey) return Promise.reject(new UserFacingError(serviceErrorMessage('MAP_NOT_CONFIGURED')!))
   return loadBrowserAmap()
 }
 export function timed<T>(operation: Promise<T>, label: string, ms = 10000): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${label}超时，请稍后重试`)), ms)
+    const timer = setTimeout(() => reject(new UserFacingError(`${label}超时，请稍后重试`)), ms)
     operation.then(resolve, reject).finally(() => clearTimeout(timer))
   })
 }
@@ -153,7 +155,7 @@ export async function searchPlaces(query: string, waterOnly = false) {
         if (status === 'complete') resolve((result.poiList?.pois || []).filter(poi => !waterOnly ||
           !!waterPlace(poi.name, poi.type, poi.location?.getLng?.(), poi.location?.getLat?.())))
         else if (status === 'no_data') resolve([])
-        else reject(new Error('地点搜索失败，请稍后重试'))
+        else reject(new UserFacingError('地点搜索失败，请稍后重试'))
       })
     ),
     '地点搜索'
@@ -168,7 +170,7 @@ export async function suggestPlaces(query: string): Promise<PlaceSuggestion[]> {
         query.trim(),
         (status, result) => {
           if (status === 'no_data') return resolve([])
-          if (status !== 'complete') return reject(new Error('地点联想暂不可用，请稍后重试'))
+          if (status !== 'complete') return reject(new UserFacingError('地点联想暂不可用，请稍后重试'))
           const seen = new Set<string>()
           const items: PlaceSuggestion[] = []
           for (const [index, tip] of (result.tips || []).entries()) {
@@ -203,21 +205,18 @@ export async function locate(): Promise<{ point: [number, number]; accuracyM?: n
       const location = await captureCapacitorGcj02(Geolocation)
       return { point: [location.longitude, location.latitude], accuracyM: location.accuracyM }
     } catch (error) {
-      if (
-        (error as { code?: string })?.code === 'OS-PLUG-GLOC-0003' ||
-        (error as Error)?.message === '定位权限未开启，请在应用设置中允许访问位置后重试'
-      )
-        throw new Error('定位权限已关闭。可在浏览器或系统设置中开启，也可以搜索地点。')
-      throw new Error(serviceErrorMessage('MAP_LOCATION_UNAVAILABLE'))
+      if (locationFailure(error) === 'denied')
+        throw new UserFacingError('定位权限已关闭。可在浏览器或系统设置中开启，也可以搜索地点。')
+      throw new UserFacingError(serviceErrorMessage('MAP_LOCATION_UNAVAILABLE')!)
     }
   }
   if (!window.isSecureContext)
-    throw new Error('局域网 HTTP 无法获取当前位置。请使用 HTTPS，或搜索地点。')
+    throw new UserFacingError('局域网 HTTP 无法获取当前位置。请使用 HTTPS，或搜索地点。')
   const permission = await navigator.permissions
     ?.query({ name: 'geolocation' })
     .catch(() => undefined)
   if (permission?.state === 'denied')
-    throw new Error('定位权限已关闭。可在浏览器或系统设置中开启，也可以搜索地点。')
+    throw new UserFacingError('定位权限已关闭。可在浏览器或系统设置中开启，也可以搜索地点。')
   const amap = await loadAmap()
   return timed(
     new Promise<{ point: [number, number]; accuracyM?: number }>((resolve, reject) =>
@@ -241,7 +240,7 @@ export async function locate(): Promise<{ point: [number, number]; accuracyM?: n
             point: [result.position.getLng(), result.position.getLat()],
             accuracyM: result.accuracy
           })
-        else reject(new Error(serviceErrorMessage('MAP_LOCATION_UNAVAILABLE')))
+        else reject(new UserFacingError(serviceErrorMessage('MAP_LOCATION_UNAVAILABLE')!))
       })
     ),
     '定位',
@@ -300,7 +299,7 @@ async function fetchWaterPlaces(point: MapPoint, radius: number) {
       })
       search.searchNearBy('', point, radius, (status, result) => {
         if (status === 'no_data') return resolve([])
-        if (status !== 'complete') return reject(new Error('水域名称暂时无法读取'))
+        if (status !== 'complete') return reject(new UserFacingError('水域名称暂时无法读取'))
         const places: WaterPlace[] = []
         for (const poi of result.poiList?.pois ?? []) {
           const place = waterPlace(
@@ -353,7 +352,7 @@ export async function reverseAreaName(point: [number, number]) {
           )
         ].join(' · ')
         if (status === 'complete' && area) resolve(area.slice(0, 80))
-        else reject(new Error(serviceErrorMessage('MAP_LOCATION_UNAVAILABLE')))
+        else reject(new UserFacingError(serviceErrorMessage('MAP_LOCATION_UNAVAILABLE')!))
       })
     ),
     '地址识别'
@@ -379,7 +378,7 @@ export async function searchPlacePage(
       })
       const complete = (status: string, result: { poiList?: { pois: POI[]; count?: number } }) => {
         if (status === 'no_data') return resolve({ items: [], hasMore: false })
-        if (status !== 'complete') return reject(new Error('地点搜索失败，请稍后重试'))
+        if (status !== 'complete') return reject(new UserFacingError('地点搜索失败，请稍后重试'))
         const items: MapPlace[] = []
         for (const poi of result.poiList?.pois || []) {
           const longitude = poi.location?.getLng?.(),

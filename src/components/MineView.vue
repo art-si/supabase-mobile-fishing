@@ -64,7 +64,6 @@ const links = [
 import { computed, inject } from 'vue'
 import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 import { systemInsetsKey, useSystemInsets } from '@mobile-core/system-insets'
-import { nativeInsetRowStyle } from '@mobile-core/native-style-tokens'
 const nativeInsets = inject(systemInsetsKey, useSystemInsets, true)
 const profileIdentityBasis = computed(() => {
   if (!auth.signedIn) return 0
@@ -77,11 +76,7 @@ const profileIdentityBasis = computed(() => {
 const profileEditBasis = computed(() => auth.signedIn
   ? 4 * Number.parseFloat(nativeInsets.value['--mobile-type-label'] || '13') + 20 : 14)
 // #endif
-function menuRowStyle(last: boolean) {
-  // #ifdef APP && VUE3-VAPOR
-  return nativeInsetRowStyle(56, 10, last ? 0 : 1)
-  // #endif
-}
+import { nativeMenuRowStyle as menuRowStyle } from '@mobile-core/native-style-tokens'
 function open(url: string, requiresLogin = true) {
   if (requiresLogin && !auth.requireLogin()) return
   // #ifdef H5

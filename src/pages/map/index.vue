@@ -28,6 +28,7 @@ import { boundaryAnchor, boundaryBounds, boundaryPaths } from '@/domain/zone-geo
 import { useAppearanceStore } from '@/stores/appearance'
 import { zoneSourceLabels, type Zone, type ZoneBounds } from '@/domain/zones'
 import { errorText, validCoordinates } from '@/domain/rules'
+import { MapLoadTimeout } from '@mobile-core/map'
 import { unknownErrorMessage } from '@/domain/user-errors'
 import { sameMapBounds } from '@/domain/map-spots'
 import { useAuthStore } from '@/stores/auth'
@@ -367,8 +368,8 @@ function mapFailed(cause: unknown) {
     error.value = '网络已断开，请联网后重新加载。'
     return
   }
-  if (cause instanceof Error && cause.message === '地图加载超时，请重新加载。') {
-    error.value = '地图加载超时，请重新加载。'
+  if (cause instanceof MapLoadTimeout) {
+    error.value = cause.message
     return
   }
   // #endif

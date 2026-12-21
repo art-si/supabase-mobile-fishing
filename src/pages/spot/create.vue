@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { leaveDraftForUploadLogin, returnDraftUploads } from '@/services/draft-upload-login'
+import { useDraftUploadLogin } from '@/services/draft-upload-login'
 
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
@@ -8,7 +8,7 @@ import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import ContentEditState from '@/components/ContentEditState.vue'
 import SpotDeleteAction from '@/components/SpotDeleteAction.vue'
 import { useContentEdit } from '@/composables/useContentEdit'
-import { editFields } from '@/domain/content-edit'
+import { editFields, spotDraftFields } from '@/domain/content-edit'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileSelect from '@mobile-core/components/MobileSelect.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
@@ -21,6 +21,7 @@ import MobileComboField from '@mobile-core/components/MobileComboField.vue'
 import MobileDateTimeField from '@mobile-core/components/MobileDateTimeField.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import { revealControl } from '@mobile-core/form-focus'
+import { WaterNotFound } from '@/platforms/water-location'
 import { locateSpot, describeSpotWater } from '@/platforms/spot-location'
 import { spotEntryName, canSaveSpotPoint } from '@/domain/spot-entry'
 import type { SelectedPlace } from '@/domain/map'
@@ -42,7 +43,7 @@ import { useMutation } from '@/composables/useMutation'
 import { write } from '@/services/repository'
 import { ApiError } from '@/services/http'
 import { checkSpotProhibition, type SpotProhibition } from '@/services/spot-prohibition'
-import type { Spot, SpotDraft, Media } from '@/domain/models'
+import type { Spot, Media } from '@/domain/models'
 import { useDraftOwner } from '@/composables/useDraftOwner'
 import { leadSourceName, shareSources } from '../../../supabase/functions/_shared/discovery-contract'
 const auth = useAuthStore(),
@@ -84,17 +85,6 @@ const fromAsset = (asset: Media): CompositionPhoto => ({
   busy: false,
   error: ''
 })
-function uploadLogin() {
-  if (!editor.editing.value) {
-    photos.value = leaveDraftForUploadLogin(owner.value, draft.value.id, sessionScope.value, photos.value)
-  }
-  uni.navigateTo({ url: '/pages/login/index', fail: resumeDraftUploads })
-}
-function resumeDraftUploads() {
-  if (pageVisible.value && available.value && !editor.editing.value) {
-    photos.value = returnDraftUploads(owner.value, draft.value.id, sessionScope.value, photos.value)
-  }
-}
 function syncPhotos() {
   draft.value.media = photos.value.flatMap((p) => (p.asset ? [p.asset] : []))
   if (photos.value.every(p => p.asset && !p.busy && !p.error)) delete errors.value.media
@@ -143,11 +133,12 @@ const editor = useContentEdit({
   owner,
   draft,
   hydrate: ({ item }) => {
-    draft.value = {
-      ...editFields('spot', item as SpotDraft),
-      media: (item as Spot).media || []
-    } as unknown as SpotDraft
+    const spot = item as Spot
+    draft.value = { ...spotDraftFields(spot), media: spot.media || [] }
   }
+})
+const { uploadLogin, resumeDraftUploads } = useDraftUploadLogin(photos, {
+  owner, draft, sessionScope, editing: editor.editing, pageVisible, available
 })
 async function loadEdit(discard = false) {
   resetLocation()
@@ -339,7 +330,7 @@ async function resolvePoint(
     if (current()) {
       locationLabel.value = ''
       locationError.value = cause instanceof ApiError ? errorText(cause)
-        : cause instanceof Error && cause.message === '附近未找到水域，请在水域地图选点。' ? cause.message
+        : cause instanceof WaterNotFound ? cause.message
         : '附近水域或所在城市暂未确认。'
     }
   } finally {
@@ -431,7 +422,7 @@ async function submit() {
         @reload="loadEdit"
       />
       <template v-if="!editor.editing.value || editor.ready.value">
-        <view id="spot-location-group" tabindex="-1" class="panel stack spot-entry__location" :class="{ 'mobile-stack-item': editor.editing.value }">
+        <view id="spot-location-group" tabindex="-1" class="panel stack mobile-card-surface spot-entry__location" :class="{ 'mobile-stack-item': editor.editing.value }">
           <view class="spot-entry__place">
             <view class="spot-entry__pin">
               <MobileIcon name="location-fill" :size="21" color="var(--lake)" />
@@ -454,11 +445,11 @@ async function submit() {
             errors.location || locationError
           }}</text>
           <MobileControlRow class="mobile-stack-item spot-entry__actions" :field-basis="130" :action-basis="110" :field-grow="1" :gap="8" stretch>
-            <MobileAction :class="exactPoint && !prohibited ? 'secondary' : 'primary'" :disabled="busy" @click="select">{{
+            <MobileAction :class="exactPoint && !prohibited ? 'secondary mobile-secondary-action' : 'primary mobile-primary-action'" :disabled="busy" @click="select">{{
               exactPoint ? '更换水域' : '水域地图选点'
             }}</MobileAction>
             <template #action><MobileAction
-              class="secondary spot-entry__relocate"
+              class="secondary mobile-secondary-action spot-entry__relocate"
               :disabled="busy || locating"
               @click="locateCurrentPoint"
               ><MobileIcon name="locate" :size="17" color="var(--lake)" aria-hidden="true" />
@@ -466,7 +457,7 @@ async function submit() {
             ></template>
           </MobileControlRow>
         </view>
-        <view class="panel stack mobile-stack-item spot-entry__fields">
+        <view class="panel stack mobile-card-surface mobile-stack-item spot-entry__fields">
           <MobileField
             no-bottom-space
             v-model="draft.name"
@@ -516,7 +507,7 @@ async function submit() {
             }}</text>
           </view>
         </view>
-        <view class="panel stack mobile-stack-item">
+        <view class="panel stack mobile-card-surface mobile-stack-item">
           <MobileAction
             class="spot-entry__disclosure"
             :aria-expanded="detailsOpen"
@@ -604,7 +595,7 @@ async function submit() {
         </view>
         <text v-if="error && !editor.conflict.value" class="error mobile-stack-item" role="alert">{{ error }}</text>
         <MobileAction
-          class="primary mobile-stack-item"
+          class="primary mobile-primary-action mobile-stack-item"
           :disabled="
             busy ||
             uploading ||

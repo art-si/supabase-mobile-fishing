@@ -151,6 +151,7 @@ defineEmits<{ action: [] }>()
       :container-class="[
         'page',
         'fishing-page',
+          theme.dark ? 'mobile-appearance-dark' : 'mobile-appearance-light',
         `fishing-skin-${theme.skin}`,
         narrow ? 'fishing-page--narrow' : '',
         edgeToBottom ? 'fishing-page--edge-to-bottom' : '',

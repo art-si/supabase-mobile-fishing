@@ -74,31 +74,15 @@ export interface CommentPage {
   next: string | null
   total: number
 }
-export interface Spot {
+export interface Spot extends SpotDraft {
   distance_m?: number
   distance_approximate?: boolean
-  fishing_status?: 'allowed' | 'prohibited'
   review_revision?: number
   content_update?: ContentUpdateInfo | null
-  id: string
   author: Profile
-  name: string
-  city: string
-  location_label?: string
-  water_type: string
-  species: string
-  description: string
-  fee_note: string
-  access_note: string
-  observed_on: string
-  audience: Audience
-  precision: Precision
-  latitude: number | null
-  longitude: number | null
   saved: boolean
   created_at: string
   status?: ContentStatus
-  media?: Media[]
 }
 export interface CatchRecord {
   species: string

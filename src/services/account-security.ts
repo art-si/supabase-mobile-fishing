@@ -8,11 +8,10 @@ import {
   sessionNotice,
   type Session
 } from './session'
-import { normalizePhone } from '@/domain/rules'
-import { authSessionFromResponse } from '@/domain/auth-errors'
+import { normalizePhone, normalizeSmsCode } from '@/domain/rules'
+import { authSessionFromResponse, smsLoginUnavailable } from '@/domain/auth-errors'
 import { passwordIssue, normalizeEmail, normalizeLoginIdentifier } from '@/domain/account-security'
 import { config } from '@/config'
-import { smsLoginUnavailable } from '@/domain/auth-errors'
 import { rememberedLogin } from './login-memory'
 
 export async function accountPasswordConfigured() {
@@ -217,11 +216,11 @@ export function createAccountSecurityFlow(owner = '', isActive = () => true) {
     },
     async verify(phone: string, code: string) {
       available()
-      if (!/^\d{6}$/.test(code.trim())) throw new Error('请输入 6 位短信验证码')
+      const token = normalizeSmsCode(code)
       const normalized = normalizePhone(phone)
       const data = await request('/auth/v1/verify', {
         method: 'POST',
-        data: { phone: normalized, token: code.trim(), type: 'sms' }
+        data: { phone: normalized, token, type: 'sms' }
       }).finally(check)
       const next = checkedSession(data, owner, normalized)
       await discardProof()
@@ -274,10 +273,10 @@ export function createAccountSecurityFlow(owner = '', isActive = () => true) {
       const normalized = normalizePhone(phone)
       if (!newPhone || normalized !== newPhone)
         throw new ApiError('请先获取新手机号的验证码', 0, 'NEW_PHONE_CODE_REQUIRED')
-      if (!/^\d{6}$/.test(code.trim())) throw new Error('请输入 6 位短信验证码')
+      const token = normalizeSmsCode(code)
       const data = await request('/auth/v1/verify', {
         method: 'POST',
-        data: { phone: normalized, token: code.trim(), type: 'phone_change' }
+        data: { phone: normalized, token, type: 'phone_change' }
       }).finally(check)
       const next = checkedSession(data, current.user.id, normalized)
       proof = null

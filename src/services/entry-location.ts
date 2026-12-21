@@ -1,3 +1,4 @@
+import { locationFailure } from '@mobile-core/location-error'
 import { computed, readonly, ref, shallowRef } from 'vue'
 import { validCoordinates } from '@/domain/rules'
 import { entryPrivacyReady } from './entry-privacy'
@@ -50,19 +51,6 @@ function block(reason: typeof status.value) {
   position.value = null
 }
 
-function classifyFailure(error: unknown): EntryStatus {
-  const code = error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
-  const message = typeof error === 'string' ? error
-    : error && typeof error === 'object' && 'message' in error ? String(error.message) : ''
-  if (['OS-PLUG-GLOC-0007', 'OS-PLUG-GLOC-0009', 'OS-PLUG-GLOC-0017'].includes(code) || message.includes('LOCATION_SERVICE_OFF')) return 'service-off'
-  if (code === 'OS-PLUG-GLOC-0010' || /LOCATION_TIMEOUT|定位超时/.test(message)) return 'timeout'
-  if (code === 'OS-PLUG-GLOC-0003' || /LOCATION_DENIED|权限未开启/.test(message)) return 'denied'
-  if (message === 'LOCATION_DEVTOOLS_UNAVAILABLE') return 'devtools-unavailable'
-  if (message === 'LOCATION_NOT_ENABLED' || code === 'OS-PLUG-GLOC-0018') return 'not-enabled'
-  if (message === 'LOCATION_UNSUPPORTED') return 'unsupported'
-  return 'unavailable' // A missing fix is not evidence that permissions or GPS are off.
-}
-
 function permissionChanged(next: PermissionState) {
   if (!requested) return
   if (next === 'granted') {
@@ -107,7 +95,7 @@ export function checkEntryLocation(interactive = false) {
       status.value = 'ready'
     } catch (error) {
       if (attempt !== revision) return
-      block(classifyFailure(error))
+      block(locationFailure(error))
     } finally {
       if (attempt === revision) pending = undefined
     }

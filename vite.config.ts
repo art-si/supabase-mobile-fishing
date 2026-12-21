@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { FISHING_SKINS, SKIN_STORAGE_KEY } from './src/domain/appearance.ts'
 import { amapProxy } from './scripts/amap-proxy.ts'
+import project from './src/project.json'
 
 const applicationRoot = import.meta.dirname
 
@@ -60,7 +61,9 @@ export default defineConfig(async ({ mode, isPreview }) => {
       name: 'fishing-map-service-worker',
       generateBundle() {
         const fileName = 'amap-service-worker.js'
-        this.emitFile({ type: 'asset', fileName, source: readFileSync(resolve(applicationRoot, 'src/platforms', fileName), 'utf8') })
+        const worker = readFileSync(resolve(applicationRoot, 'src/platforms', fileName), 'utf8')
+        const source = `const projectOrigin = ${JSON.stringify(project.supabaseUrl)}\n${worker}`
+        this.emitFile({ type: 'asset', fileName, source })
       }
     })
     // Pinia survives Vue HMR, but replacing these modules creates new session refs.
@@ -141,6 +144,10 @@ export default defineConfig(async ({ mode, isPreview }) => {
   }
   return {
     ...mobileConfig,
+    define: {
+      ...mobileConfig.define,
+      __FISHING_SUPABASE_URL__: JSON.stringify((env.VITE_SUPABASE_URL || project.supabaseUrl).replace(/\/$/, ''))
+    },
     // Pin/prebundle both runtime packages: Uni's dev optimizer externalizes the nested import.
     ...(process.env.UNI_PLATFORM === 'h5'
       ? {

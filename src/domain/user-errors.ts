@@ -1,3 +1,6 @@
+import { UserFacingError } from '@mobile-core/user-facing-error'
+export { UserFacingError }
+
 /** Public error copy is a whitelist, never a vendor response or SDK diagnostic. */
 export const serviceErrorMessages: Readonly<Record<string, string>> = {
   CAMERA_PERMISSION_DENIED: '相机权限未开启，请在系统设置中允许钓友集使用相机，再点拍照重试。',
@@ -74,6 +77,7 @@ export const serviceErrorMessages: Readonly<Record<string, string>> = {
   COMMENT_REQUEST_REUSED: '这次评论内容已变化，请刷新评论后再发送',
   COMMENT_REPLY_UNAVAILABLE: '原评论已删除或暂时不可见，请取消回复后重新发表',
   RATE_LIMIT: '操作较频繁，请稍后重试',
+  PUBLICATION_RESTRICTED: '此账号暂时不能发布社区内容',
   FORBIDDEN: '你没有执行此操作的权限',
   INVALID_TRANSITION: '状态已变化，请刷新后再试',
   REVIEW_CONFLICT: '内容已更新或已被处理，请重新读取后再审核',
@@ -104,93 +108,16 @@ export function serviceErrorMessage(code: string): string | undefined {
     : undefined
 }
 
-// Existing local validations and recovery notices are explicitly reviewed here.
-// Do not replace this with a language/keyword filter: diagnostics may also be in Chinese.
-const localMessages = new Set([
-  ...Object.values(serviceErrorMessages),
-  '密码过长，请减少中文或特殊字符',
-  '手机号已被其他账号使用，请换一个号码',
-  '新密码不能与原密码相同',
-  '请使用更安全的密码，包含字母和数字',
-  '请重新验证手机号后再设置密码',
-  '请输入正确的中国大陆手机号',
-  '请输入 6 位短信验证码',
-  '请填写昵称',
-  '请填写“注销”确认',
-  '验证码错误或已过期，请重新获取',
-  '手机号或验证码不正确，请重新填写',
-  '请检查手机号和验证码后重试',
-  '验证码发送过于频繁，请稍后再试',
-  '验证邮件发送过于频繁，请稍后再试',
-  '该邮箱已被其他账号使用',
-  '请先完成邮箱验证',
-  '请输入有效的邮箱地址',
-  '暂时无法向此邮箱发送验证码，请联系客服',
-  '邮箱验证暂未开放，请稍后再试',
-  '验证码邮件未能发出，请稍后重试',
-  '未能确认待验证邮箱，请刷新绑定状态。',
-  '操作过于频繁，请稍后再试',
-  '请求过于频繁，请稍后重试',
-  '安全验证未通过，请稍后重试',
-  '暂时无法注册新账号，请稍后再试',
-  '验证码暂时未能发送，请稍后重试',
-  '当前账号暂时无法登录，请联系运营方',
-  '登录状态已失效，请重新登录',
-  '登录已失效，请重新登录',
-  '登录服务暂时不可用，请稍后重试',
-  '短信登录暂时不可用，请稍后再试',
-  '请先登录，原账号草稿会保留',
-  '本机号码登录暂时不可用，请使用短信登录',
-  '微信手机号登录暂时不可用，请使用短信登录',
-  '微信登录暂时不可用，请重试',
-  '同意协议后可检测本机号码登录是否可用',
-  '暂时无法读取照片，请检查相册权限',
-  '请先登录再上传照片',
-  '未能确认照片上传结果，请重试',
-  '照片过大，请选择 8MB 以内的 JPG 或 PNG',
-  '照片未上传，正文已保留；请重试或移除该照片',
-  '照片上传超时，可单独重试',
-  '照片不可用，请重新选择',
-  '有照片尚未上传，请重试或移除后保存',
-  '请先登录再使用这份日志',
-  '请先重新读取这条记录',
-  '这条记录已更新，请重新读取后再撤回分享',
-  '这条记录已有新版本，你的修改已保留',
-  '这条记录已有新版本，请重新读取后修改',
-  '提交内容已变化，请重新读取记录',
-  '记录已变化，请重新读取',
-  '请先确认私密保存说明',
-  '私人日志无需撤回',
-  '钓位不存在或你暂时无权查看',
-  '这位钓友暂不可见',
-  '无权修改',
-  '内容不可见',
-  '暂时无法关注',
-  '作者未开放精确钓点，不能据此导航',
-  '地点搜索失败，请稍后重试',
-  '地点搜索超时，请稍后重试',
-  '地点联想暂不可用，请稍后重试',
-  '地点联想超时，请稍后重试',
-  '局域网 HTTP 无法获取当前位置。请使用 HTTPS，或搜索地点。',
-  '定位权限已关闭。可在浏览器或系统设置中开启，也可以搜索地点。',
-  '定位超时，请稍后重试',
-  '地址识别超时，请稍后重试'
-])
-
 export const unknownErrorMessage = '操作未完成，请稍后重试'
 
 export function userErrorText(error: unknown): string {
   if (!error || typeof error !== 'object') return unknownErrorMessage
-  const value = error as { message?: unknown; code?: unknown; status?: unknown }
-  if (typeof value.message === 'string') {
-    if (localMessages.has(value.message)) return value.message
-    // This local validation has one numeric parameter, not arbitrary server text.
-    if (/^请填写 0–\d{1,6}(?:\.\d{1,2})? 之间的数字$/.test(value.message)) return value.message
-  }
+  const value = error as { code?: unknown; status?: unknown }
   if (typeof value.code === 'string') {
     const known = serviceErrorMessage(value.code)
     if (known) return known
   }
+  if (error instanceof UserFacingError) return error.publicMessage || unknownErrorMessage
   if (value.status === 401) return '登录状态已失效，请重新登录'
   if (value.status === 429) return '操作过于频繁，请稍后再试'
   return unknownErrorMessage

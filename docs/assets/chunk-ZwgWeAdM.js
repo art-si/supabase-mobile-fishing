@@ -1,0 +1,1 @@
+import{r as s,w as a,f as n,e as o,T as t,o as c}from"./index-vk33zWLD.js";function e(e,u,f){const i=s(!1);let l=!1,r=!1;const m=a([i,e],([s,a])=>{const n=!r&&s&&a;n!==l&&(l=n,n?u():f())},{flush:"sync"});function p(){r||(r=!0,m(),l&&f(),l=!1)}n(()=>{r||(i.value=!0)}),o(()=>{i.value=!1}),t(p),c(p)}export{e as u};

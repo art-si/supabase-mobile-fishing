@@ -2,14 +2,12 @@
 import MobileEmptyState from '@/components/FishingEmptyState.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import { computed } from 'vue'
-import { serviceErrorMessage } from '@/domain/user-errors'
 
 defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } })
 const props = withDefaults(defineProps<{ message: string; signedIn: boolean; retryable?: boolean }>(), { retryable: true })
 defineEmits<{ retry: []; staticSearch: [] }>()
 const guidance = computed(() => {
-  const reason = props.message === serviceErrorMessage('MAP_NOT_CONFIGURED')
-    ? '暂时无法连接互动地图服务。' : props.message
+  const reason = props.message
   if (!props.signedIn) return reason + ' 地点搜索需要登录。'
   return props.retryable ? reason : reason + ' 可以按名称搜索水域或附近地标。'
 })

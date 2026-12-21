@@ -1,0 +1,1 @@
+import{d as s,U as a,i as r,V as e,h as t,j as o}from"./index-vk33zWLD.js";const n=s({__name:"history",setup:s=>(a(()=>e({url:"/pages/water-report/index?tab=records"})),(s,a)=>{const e=o;return t(),r(e)})});export{n as default};

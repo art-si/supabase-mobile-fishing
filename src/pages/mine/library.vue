@@ -11,7 +11,7 @@ import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileEmptyState from '@/components/FishingEmptyState.vue'
-import { invalidatePendingReads, read, write } from '@/services/repository'
+import { invalidatePendingReads, read, write, togglePostReaction } from '@/services/repository'
 import { onContentDeleted } from '@/services/content-deletion'
 import { returnToHomeTab } from '@/services/primary-navigation'
 import { useResource } from '@/composables/useResource'
@@ -133,14 +133,7 @@ const libraryEmpty = {
 }
 const emptyState = computed(() => libraryEmpty[type.value])
 async function react(post: Post, kind: 'like' | 'bookmark') {
-  await mutation.run(async () => {
-    await write('reaction', {
-      id: post.id,
-      kind,
-      enabled: kind === 'like' ? !post.liked : !post.saved
-    })
-    await load()
-  })
+  await mutation.run(() => togglePostReaction(post, kind, load))
 }
 async function unsaveSpot(id: string) {
   if (type.value !== 'saved' || !auth.signedIn || savedSpotMutation.busy.value ||

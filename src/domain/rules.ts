@@ -1,8 +1,13 @@
+import { createRecordId as createId } from '@mobile-core/record-id'
+import { validCoordinates } from '@mobile-core/coordinates'
 import type { Audience, Precision, Spot, PostDraft, SpotDraft, Trip } from './models'
-import { userErrorText } from './user-errors'
+import { UserFacingError } from './user-errors'
 import { compositionLimits } from './composition'
 import { currentChinaTime } from './fishing-presets'
 import { catchNumber } from './catch-measurements'
+
+export { validCoordinates }
+export { userErrorText as errorText } from './user-errors'
 
 export const audienceLabels: Record<Audience, string> = {
   public: '公开',
@@ -22,14 +27,7 @@ export function today() {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 }
-export function createId() {
-  // Idempotency identifier, not a security credential. Mini programs need a non-DOM fallback.
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID()
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const n = Math.floor(Math.random() * 16)
-    return (c === 'x' ? n : (n & 3) | 8).toString(16)
-  })
-}
+export { createId }
 export function normalizePhone(value: string) {
   const compact = value.replace(/[\s-]/g, '')
   const phone = compact.startsWith('+86')
@@ -37,26 +35,22 @@ export function normalizePhone(value: string) {
     : /^861\d{10}$/.test(compact)
       ? compact.slice(2)
       : compact
-  if (!/^1[3-9]\d{9}$/.test(phone)) throw new Error('请输入正确的中国大陆手机号')
+  if (!/^1[3-9]\d{9}$/.test(phone)) throw new UserFacingError('请输入正确的中国大陆手机号')
   return `+86${phone}`
 }
+
+export function normalizeSmsCode(value: string) {
+  const token = value.trim()
+  if (!/^\d{6}$/.test(token)) throw new UserFacingError('请输入 6 位短信验证码')
+  return token
+}
+
 export function optionalNumber(value: string, max: number) {
   if (!value.trim()) return null
   const n = Number(value)
-  if (!Number.isFinite(n) || n < 0 || n > max) throw new Error(`请填写 0–${max} 之间的数字`)
+  if (!Number.isFinite(max)) throw new RangeError('Invalid upper bound')
+  if (!Number.isFinite(n) || n < 0 || n > max) throw new UserFacingError(`请填写 0–${max} 之间的数字`)
   return n
-}
-export function validCoordinates(longitude: unknown, latitude: unknown): boolean {
-  return (
-    typeof longitude === 'number' &&
-    typeof latitude === 'number' &&
-    Number.isFinite(longitude) &&
-    Number.isFinite(latitude) &&
-    longitude >= -180 &&
-    longitude <= 180 &&
-    latitude >= -90 &&
-    latitude <= 90
-  )
 }
 export function safeSpot(spot: Spot, isOwner = false): Spot {
   if (isOwner || spot.precision === 'exact') return { ...spot }
@@ -197,7 +191,4 @@ export function relativeTime(value: string) {
   if (minutes < 60) return `${minutes} 分钟前`
   if (minutes < 1440) return `${Math.floor(minutes / 60)} 小时前`
   return value.slice(5, 10).replace('-', '月') + '日'
-}
-export function errorText(error: unknown) {
-  return userErrorText(error)
 }

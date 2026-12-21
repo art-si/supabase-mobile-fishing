@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import { UserFacingError } from '@/domain/user-errors'
 
 import { ref, watch } from 'vue'
 import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import FishMark from '@/components/FishMark.vue'
 import FishingThemePicker from '@/components/FishingThemePicker.vue'
+// #ifdef H5 || APP && VUE3-VAPOR
+import MobileGlassSetting from '@mobile-core/components/MobileGlassSetting.vue'
+import MobileGlassExamples from '@mobile-core/components/MobileGlassExamples.vue'
+// #endif
 import ReportEmailContactSheet from '@/components/ReportEmailContactSheet.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
-// #ifdef APP && VUE3-VAPOR
-import { nativeInsetRowStyle } from '@mobile-core/native-style-tokens'
-// #endif
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
@@ -34,11 +36,7 @@ const auth = useAuthStore(),
   logoutOpen = ref(false),
   confirmText = ref('')
 const canReview = ref(false), emailContactOpen = ref(false), emailContactNotice = ref('')
-function settingsRowStyle(last = false) {
-  // #ifdef APP && VUE3-VAPOR
-  return nativeInsetRowStyle(56, 10, last ? 0 : 1)
-  // #endif
-}
+import { nativeMenuRowStyle as settingsRowStyle } from '@mobile-core/native-style-tokens'
 let accessVersion = 0
 function clearAccess() {
   accessVersion++
@@ -94,7 +92,7 @@ async function afterLogoutClose() {
 }
 async function deleteAccount() {
   await run(async () => {
-    if (confirmText.value !== '注销') throw new Error('请填写“注销”确认')
+    if (confirmText.value !== '注销') throw new UserFacingError('请填写“注销”确认')
     const owner = auth.userId
     await sessionRequest('/functions/v1/account-delete', {
       method: 'POST',
@@ -119,6 +117,10 @@ async function deleteAccount() {
   <FishingShell title="设置与隐私" back
     ><view class="fishing-content stack">
       <FishingThemePicker />
+      <!-- #ifdef H5 || APP && VUE3-VAPOR -->
+      <MobileGlassSetting class="mobile-stack-item" />
+      <MobileGlassExamples />
+      <!-- #endif -->
       <view v-if="auth.signedIn" class="panel fishing-menu mobile-stack-item">
         <MobileAction class="list-row settings-row" :style="settingsRowStyle()" @click="uni.navigateTo({ url: '/pages/account/security' })">
           <view class="fishing-menu__icon"><MobileIcon name="lock" :size="18" :color="appearance.palette.lake" /></view>

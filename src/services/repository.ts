@@ -1,5 +1,5 @@
 import { sessionRequest, sessionScope, assertSession } from './session'
-import type { Payload } from '@/domain/models'
+import type { Payload, Post } from '@/domain/models'
 import { resolveContentMedia } from './media'
 import { ApiError } from './http'
 
@@ -44,3 +44,10 @@ export function read<T>(action: string, payload: Payload = {}, media: MediaMode 
 }
 export const write = <T>(action: string, payload: Payload = {}) =>
   execute<T>('write', action, payload)
+
+export async function togglePostReaction(post: Post, kind: 'like' | 'bookmark', reload: () => Promise<unknown>) {
+  const scope = sessionScope.value
+  await write('reaction', { id: post.id, kind, enabled: kind === 'like' ? !post.liked : !post.saved })
+  assertSession(scope)
+  await reload()
+}

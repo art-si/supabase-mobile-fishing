@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { onLoad, onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
@@ -10,11 +8,8 @@ import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 
-import { useAuthStore } from '@/stores/auth'
-import { useListRefresh } from '@/composables/useListRefresh'
-import { isTransientRequestError } from '@/services/http'
 import { contentReports } from '@/services/content-reports'
-import { errorText, relativeTime } from '@/domain/rules'
+import { relativeTime } from '@/domain/rules'
 import {
   reportStatusLabels,
   reportTypeLabels,
@@ -22,97 +17,23 @@ import {
   type ContentReportPage,
   type ContentReportCursor
 } from '@/domain/content-reports'
-const auth = useAuthStore(),
-  review = ref(false),
-  section = ref<'pending' | 'closed'>('pending')
-const items = ref<ContentReport[]>([]),
-  next = ref<ContentReportCursor | null>(null),
-  loading = ref(false),
-  loadingMore = ref(false),
-  error = ref(''),
-  moreError = ref('')
-let version = 0,
-  visible = false
-function clear() {
-  version++
-  items.value = []
-  next.value = null
-  loading.value = false
-  loadingMore.value = false
-  error.value = ''
-  moreError.value = ''
-}
-onReachBottom(() => {
-  if (!error.value && !moreError.value) void load(true)
-})
-useListRefresh(async () => {
-  version++; loading.value = loadingMore.value = false
-  await load()
-}, () => auth.signedIn)
-async function load(more = false) {
-  if (!visible || !auth.signedIn || loading.value || (more && !next.value)) return
-  const current = ++version
-  loading.value = true
-  loadingMore.value = more
-  error.value = ''
-  moreError.value = ''
-  try {
-    const result = await contentReports<ContentReportPage>(review.value ? 'queue' : 'mine', {
-      section: section.value,
-      cursor: more ? next.value : null
-    })
-    if (current !== version) return
-    const merged = more ? [...items.value, ...result.items] : result.items
-    items.value = merged.filter(
-      (r, index) => merged.findIndex((other) => other.id === r.id) === index
-    )
-    next.value = result.next
-  } catch (e) {
-    if (current !== version) return
-    if (more && isTransientRequestError(e)) {
-      moreError.value = errorText(e)
-      return
-    }
-    items.value = []
-    next.value = null
-    error.value = errorText(e)
-  } finally {
-    if (current === version) {
-      loading.value = false
-      loadingMore.value = false
-    }
-  }
-}
+import { useReviewQueue } from '@/composables/useReviewQueue'
+import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+
+const review = ref(false)
+const section = ref<'pending' | 'closed'>('pending')
+const { auth, items, next, loading, loadingMore, error, moreError, load, requestMore, reload } =
+  useReviewQueue<ContentReport, ContentReportCursor>(
+    cursor => contentReports<ContentReportPage>(review.value ? 'queue' : 'mine', { section: section.value, cursor }),
+    row => row.id
+  )
 function change(value: 'pending' | 'closed') {
   if (section.value === value) return
   section.value = value
-  clear()
-  void load()
+  reload()
 }
-watch(
-  () => auth.context,
-  () => {
-    clear()
-    void load()
-  },
-  { flush: 'sync' }
-)
-onLoad((options) => {
-  review.value = options?.review === '1'
-})
-onShow(() => {
-  visible = true
-  clear()
-  void load()
-})
-onHide(() => {
-  visible = false
-  clear()
-})
-onUnload(() => {
-  visible = false
-  clear()
-})
+onLoad(options => { review.value = options?.review === '1' })
 </script>
 <template>
   <FishingShell title="社区举报" back>
@@ -198,7 +119,7 @@ onUnload(() => {
           <MobileListFooter :loading="loadingMore" :error="moreError"
             :can-load-more="!!next && !loading && !error" :finished="!next && !loading && !error"
             :count="items.length" loading-label="正在加载更多举报记录…"
-            error-title="更多举报记录暂未加载" @more="load(true)" />
+            error-title="更多举报记录暂未加载" @more="requestMore" />
         </view>
         <MobileSkeleton v-if="loading && !loadingMore && !items.length" class="mobile-stack-item" row="text" label="正在读取举报记录…" />
         <FishingEmptyState

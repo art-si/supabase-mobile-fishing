@@ -1,8 +1,10 @@
+import { UserFacingError } from '@/domain/user-errors'
 import { canNavigate, createId } from '@/domain/rules'
-import { validSelection } from '@/domain/map'
+import { mapSource, validSelection } from '@/domain/map'
 import type { SelectedPlace } from '@/domain/map'
 import type { Spot } from '@/domain/models'
 // #ifdef H5
+import { mapLinks } from '@mobile-core/map-links'
 import { Capacitor } from '@capacitor/core'
 import { Browser } from '@capacitor/browser'
 // #endif
@@ -55,9 +57,11 @@ export function returnMapSelection(requestId: string, selected: SelectedPlace, n
   } })
 }
 export async function navigateToSpot(spot: Spot) {
-  if (!canNavigate(spot)) throw new Error('作者未开放精确钓点，不能据此导航')
-  const url = `https://uri.amap.com/navigation?to=${spot.longitude},${spot.latitude},${encodeURIComponent(spot.name)}&mode=car&coordinate=gaode&callnative=1&src=diaoyouji`
+  if (!canNavigate(spot)) throw new UserFacingError('作者未开放精确钓点，不能据此导航')
   // #ifdef H5
+  const { app: url } = mapLinks('amap', {
+    label: spot.name, longitude: spot.longitude, latitude: spot.latitude, navigation: true, source: mapSource
+  })
   if (Capacitor.isNativePlatform()) await Browser.open({ url })
   else window.location.assign(url)
   // #endif

@@ -1,5 +1,7 @@
 import { validCoordinates } from './rules'
 import type { MapPoint } from '@mobile-core/map'
+export const mapSource = 'diaoyouji'
+
 export interface MapPlace {
   id: string
   name: string
