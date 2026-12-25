@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { computed, ref, watch, watchPostEffect, type ComponentPublicInstance } from 'vue'
 import { onLoad, onReady, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
+import MobileGlassToolbar from '@mobile-core/components/MobileGlassToolbar.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 // #ifdef MP-WEIXIN || APP
@@ -82,7 +84,7 @@ function openStaticSearch(currentQuery?: string) {
   const url = `/pages/map/search?pick=${pick.value ? '1' : '0'}&requestId=${encodeURIComponent(requestId.value)}${waterPick.value ? '&context=water' : ''}${keyword ? `&query=${encodeURIComponent(keyword)}` : ''}`
   uni.redirectTo({
     url,
-    fail: () => uni.showToast({ title: '无法打开地点搜索，请重试。', icon: 'none' })
+    fail: () => showMobileNotice({ title: '无法打开地点搜索，请重试。', icon: 'none' })
   })
 }
 const waterLookupHint = '正在查找附近水域…'
@@ -805,6 +807,7 @@ function confirm() {
                 :key="auth.context"
                 :model-value="focusedPlace || query"
                 name="map-search"
+                liquid
                 label="搜索高德地点"
                 :placeholder="placePick ? '搜索地点或地标' : '搜索城市或水域'"
                 action-label=""
@@ -838,30 +841,32 @@ function confirm() {
           </view>
         </template>
         <template #controls>
-          <MobileAction
-            v-if="mapReady && perspectiveAvailable"
-            class="map-control"
-            variant="icon"
-            :aria-label="threeDimensional ? '切换二维地图' : '切换三维地图'"
-            :aria-pressed="threeDimensional"
-            :disabled="pinDragging"
-            @click="togglePerspective"
-          >{{ threeDimensional ? '2D' : '3D' }}</MobileAction>
-          <MobileAction
-            v-if="mapReady"
-            class="map-control"
-            variant="icon"
-            aria-label="地图内禁钓区域"
-            @click="openZonesList"
-          ><MobileIcon name="shield" size="22px" /></MobileAction>
-          <MobileAction
-            v-if="mapReady"
-            class="map-control"
-            variant="icon"
-            :aria-label="locating ? '定位中' : placePick ? '回到当前位置' : '定位附近水域'"
-            :disabled="locating"
-            @click="position()"
-          ><MobileIcon name="locate" size="22px" /></MobileAction>
+          <MobileGlassToolbar vertical label="地图工具">
+            <MobileAction
+              v-if="mapReady && perspectiveAvailable"
+              class="map-control" glass-material="clear"
+              variant="icon"
+              :aria-label="threeDimensional ? '切换二维地图' : '切换三维地图'"
+              :aria-pressed="threeDimensional"
+              :disabled="pinDragging"
+              @click="togglePerspective"
+            >{{ threeDimensional ? '2D' : '3D' }}</MobileAction>
+            <MobileAction
+              v-if="mapReady"
+              class="map-control" glass-material="clear"
+              variant="icon"
+              aria-label="地图内禁钓区域"
+              @click="openZonesList"
+            ><MobileIcon name="shield" size="22px" /></MobileAction>
+            <MobileAction
+              v-if="mapReady"
+              class="map-control" glass-material="clear"
+              variant="icon"
+              :aria-label="locating ? '定位中' : placePick ? '回到当前位置' : '定位附近水域'"
+              :disabled="locating"
+              @click="position()"
+            ><MobileIcon name="locate" size="22px" /></MobileAction>
+          </MobileGlassToolbar>
         </template>
         <template v-if="mapReady && selected && !searchLoading && !results.length" #selection>
           <WaterMapSelection :selected="selected" :pick="pick" :water-pick="waterPick"

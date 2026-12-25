@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { returnToModule } from '@mobile-core/module-route'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
@@ -409,7 +410,7 @@ function switchPassword() {
   if (busy.value || phoneLoginScope.value !== null || !canSendSms) return
   let identifier = phone.value
   // #ifdef H5
-  const keyboardSwitch = document.activeElement?.matches('.login-switch:focus-visible')
+  const keyboardSwitch = document.activeElement?.matches('.login-method-row .mobile-segmented__option:focus-visible')
   identifier = nativeFieldOf(phoneControl.value)?.value ?? identifier
   // #endif
   // Keep an email or fishing ID in this page only. A numeric keypad cannot edit it.
@@ -432,7 +433,7 @@ function switchPassword() {
   error.value = ''
   if (passwordMode.value) void restoreMemory()
   // #ifdef H5
-  // The old switch unmounts. Keep keyboard users in the form without opening
+  // Keep keyboard users in the form without opening
   // a software keyboard for touch users.
   if (keyboardSwitch) void nextTick(() => {
     if (active && !busy.value) nativeFieldOf(phoneControl.value)?.focus()
@@ -461,23 +462,15 @@ function switchPassword() {
 
         <view v-else class="login-main">
           <view id="login-heading" class="login-heading-group">
-            <view v-if="showCredentials && canSendSms && phoneLoginScope === null"
-              class="login-method-row" role="group" aria-label="登录方式">
-              <view v-if="!passwordMode" class="login-current">
-                <text class="login-method-title" role="heading" aria-level="1">手机号登录</text>
-              </view>
-              <MobileAction v-else class="login-switch" aria-label="使用短信验证码登录"
-                :disabled="busy" @click="switchPassword">
-                <text class="login-switch-label">手机号登录</text>
-              </MobileAction>
-              <view v-if="passwordMode" class="login-current">
-                <text class="login-method-title" role="heading" aria-level="1">密码登录</text>
-              </view>
-              <MobileAction v-else class="login-switch" aria-label="使用密码登录"
-                :disabled="busy" @click="switchPassword">
-                <text class="login-switch-label">密码登录</text>
-              </MobileAction>
-            </view>
+            <!-- #ifdef H5 -->
+            <text v-if="showCredentials && canSendSms && phoneLoginScope === null" class="login-mode-heading"
+              role="heading" aria-level="1">{{ passwordMode ? '密码登录' : '手机号登录' }}</text>
+            <!-- #endif -->
+            <MobileSegmented v-if="showCredentials && canSendSms && phoneLoginScope === null"
+              class="login-method-row" label="登录方式" single-row :disabled="busy" keyboard-activation="manual"
+              :model-value="passwordMode ? 'password' : 'phone'"
+              :options="[{ value: 'phone', label: '手机号登录', actionLabel: '使用短信验证码登录' }, { value: 'password', label: '密码登录', actionLabel: '使用密码登录' }]"
+              @update:model-value="switchPassword" />
             <text v-else class="login-title" role="heading" aria-level="1">{{
               showCredentials ? (passwordMode ? '密码登录' : '手机号登录') : '使用本机号码登录'
             }}</text>
@@ -512,7 +505,6 @@ function switchPassword() {
                   @keyboard="fieldKeyboard($event, 'phone')"
                   @confirm="focusField(passwordMode ? 'login-password' : 'code')"
                   :show-required-mark="false"
-                  surface
                   no-bottom-space
                   required
                 />
@@ -545,7 +537,6 @@ function switchPassword() {
                     :adjust-position="adjustPosition"
                     @keyboard="fieldKeyboard($event, 'code')"
                     :show-required-mark="false"
-                    surface
                     no-bottom-space
                     @confirm="login"
                     required
@@ -585,7 +576,6 @@ function switchPassword() {
                   :adjust-position="adjustPosition"
                   @keyboard="fieldKeyboard($event, 'login-password')"
                   :show-required-mark="false"
-                  surface
                   no-bottom-space
                   @confirm="login"
                   required
@@ -662,7 +652,7 @@ function switchPassword() {
             <MobileAction
               v-if="showCredentials"
               id="login-submit"
-              class="primary login-submit"
+              class="primary login-submit" tone="primary" block
               :disabled="busy || verifyRemaining > 0"
               :loading="activity === 'login'"
               :aria-busy="activity === 'login' || undefined"
@@ -683,7 +673,7 @@ function switchPassword() {
             }}</text>
             <MobileAction
               v-if="!showCredentials"
-              class="primary login-submit"
+              class="primary login-submit" tone="primary" block
               :disabled="busy"
               @click="native"
               ><text class="login-submit__label">{{ activity === 'other' ? '正在验证…' : '本机号码一键登录' }}</text></MobileAction>
@@ -757,40 +747,9 @@ function switchPassword() {
   width: 100%;
   padding-block: 4px 20px;
 }
-.login-method-row {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  border-radius: 12px;
-  padding: 2px;
-  background-color: var(--paper);
-}
-.login-current,
-.login-switch.mobile-action {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  min-height: 48px;
-  padding: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 10px;
-}
-.login-current { background-color: var(--lake-soft); }
-.login-method-title,
-.login-switch-label {
-  text-align: center;
-  font-size: var(--fishing-name-size, 14px);
-  /* #ifdef H5 */
-  font-size: clamp(14px, 0.875rem, 21px);
-  /* #endif */
-  line-height: 1.4;
-}
-.login-method-title { color: var(--lake); font-weight: 600; }
-.login-switch-label {
-  color: var(--reed);
-  font-weight: 500;
-}
+/* #ifdef H5 */
+.login-mode-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* #endif */
 .login-brand {
   display: flex;
   flex-direction: row;
@@ -997,7 +956,6 @@ function switchPassword() {
 .login-submit-error { margin-bottom: 8px; }
 .caption { color: var(--reed); font-size: var(--mobile-type-label, 13px); line-height: 1.45; }
 .error { color: var(--danger); font-size: var(--mobile-type-caption, 12px); line-height: 1.45; }
-.login-switch { flex: 1; align-items: center; justify-content: center; min-height: 48px; padding-left: 0; padding-right: 0; }
 .login-operator-switch { align-self: center; min-width: 160px; margin-top: 8px; }
 .login-submit { min-height: var(--tms-control-height, 48px); border-radius: 12px; background-color: var(--lake); }
 .login-submit__label { color: var(--on-lake); font-size: var(--fishing-action-size, 14px); font-weight: 650; line-height: 1.45; }

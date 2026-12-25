@@ -44,9 +44,6 @@
     background: var(--paper);
     font-size: var(--fishing-input-size);
   }
-  .mobile-field__control:focus-within {
-    outline-offset: -1px;
-  }
   .mobile-field__control--error:focus-within {
     outline-color: var(--danger);
   }

@@ -1,3 +1,6 @@
+import { UserFacingError } from '../src/domain/user-errors'
+import * as runtimeFailure from '../src/_mobile-core/runtime-failure'
+import * as errors from '../src/_mobile-core/supabase-errors'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -9,7 +12,13 @@ import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
 function module(source: string, dependencies: Record<string, unknown>, globals: Record<string, unknown> = {}) {
   const api: any = {}
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
-    exports: api, require: (id: string) => { assert.ok(id in dependencies, id); return dependencies[id] }, ...globals
+    exports: api,
+    require(id: string) {
+      if (id === '@mobile-core/runtime-failure') return runtimeFailure
+      assert.ok(id in dependencies, id)
+      return dependencies[id]
+    },
+    ...globals
   })
   return api
 }
@@ -32,7 +41,8 @@ function transport(options: { abortThrows?: boolean; onCreate?: (request: any) =
   const api = module(readFileSync(new URL('../src/services/http.ts', import.meta.url), 'utf8'), {
     '@/config': { config: { supabaseKey: 'isolated-public-key', supabaseUrl: 'https://isolated.invalid' } },
     '@/domain/auth-errors': { authErrorMessage: () => 'isolated auth failure', retryAfterFromHeaders: () => undefined },
-    '@/domain/user-errors': { serviceErrorMessage: (code: string) => code },
+    '@/domain/user-errors': { UserFacingError, serviceErrorMessage: (code: string) => code },
+    '@mobile-core/supabase-errors': errors,
     '@mobile-core/json-request': { requestJson(input: any) {
       calls.push(input)
       options.onCreate?.(input)
@@ -99,7 +109,7 @@ test('synchronous native success or creation failure leaves no cancellation list
 function mapService(state: ReturnType<typeof transport>, gate?: Promise<void>) {
   return module(readFileSync(new URL('../src/services/amap.ts', import.meta.url), 'utf8'), {
     './http': state.api,
-    '@/domain/user-errors': { serviceErrorMessage: (code: string) => code },
+    '@/domain/user-errors': { UserFacingError, serviceErrorMessage: (code: string) => code },
     './session': { sessionScope: { value: 1 }, sessionRequest: async (path: string, options: unknown) => { if (gate) await gate; return state.api.request(path, options) } }
   })
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import FishingEmptyState from './FishingEmptyState.vue'
 import { optionLabel } from '@/services/dictionaries'
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -75,12 +76,12 @@ async function remove(){
   }catch{storageNotice.value='这份材料已删除，本机遗留草稿未能清理，不会恢复云端记录。'}
   target.value=null
   confirm.value=false
-  uni.showToast({ title:'已删除上报材料', icon:'none' })
+  showMobileNotice({ title:'已删除上报材料', icon:'none' })
  })
 }
 </script>
 <template>
-  <view class="stack report-records">
+  <view class="stack report-records mobile-card-stack-item">
     <FishingEmptyState v-if="!auth.userId" icon="shield" show-actions
       title="登录后查看上报记录" description="你保存的图片、视频和现场记录仅自己可见。">
       <MobileAction class="primary" @click="auth.requireLogin()">手机号登录</MobileAction>

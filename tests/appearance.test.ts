@@ -31,6 +31,10 @@ test('all three fishing skins have readable light and dark semantic pairs', () =
         ['reed', 'mist'],
         ['reed', 'paper'],
         ['reed', 'inset'],
+        ['reed', 'floatSoft'],
+        ['reed', 'lakeSoft'],
+        ['ink', 'floatSoft'],
+        ['ink', 'lakeSoft'],
         ['discussionName', 'mist'],
         ['discussionName', 'paper'],
         ['discussionName', 'inset'],
@@ -63,6 +67,11 @@ test('system chrome starts on the same lake canvas as the page', () => {
     assert.equal(theme[scheme][windows.backgroundColor.slice(1)], fishingPalette('lake', scheme === 'dark').mist)
     assert.equal(theme[scheme][windows.navigationBarTextStyle.slice(1)], scheme === 'dark' ? 'white' : 'black')
     assert.equal(theme[scheme][windows.backgroundTextStyle.slice(1)], scheme === 'dark' ? 'light' : 'dark')
+  }
+  for (const [mode, suffix] of [['light', ''], ['dark', '-night']] as const) {
+    const android = read('../android/app/src/main/res/values' + suffix + '/fishing_canvas.xml')
+    assert.ok(android.includes(theme[mode].canvas))
+    assert.ok(read('../src/brand/h5-boot.css').includes('--mist: ' + theme[mode].canvas))
   }
   assert.equal(read('../index.html').match(/name="theme-color" content="([^"]+)"/)?.[1], theme.light.canvas)
 })

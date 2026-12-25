@@ -6,7 +6,7 @@ import { resolvePhotos } from '@/services/media'
 import { useAuthStore } from '@/stores/auth'
 import type { Media } from '@/domain/models'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
-const props = defineProps<{ media: Media[]; label: string; full?: boolean; compact?: boolean; inactive?: boolean }>()
+const props = defineProps<{ media: Media[]; label: string; full?: boolean; compact?: boolean; inactive?: boolean; pending?: boolean }>()
 defineEmits<{ ready: [value: boolean] }>()
 const auth = useAuthStore(), busy = ref(false)
 watch(() => auth.context, (_scope, previous) => clearVideoPosterScope(previous), { flush: 'sync' })
@@ -41,5 +41,8 @@ async function retry() {
 }
 </script>
 <template>
-  <MobileMediaGallery :key="auth.context" :scope="auth.context" :media="media" :label="label" :full="full" :compact="compact" :busy="busy" :inactive="inactive" :refresh-image-urls="refreshImageUrls" :refresh-video-src="refreshVideoSrc" @retry="retry" @ready="$emit('ready',$event)" />
+  <MobileMediaGallery :key="auth.context" :scope="auth.context" :media="media" :label="label" :full="full"
+    :compact="compact" :collapse-unavailable="compact" :pending="pending" :busy="busy" :inactive="inactive"
+    :refresh-image-urls="refreshImageUrls" :refresh-video-src="refreshVideoSrc"
+    @retry="retry" @ready="$emit('ready',$event)" />
 </template>

@@ -1,4 +1,4 @@
-import { json } from './http.ts'
+import { failure, rpcErrorCode } from './http.ts'
 
 // Reserve as the verified user, never as service_role. A database/network failure
 // must not be mislabeled as a personal rate limit or allow an unmetered upload.
@@ -13,11 +13,11 @@ export async function reserveUploadTicket(
       signal: AbortSignal.timeout(5000)
     })
     if (reply.ok) { await reply.body?.cancel(); return null }
-    if (reply.status === 401 || reply.status === 403) return json({ error: 'AUTH_REQUIRED' }, 401)
-    const problem = await reply.json().catch(() => null)
-    if ((reply.status === 400 || reply.status === 429) && problem?.message === 'RATE_LIMIT') {
-      return json({ error: 'UPLOAD_RATE_LIMIT' }, 429)
+    if (reply.status === 401 || reply.status === 403) return failure('AUTH_REQUIRED', 401)
+    const code = await rpcErrorCode(reply)
+    if ((reply.status === 400 || reply.status === 429) && code === 'RATE_LIMIT') {
+      return failure('UPLOAD_RATE_LIMIT', 429)
     }
   } catch { /* No upstream bodies, tokens or SQL details reach clients/logs. */ }
-  return json({ error: 'UPLOAD_UNAVAILABLE' }, 503)
+  return failure('UPLOAD_UNAVAILABLE', 503)
 }

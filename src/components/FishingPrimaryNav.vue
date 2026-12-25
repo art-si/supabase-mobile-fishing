@@ -13,6 +13,8 @@ import FishMark from './FishMark.vue'
 defineOptions({ options: { virtualHost: true, styleIsolation: 'apply-shared' } })
 const props = defineProps<{ active: string }>()
 defineEmits<{ navigate: [key: string] }>()
+// FishMark draws at 28 × 16.8 in the floating dock. Match its optical height.
+const iconSize = 20
 const tabs = computed(() => {
   // #ifdef MP-WEIXIN
   // Keep all icons inside the actual tab loop. WeChat can lose the scoped
@@ -26,9 +28,9 @@ const tabs = computed(() => {
       iconLayers: [`${fish}-tail.png`, `${fish}-body.png`]
       // #endif
     },
-    { key: 'spots', label: '找钓位', icon: 'location' },
-    { key: 'reports', label: '举报', icon: 'shield' },
-    { key: 'mine', label: '我的', icon: 'user' }
+    { key: 'spots', label: '找钓位', icon: 'location', iconSize },
+    { key: 'reports', label: '举报', icon: 'shield', iconSize },
+    { key: 'mine', label: '我的', icon: 'user', iconSize }
   ] as const
 })
 </script>
@@ -36,9 +38,9 @@ const tabs = computed(() => {
 <template>
   <MobileBottomNav :items="tabs" :active="props.active" in-place liquid @navigate="$emit('navigate', $event)">
     <!-- #ifndef MP-WEIXIN -->
-    <template #icon="{ item, active: selected }">
-      <FishMark v-if="item.key === 'feed'" :size="24" :tone="selected ? 'brand' : 'muted'" />
-      <MobileIcon v-else :name="item.icon" :size="20" :tone="selected ? 'accent' : 'muted'" />
+    <template #icon="{ item, active: selected, size }">
+      <FishMark v-if="item.key === 'feed'" :size="size" :tone="selected ? 'brand' : 'muted'" />
+      <MobileIcon v-else :name="item.icon" :size="size" :tone="selected ? 'accent' : 'muted'" />
     </template>
     <!-- #endif -->
   </MobileBottomNav>

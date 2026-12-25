@@ -285,7 +285,7 @@ export async function compositionFlow({
     ['ocean', '日出橙'],
     ['stone', '莓果红']
   ]) {
-    await go(page, '/pages/settings/index')
+    await go(page, '/pages/settings/appearance')
     await button(page, name).click()
     await go(page, compose)
     await button(page, '调整附件顺序').waitFor()
@@ -307,7 +307,7 @@ export async function compositionFlow({
       await closeSort()
     }
   }
-  await go(page, '/pages/settings/index')
+  await go(page, '/pages/settings/appearance')
   await button(page, '湖畔青').click()
   await page.emulateMedia({ colorScheme: 'light' })
   await go(page, compose)

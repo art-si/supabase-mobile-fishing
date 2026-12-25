@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { onUnmounted, ref, watch } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
@@ -90,7 +91,7 @@ async function submit() {
     if (current !== generation) return
     pending = undefined
     confirm.value = false
-    uni.showToast({
+    showMobileNotice({
       title: action === 'discard_content_update' ? '已取消这次修改' : '已改为仅自己可见',
       icon: 'none'
     })

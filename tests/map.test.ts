@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { placeSelection, validSelection } from '../src/domain/map'
 import { consumeSelection, pickMap, returnMapSelection } from '../src/platforms/map-navigation'
 import { amapServiceHost } from '../src/platforms/amap-service-host'
+import project from '../src/project.json'
 test('AMap receives only a first-level proxy and never a nested Edge URL', async t => {
   const backend = 'https://jupuypvmgjpnpntfetqv.supabase.co', hosted = `${backend}/functions/v1/amap-js/_AMapService`
   assert.equal(await amapServiceHost('/_AMapService', backend, 'http://127.0.0.1:5178/', false), 'http://127.0.0.1:5178/_AMapService')
@@ -28,6 +29,7 @@ test('static map relay forwards only its own SDK requests, without cookies, head
   const listeners = new Map(), calls: { target: string; init: RequestInit }[] = []
   const origin = 'https://art-si.github.io'
   runInNewContext(readFileSync(new URL('../src/platforms/amap-service-worker.js', import.meta.url), 'utf8'), {
+    projectOrigin: project.supabaseUrl,
     URL, Response, self: { location: { origin }, addEventListener: (name: string, listener: unknown) => listeners.set(name, listener) },
     fetch: async (target: string, init: RequestInit) => { calls.push({ target, init }); return Response.json({ ok: true }) }
   })

@@ -12,6 +12,7 @@
     { "path": "pages/account/password" },
     { "path": "pages/account/phone" },
     { "path": "pages/settings/index" },
+    { "path": "pages/settings/appearance" },
     { "path": "pages/settings/legal" }
   ],
   "subPackages": [

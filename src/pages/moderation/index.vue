@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nativeMenuRowStyle } from '@mobile-core/native-style-tokens'
 import { optionLabel } from '@/services/dictionaries'
 import FishingShell from '@/components/FishingShell.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
@@ -26,14 +27,14 @@ const { auth, items, next, loading, loadingMore, error, moreError, load, request
       <ReviewLogin v-if="!auth.signedIn" />
       <template v-else>
         <view class="panel fishing-menu">
-          <MobileAction class="list-row" @click="uni.navigateTo({ url: '/pages/content-report/index?review=1' })">
+          <MobileAction class="list-row" :style="nativeMenuRowStyle()" @click="uni.navigateTo({ url: '/pages/content-report/index?review=1' })">
             <view class="fishing-menu__icon"><MobileIcon name="shield" :size="18" tone="accent" /></view>
-            <text class="menu-label grow">社区举报与纠错</text>
+            <text class="menu-label grow mobile-inline-item--tight">社区举报与纠错</text>
             <MobileIcon name="chevron" :size="16" tone="muted" />
           </MobileAction>
-          <MobileAction class="list-row list-row--last" @click="uni.navigateTo({ url: '/pages/map/marks?review=1' })">
+          <MobileAction class="list-row list-row--last" :style="nativeMenuRowStyle(true)" @click="uni.navigateTo({ url: '/pages/map/marks?review=1' })">
             <view class="fishing-menu__icon"><MobileIcon name="location" :size="18" tone="accent" /></view>
-            <text class="menu-label grow">禁钓提醒审核</text>
+            <text class="menu-label grow mobile-inline-item--tight">禁钓提醒审核</text>
             <MobileIcon name="chevron" :size="16" tone="muted" />
           </MobileAction>
         </view>
@@ -46,9 +47,10 @@ const { auth, items, next, loading, loadingMore, error, moreError, load, request
         <MobileLoadError v-if="error" class="mobile-stack-item" title="无法读取审核列表" :message="error" @retry="load()" />
         <view v-if="items.length" class="panel mobile-stack-item">
           <MobileAction
-            v-for="item in items"
+            v-for="(item, index) in items"
             :key="`${item.type}-${item.id}`"
             class="list-row"
+            :class="index === items.length - 1 ? 'list-row--last' : 'list-row--inset-minimum'"
             :aria-label="`审核${item.is_update ? '修改' : ''}：${item.title}`"
             @click="
               uni.navigateTo({

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
@@ -150,7 +151,7 @@ async function unsaveSpot(id: string) {
     const { spots } = data.value
     data.value = { ...data.value, spots: { ...spots, items: spots.items.filter(spot => spot.id !== id) } }
     if (active) {
-      if (!empty.value || hasMore.value) uni.showToast({ title: '已取消收藏', icon: 'none' })
+      if (!empty.value || hasMore.value) showMobileNotice({ title: '已取消收藏', icon: 'none' })
       if (reload) void load()
     }
   })
@@ -184,7 +185,7 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
         title="部分收藏暂未加载" message="未能读取收藏的钓位线索，请重试。" @retry="load" />
       <MobileSkeleton v-if="loading && empty" :label="'正在读取' + title + '…'" />
       <template v-if="type === 'posts' || type === 'saved'"
-        ><view v-for="(post, index) in data.posts.items" :key="post.id" class="stack stack--tight"
+        ><view v-for="(post, index) in data.posts.items" :key="post.id" class="stack stack--tight mobile-card-stack-item"
           :class="{ 'mobile-stack-item': index > 0 || !!error }"
           ><PostCard
             :post="post"
@@ -206,7 +207,7 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
         </template
       >
       <template v-if="type === 'spots' || type === 'saved'"
-        ><view v-for="(card, index) in spotCards" :key="card.spot.id" class="stack stack--tight"
+        ><view v-for="(card, index) in spotCards" :key="card.spot.id" class="stack stack--tight mobile-card-stack-item"
           :class="{ 'mobile-stack-item': index > 0 || !!error || (type === 'saved' && data.posts.items.length > 0) }"
           ><SpotCard :spot="card.spot" :can-unsave="type === 'saved'"
             :interactive="!!summaries[card.target]?.saved" :community="summaries[card.target]"
@@ -219,7 +220,7 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
         ></template
       >
       <template v-if="type === 'saved'">
-        <view v-for="(card, index) in visibleLeads" :key="card.target"
+        <view v-for="(card, index) in visibleLeads" :key="card.target" class="mobile-card-stack-item"
           :class="{ 'mobile-stack-item': index > 0 || !!error || data.posts.items.length > 0 || data.spots.items.length > 0 }">
           <SpotCard :spot="card.spot" :lead="card.lead.source" interactive
             :source-address="card.lead.sourceAddress" :labels="card.lead.labels" :community="card.community"

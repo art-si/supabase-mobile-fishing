@@ -2,7 +2,7 @@ export const VIDEO_MAX_BYTES = 20 * 1024 * 1024
 export class VideoError extends Error {
   constructor(
     public status: number,
-    code: string
+    readonly code: string
   ) {
     super(code)
   }

@@ -1,7 +1,7 @@
 {
   "source": "assets/brand/fish-symbol.svg",
   "sourceSha256": "5579e9886c39dcace6f2909d5b13e45b936818bb699514526eb80792ec075153",
-  "palettesSha256": "85ad32784fb2b7f344a03ebf2faf431b73a19fcfacd21603cc334baaa88762fe",
+  "palettesSha256": "71de6c83a9c1196e076b76e0adf073b24069ec9c27a856dc814fc4faf97f468c",
   "outputs": [
     {
       "path": "src/static/brand/fish-lake-light-brand-body.png",
@@ -19,13 +19,13 @@
       "path": "src/static/brand/fish-lake-light-muted-body.png",
       "width": 640,
       "height": 384,
-      "sha256": "6c7fa5ee0aa6e0541415b9723c93b4a0be90ec70090e630927cb1fbc7f2b15da"
+      "sha256": "e5413bd9b7c32fdbef3663bfbd1cc5a2240daa2e6d3ce115a2028765d88fd7f9"
     },
     {
       "path": "src/static/brand/fish-lake-light-muted-tail.png",
       "width": 640,
       "height": 384,
-      "sha256": "0c28ac0aad43799d6ddc6df759b39fbf860c115bcda36c2319016c1e153704a7"
+      "sha256": "4e10be912422400d883dd196870a47c5ee7ac7bf7afd7ebf5b8c38454e311d39"
     },
     {
       "path": "src/static/brand/fish-lake-dark-brand-body.png",
@@ -43,13 +43,13 @@
       "path": "src/static/brand/fish-lake-dark-muted-body.png",
       "width": 640,
       "height": 384,
-      "sha256": "10efacff06e853e0f2aa635f5c9a15611e83faa3c262412963911bef4d2d0129"
+      "sha256": "d8f2305ad98f72be7c493ba9f0dd1360107f48f67d0a406564a859e57ff464fc"
     },
     {
       "path": "src/static/brand/fish-lake-dark-muted-tail.png",
       "width": 640,
       "height": 384,
-      "sha256": "2efaaaef3cebcacc751900153f67fbe8cdc1627c5063685b1016e54ed810c75e"
+      "sha256": "015e245332c4118b1d4d6fd735ed480c145ec93d1b4723ef632a5bd8a94b9ba3"
     },
     {
       "path": "src/static/brand/fish-ocean-light-brand-body.png",
@@ -67,13 +67,13 @@
       "path": "src/static/brand/fish-ocean-light-muted-body.png",
       "width": 640,
       "height": 384,
-      "sha256": "813f36edc555230212e31d396e90e4888b07ceda69a40b5b3f0c96cb4ee2394d"
+      "sha256": "e5413bd9b7c32fdbef3663bfbd1cc5a2240daa2e6d3ce115a2028765d88fd7f9"
     },
     {
       "path": "src/static/brand/fish-ocean-light-muted-tail.png",
       "width": 640,
       "height": 384,
-      "sha256": "1d569422219ed5a9ed8b4ad8bd35d21d53652ba65f42507e153722c509d52519"
+      "sha256": "4e10be912422400d883dd196870a47c5ee7ac7bf7afd7ebf5b8c38454e311d39"
     },
     {
       "path": "src/static/brand/fish-ocean-dark-brand-body.png",
@@ -91,13 +91,13 @@
       "path": "src/static/brand/fish-ocean-dark-muted-body.png",
       "width": 640,
       "height": 384,
-      "sha256": "6828b4d30433ab78af8306de07786fe37e820fe7a62ffdd488cd9753bea0f513"
+      "sha256": "d8f2305ad98f72be7c493ba9f0dd1360107f48f67d0a406564a859e57ff464fc"
     },
     {
       "path": "src/static/brand/fish-ocean-dark-muted-tail.png",
       "width": 640,
       "height": 384,
-      "sha256": "fa25dee4d657c447dff86083e97b9ecfc9a9377331bab2f1ff86eef0602c0523"
+      "sha256": "015e245332c4118b1d4d6fd735ed480c145ec93d1b4723ef632a5bd8a94b9ba3"
     },
     {
       "path": "src/static/brand/fish-stone-light-brand-body.png",
@@ -115,13 +115,13 @@
       "path": "src/static/brand/fish-stone-light-muted-body.png",
       "width": 640,
       "height": 384,
-      "sha256": "3349120449f13d5914ab6e652f6debc931ddb81f4a84abfcc4d3406a89997fee"
+      "sha256": "e5413bd9b7c32fdbef3663bfbd1cc5a2240daa2e6d3ce115a2028765d88fd7f9"
     },
     {
       "path": "src/static/brand/fish-stone-light-muted-tail.png",
       "width": 640,
       "height": 384,
-      "sha256": "5d2a733aa7c8935b55d5addfd1f9034c9f7731c1f1a7e4e985b2485a6d7012e1"
+      "sha256": "4e10be912422400d883dd196870a47c5ee7ac7bf7afd7ebf5b8c38454e311d39"
     },
     {
       "path": "src/static/brand/fish-stone-dark-brand-body.png",
@@ -139,13 +139,13 @@
       "path": "src/static/brand/fish-stone-dark-muted-body.png",
       "width": 640,
       "height": 384,
-      "sha256": "c9c4a333c53fd15a765da75f1b4a81e952c1454e8aa769b86ee2acc4461367fa"
+      "sha256": "d8f2305ad98f72be7c493ba9f0dd1360107f48f67d0a406564a859e57ff464fc"
     },
     {
       "path": "src/static/brand/fish-stone-dark-muted-tail.png",
       "width": 640,
       "height": 384,
-      "sha256": "c89d97e8410d2a1b038f69142254460b2da48fb5608efbb133bdad4d4e2dbf5f"
+      "sha256": "015e245332c4118b1d4d6fd735ed480c145ec93d1b4723ef632a5bd8a94b9ba3"
     },
     {
       "path": "assets/brand/fish-symbol.png",
@@ -319,169 +319,169 @@
       "path": "android/app/src/main/res/drawable/splash.png",
       "width": 480,
       "height": 320,
-      "sha256": "ef207f24b812ccc52325d49497627c6e190231e383d4113ab99f9a3d96e5879e"
+      "sha256": "dd88aada95a0d347e25d1d9bc8d40d3959783b7937691001d1fc74b127543b32"
     },
     {
       "path": "android/app/src/main/res/drawable-night/splash.png",
       "width": 480,
       "height": 320,
-      "sha256": "7a8bbc0f8337a5312b5f197d52370d2b0621eee8ff5c88ba633c5cd014d264cf"
+      "sha256": "7c3c97b17bf9fbd71b4046c2ee7240afcdb1ee0489939f2dbc6983049d073209"
     },
     {
       "path": "android/app/src/main/res/drawable-land-hdpi/splash.png",
       "width": 800,
       "height": 480,
-      "sha256": "e6fe6cbc5caeb802f8295353cac7f67ed4c16092e124f3eb5a850f4c63709456"
+      "sha256": "82211bb5e644a0a7c755c443154e4b9fd7ac9befc93d94a1348a5cd45f525584"
     },
     {
       "path": "android/app/src/main/res/drawable-land-night-hdpi/splash.png",
       "width": 800,
       "height": 480,
-      "sha256": "8416f68e22e37cd07755bbcfa2f0c1e0f18b1ccb06fc376628834867b6d0e1e4"
+      "sha256": "f43177df740073aa2b3cc13bea00c454e467627d1bb2aabd168d2a486cf4c574"
     },
     {
       "path": "android/app/src/main/res/drawable-land-mdpi/splash.png",
       "width": 480,
       "height": 320,
-      "sha256": "ef207f24b812ccc52325d49497627c6e190231e383d4113ab99f9a3d96e5879e"
+      "sha256": "dd88aada95a0d347e25d1d9bc8d40d3959783b7937691001d1fc74b127543b32"
     },
     {
       "path": "android/app/src/main/res/drawable-land-night-mdpi/splash.png",
       "width": 480,
       "height": 320,
-      "sha256": "7a8bbc0f8337a5312b5f197d52370d2b0621eee8ff5c88ba633c5cd014d264cf"
+      "sha256": "7c3c97b17bf9fbd71b4046c2ee7240afcdb1ee0489939f2dbc6983049d073209"
     },
     {
       "path": "android/app/src/main/res/drawable-land-xhdpi/splash.png",
       "width": 1280,
       "height": 720,
-      "sha256": "84644cd738304ac2d2cee1100fed0613cca321502aecfc86f2b200f6265b801c"
+      "sha256": "48d2cdaed70c6f751a4933c242cfcd49a3600c4fb567e95d1e47e40c8a50d899"
     },
     {
       "path": "android/app/src/main/res/drawable-land-night-xhdpi/splash.png",
       "width": 1280,
       "height": 720,
-      "sha256": "9badadfaac5a965180abc9e22422f1c232db99ebd0096f620949341886330c63"
+      "sha256": "8898b2bfdd340bdbe178c1eb749aab582277a1f13648bfffb9a26fa4516b4309"
     },
     {
       "path": "android/app/src/main/res/drawable-land-xxhdpi/splash.png",
       "width": 1600,
       "height": 960,
-      "sha256": "e6a7532c7076e2dd351cbbca5aaa9335bbca1c169ef366b4bee9d70bc8be00e6"
+      "sha256": "c359a9a418647661b8cb538017ec892084bb85917bc0c052abb444b75d89e327"
     },
     {
       "path": "android/app/src/main/res/drawable-land-night-xxhdpi/splash.png",
       "width": 1600,
       "height": 960,
-      "sha256": "f40033bb17d5cd553e907fc964e5922db74797ac10164cfab2d5cec03be194bd"
+      "sha256": "35fe0454d5d67a37c67450aa3d9ef50f4c4c65020cfe943a7b4f9d31da078319"
     },
     {
       "path": "android/app/src/main/res/drawable-land-xxxhdpi/splash.png",
       "width": 1920,
       "height": 1280,
-      "sha256": "80b11e4881659800f2687953d16f5772d2fbcc32095c9bcd05fcf674f2f14390"
+      "sha256": "a06250b41347a0dc10a5b3e94163c5860e4abea3198161bfed6b71865334742d"
     },
     {
       "path": "android/app/src/main/res/drawable-land-night-xxxhdpi/splash.png",
       "width": 1920,
       "height": 1280,
-      "sha256": "a64c8fb635328c401fbecd8de29151f510f809a30d23eaaab87738173b956c39"
+      "sha256": "ede9d18f4a61fb13f6fefef9b116fbf3ce621e26999bdaa50d4bc9b6f74b6681"
     },
     {
       "path": "android/app/src/main/res/drawable-port-hdpi/splash.png",
       "width": 480,
       "height": 800,
-      "sha256": "cd6f55ce493814289cdfbb76b2f433c5ba8d1ef6a883aba229502c87830fc1a8"
+      "sha256": "fd625882cd9f449abbe6a0590593e14a175a623fca1996b9121e55a02222dc8b"
     },
     {
       "path": "android/app/src/main/res/drawable-port-night-hdpi/splash.png",
       "width": 480,
       "height": 800,
-      "sha256": "44d5a904f017a955cc2fe8051678b814e46528e2f80cc8ba51ef5c319a9dd5cb"
+      "sha256": "cd643d507b4f3cfc6f10115e40ac30980b5433c9f82112521a90b1329b767821"
     },
     {
       "path": "android/app/src/main/res/drawable-port-mdpi/splash.png",
       "width": 320,
       "height": 480,
-      "sha256": "99ddd481b999f70aa782531409c5a32425d619054e403819c6086f5d45aab23f"
+      "sha256": "28b218962471fe4c77e3577c6364c78c329cbb99de0cbe3741bf17605509883b"
     },
     {
       "path": "android/app/src/main/res/drawable-port-night-mdpi/splash.png",
       "width": 320,
       "height": 480,
-      "sha256": "21d4bfd56a6c7138fcc81c45139a660fb6f79c611cdca56fd7efccda943f9f55"
+      "sha256": "26e433df172a691aac9cc7a9eedffffd0cb0cacb2ffad8c726fca2f9e5c39954"
     },
     {
       "path": "android/app/src/main/res/drawable-port-xhdpi/splash.png",
       "width": 720,
       "height": 1280,
-      "sha256": "470e8ab1b8ca6ea05657206c8492e72c42d1bdd70915cab68c4ccdeb2b54df13"
+      "sha256": "fecaeb2e9d288e27a38d6429db2c0feb9ac0cfc5266b0c6c896cbccfd23426b5"
     },
     {
       "path": "android/app/src/main/res/drawable-port-night-xhdpi/splash.png",
       "width": 720,
       "height": 1280,
-      "sha256": "dbf39b81a34c390d480f15e509c8824cb6f457d2ba9ff8b35ce44c1f1da98162"
+      "sha256": "630f3f37aeffb8b687d13e19916426e30a3cb7935b2ecef1d7cabf2f1abd417f"
     },
     {
       "path": "android/app/src/main/res/drawable-port-xxhdpi/splash.png",
       "width": 960,
       "height": 1600,
-      "sha256": "dac39b9821d7ded173b87410fed262c12c00a993320f0b561ee8af1e5340d191"
+      "sha256": "a9c7b4cacf685483473c0c4fbeac6defaa1bdce7095aeb0bfc6ccf54e4db9a6e"
     },
     {
       "path": "android/app/src/main/res/drawable-port-night-xxhdpi/splash.png",
       "width": 960,
       "height": 1600,
-      "sha256": "d8b2d16443c1dd7e04e5e06fb2b96d352690718c3665671ea32030420ae6fc62"
+      "sha256": "d246ea2446da0590478f31cdbdd2add1168434fd24f5f9d1f7f7ac47ee9c95b5"
     },
     {
       "path": "android/app/src/main/res/drawable-port-xxxhdpi/splash.png",
       "width": 1280,
       "height": 1920,
-      "sha256": "73b413016c9abda7125d0f6952bf4b7c415f92d84a787c0e8a0d7dba65487350"
+      "sha256": "3e6d0726481cacf28bbc0b71997ef40c29e07700903ab6b81063906d38a3949b"
     },
     {
       "path": "android/app/src/main/res/drawable-port-night-xxxhdpi/splash.png",
       "width": 1280,
       "height": 1920,
-      "sha256": "3e7096cf01f158514768738b805f75845e1e41d05e797f300975bcb6dcc3af17"
+      "sha256": "bb2ea3cd50f5155d59b9fb1baef404d2addf8bd29f513cd818ceb8f90f16d8f5"
     },
     {
       "path": "ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732.png",
       "width": 2732,
       "height": 2732,
-      "sha256": "be4da7d6260098f8196dedcbf9146ee727d22e3cba665088b381353c4fb5c05a"
+      "sha256": "3bb7af5722773ae7a11aff829a741fab0ca62a42a7a473951c8907e828553ea0"
     },
     {
       "path": "ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732-dark.png",
       "width": 2732,
       "height": 2732,
-      "sha256": "758fe9d66a6728953a434ee541fa32280cebfa75fcf2915dc60018a17ccea520"
+      "sha256": "ca21558356b27b18b6f5c511679ba36a3290ea0ebfb79cbf7e4317c7dc460371"
     },
     {
       "path": "ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732-1.png",
       "width": 2732,
       "height": 2732,
-      "sha256": "be4da7d6260098f8196dedcbf9146ee727d22e3cba665088b381353c4fb5c05a"
+      "sha256": "3bb7af5722773ae7a11aff829a741fab0ca62a42a7a473951c8907e828553ea0"
     },
     {
       "path": "ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732-1-dark.png",
       "width": 2732,
       "height": 2732,
-      "sha256": "758fe9d66a6728953a434ee541fa32280cebfa75fcf2915dc60018a17ccea520"
+      "sha256": "ca21558356b27b18b6f5c511679ba36a3290ea0ebfb79cbf7e4317c7dc460371"
     },
     {
       "path": "ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732-2.png",
       "width": 2732,
       "height": 2732,
-      "sha256": "be4da7d6260098f8196dedcbf9146ee727d22e3cba665088b381353c4fb5c05a"
+      "sha256": "3bb7af5722773ae7a11aff829a741fab0ca62a42a7a473951c8907e828553ea0"
     },
     {
       "path": "ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732-2-dark.png",
       "width": 2732,
       "height": 2732,
-      "sha256": "758fe9d66a6728953a434ee541fa32280cebfa75fcf2915dc60018a17ccea520"
+      "sha256": "ca21558356b27b18b6f5c511679ba36a3290ea0ebfb79cbf7e4317c7dc460371"
     }
   ]
 }

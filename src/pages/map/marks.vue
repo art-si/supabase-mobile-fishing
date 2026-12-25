@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
@@ -7,9 +8,11 @@ import ZoneInfo from '@/components/ZoneInfo.vue'
 // #ifdef H5
 import ZoneMapPreview from '@/components/ZoneMapPreview.vue'
 // #endif
-// #ifdef MP-WEIXIN
+// #ifdef MP-WEIXIN || APP
 import StaticMapPreview from '@/components/StaticMapPreview.vue'
 // #endif
+import MobileGlassDisclosure from '@mobile-core/components/MobileGlassDisclosure.vue'
+import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
@@ -144,7 +147,7 @@ async function act() {
     if (current !== version) return
     confirm.value = false
     target.value = null
-    uni.showToast({ title: review.value ? '已保存处理结果' : '已撤回标记', icon: 'none' })
+    showMobileNotice({ title: review.value ? '已保存处理结果' : '已撤回标记', icon: 'none' })
     busy.value = false
     await load()
   } catch (e) {
@@ -175,9 +178,15 @@ watch(
   },
   { flush: 'sync' }
 )
-function changeStatus() {
+const reviewTabs = [
+  { value: 'pending', label: '待审核' },
+  { value: 'published', label: '已公开' }
+]
+
+function changeStatus(next: string) {
+  if (next === status.value || busy.value || reviewing.value) return
   clear()
-  status.value = status.value === 'pending' ? 'published' : 'pending'
+  status.value = next
   void load()
 }
 </script>
@@ -190,17 +199,14 @@ function changeStatus() {
         <MobileAction class="primary" @click="auth.requireLogin()">登录</MobileAction>
       </FishingEmptyState>
       <template v-else>
-        <view class="row row--between row--wrap"
-          ><text class="muted">{{
-            review ? (status === 'pending' ? '待审核' : '已公开') : '圈选的参考范围与处理状态'
-          }}</text
-          ><MobileAction v-if="review" class="text-action" :disabled="busy || reviewing" @click="changeStatus">{{
-            status === 'pending' ? '查看已公开' : '查看待审核'
-          }}</MobileAction
-          ><MobileAction class="text-action" :disabled="loading || busy || reviewing" @click="load()"
-            >{{ loading && !loadingMore && items.length ? '刷新中' : '刷新' }}</MobileAction
-          ></view
-        >
+        <view class="row row--between">
+          <MobileSegmented v-if="review" style="flex: 1; min-width: 0" label="审核状态" :model-value="status"
+            :options="reviewTabs" :disabled="busy || reviewing" @update:model-value="changeStatus" />
+          <text v-else class="muted">圈选的参考范围与处理状态</text>
+          <MobileAction class="text-action" :disabled="loading || busy || reviewing" @click="load()">
+            {{ loading && !loadingMore && items.length ? '刷新中' : '刷新' }}
+          </MobileAction>
+        </view>
         <text v-if="review" class="caption mobile-stack-item"
           >逐条核实依据、地点和期限。通过后仍是钓友提醒，不成为官方公告。</text
         >
@@ -217,22 +223,19 @@ function changeStatus() {
           <text class="caption mobile-stack-item"
             >中心：{{ zone.longitude.toFixed(5) }}, {{ zone.latitude.toFixed(5) }}（GCJ-02）</text
           >
-          <MobileAction
-            class="text-action mobile-stack-item"
-            :aria-expanded="expanded === zone.id"
-            @click="expanded = expanded === zone.id ? '' : zone.id"
-            >{{ expanded === zone.id ? '收起范围预览' : '预览参考范围' }}</MobileAction
-          >
-          <!-- #ifdef H5 -->
-          <ZoneMapPreview v-if="expanded === zone.id" :circle="zone" />
-          <!-- #endif -->
-          <!-- #ifdef MP-WEIXIN -->
-          <StaticMapPreview
-            v-if="expanded === zone.id"
-            :target="{ longitude: zone.longitude, latitude: zone.latitude }"
-            :prohibited="!zone.feedback?.released"
-          />
-          <!-- #endif -->
+          <MobileGlassDisclosure class="mobile-stack-item" title="预览参考范围"
+            :model-value="expanded === zone.id" @update:model-value="expanded = $event ? zone.id : ''">
+            <!-- #ifdef H5 -->
+            <ZoneMapPreview v-if="expanded === zone.id" :circle="zone" />
+            <!-- #endif -->
+            <!-- #ifdef MP-WEIXIN || APP -->
+            <StaticMapPreview
+              v-if="expanded === zone.id"
+              :target="{ longitude: zone.longitude, latitude: zone.latitude, radiusM: zone.radius_m }"
+              :prohibited="!zone.feedback?.released"
+            />
+            <!-- #endif -->
+          </MobileGlassDisclosure>
           <template v-if="review">
             <text v-if="zone.own" class="caption">不能审核自己的标记。</text>
             <template v-else

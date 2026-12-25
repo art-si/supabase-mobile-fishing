@@ -4,6 +4,9 @@ import { onShow } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
+// #ifdef APP-HARMONY
+import MobileGlassCardLight from '@mobile-core/components/MobileGlassCardLight.vue'
+// #endif
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileMultiChoice from '@mobile-core/components/MobileMultiChoice.vue'
 import FishingCityPicker from '@/components/FishingCityPicker.vue'
@@ -116,7 +119,10 @@ async function save() {
       <MobileSkeleton v-if="loading && !ready" label="正在读取资料…" />
       <template v-if="ready">
         <ProfileAvatarEditor :key="auth.context" v-model="avatar" :nickname="form.nickname" :disabled="busy" @busy="avatarBusy = $event" />
-        <view class="panel stack mobile-stack-item" :key="'fields-' + auth.context">
+        <view class="panel stack mobile-stack-item profile-fields" :key="'fields-' + auth.context">
+          <!-- #ifdef APP-HARMONY -->
+          <MobileGlassCardLight concentration="focused-corner" />
+          <!-- #endif -->
           <MobileField
           v-model="form.nickname"
           field="nickname"
@@ -125,6 +131,7 @@ async function save() {
           :error="nicknameError"
           :disabled="busy"
           :maxlength="30"
+          glass-clear-plate
           required /><MobileField
           field="profile-city"
           label="常驻城市"
@@ -144,6 +151,7 @@ async function save() {
           :disabled="busy"
           multiline
           :maxlength="200"
+          glass-clear-plate
           show-count />
         </view>
         <text class="muted mobile-stack-item">以上资料会在个人主页展示，手机号不会公开。</text>
@@ -159,3 +167,13 @@ async function save() {
     <MobileConfirmDialog v-model="discard" title="放弃这次修改？" message="头像和资料的修改还没有保存。" confirm-text="放弃修改" cancel-text="继续编辑" @confirm="finishBack(true)" @cancel="finishBack(false)" />
   </FishingShell>
 </template>
+
+<style scoped>
+/* #ifdef APP-HARMONY */
+.profile-fields {
+  position: relative;
+  /* The shared light owns this corner; do not stack the default diagonal wash. */
+  background-image: none;
+}
+/* #endif */
+</style>

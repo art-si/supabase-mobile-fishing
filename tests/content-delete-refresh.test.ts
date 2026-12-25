@@ -12,7 +12,7 @@ function controller(resolveContentMedia = async (_items: { id: string }[]) => {}
   let deleted: (value: { type: string; id: string }) => void = () => {}
   const execute = (source: string, exports: unknown, modules: Record<string, unknown>) => runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     exports, require: (id: string) => { if (id.endsWith('.vue')) return {}; assert.ok(id in modules, id); return modules[id] },
-    defineOptions() {}, defineExpose() {}, defineProps: () => ({}),
+    defineOptions() {}, defineExpose() {}, defineEmits() {}, defineProps: () => ({}),
     withDefaults: (props: object, defaults: object) => ({ ...defaults, ...props }),
     uni: { getStorageSync: () => '' }
   })
@@ -22,6 +22,8 @@ function controller(resolveContentMedia = async (_items: { id: string }[]) => {}
   })
   const source = readFileSync(new URL('../src/components/FeedView.vue', import.meta.url), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]
   scope.run(() => execute(source+'\nexports.api={data,loading,query,submitted,filter,search};', exported, {
+    '@mobile-core/mobile-notice': { showMobileNotice() {} },
+    '@/services/dictionaries': { feedFilters: vue.ref([]) },
     vue, '@dcloudio/uni-app': { onHide: (fn: () => void) => { hooks.hide = fn }, onShow: (fn: () => void) => { hooks.show = fn } },
     '@/domain/cities': { cityOption: () => undefined, cityOptions: [] }, '@/platforms/city-location': { canLocateCity: false },
     '@/domain/rules': { errorText: () => '隔离读取错误' }, '@/composables/useResource': resource,

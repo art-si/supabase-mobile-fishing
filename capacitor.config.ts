@@ -11,7 +11,7 @@ const config: CapacitorConfig = {
     '@capacitor/camera',
     '@capacitor/geolocation'
   ],
-  backgroundColor: '#f5f7f5',
+  backgroundColor: '#F2F3F7',
   server: { androidScheme: 'https' },
   android: { allowMixedContent: false },
   ios: { contentInset: 'automatic' },

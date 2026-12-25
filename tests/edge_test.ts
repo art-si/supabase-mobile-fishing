@@ -1,4 +1,4 @@
-import { authenticate, json, limitedFormData } from '../supabase/functions/_shared/http.ts'
+import { authenticate, failure, json, limitedFormData, rpcErrorCode } from '../supabase/functions/_shared/http.ts'
 function check(value: unknown, message: string) {
   if (!value) throw new Error(message)
 }
@@ -40,4 +40,16 @@ Deno.test(
 )
 Deno.test('private function responses must not be cached', () => {
   check(json({ ok: true }).headers.get('cache-control') === 'no-store', 'response is private')
+})
+
+Deno.test('RPC decisions use only code and the edge contract keeps older clients working', async () => {
+  for (const message of ['NOT_FOUND', 'RATE_LIMIT', undefined]) {
+    const read = (code?: string) => rpcErrorCode(Response.json({ code, message }, { status: 400 }))
+    check(await read('RATE_LIMIT') === 'RATE_LIMIT', 'structured quota')
+    check(await read('NOT_FOUND') === 'NOT_FOUND', 'structured absence')
+    check(await read() === '', 'diagnostics never become a business code')
+  }
+  const result = failure('MAP_QUOTA_EXCEEDED', 429)
+  const body = await result.json()
+  check(result.status === 429 && body.code === 'MAP_QUOTA_EXCEEDED' && body.error === body.code, 'compatible error shape')
 })

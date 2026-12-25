@@ -2,6 +2,7 @@ import { locationFailure } from '@mobile-core/location-error'
 import { computed, readonly, ref, shallowRef } from 'vue'
 import { validCoordinates } from '@/domain/rules'
 import { entryPrivacyReady } from './entry-privacy'
+import { appForeground } from './app-activity'
 // #ifdef H5
 import { openAndroidLocationSettings } from '@/platforms/entry-location'
 // #endif
@@ -23,6 +24,13 @@ let started = false
 let revision = 0
 let pending: Promise<void> | undefined
 let requested = false
+const reuseWithin = 5 * 60_000
+let locatedAt = 0
+
+function hasFreshPosition() {
+  const age = Date.now() - locatedAt
+  return position.value !== null && age >= 0 && age < reuseWithin
+}
 
 export function startEntryLocation() {
   started = true
@@ -30,17 +38,14 @@ export function startEntryLocation() {
 
 export function disposeEntryLocation() {
   started = false
-  requested = false
-  revision++
-  position.value = null
-  pending = undefined
-  releaseEntryPermissionListener()
+  suspendEntryLocation()
 }
 
 export function suspendEntryLocation() {
   requested = false
   revision++
   position.value = null
+  locatedAt = 0
   status.value = 'prompt'
   pending = undefined
   releaseEntryPermissionListener()
@@ -49,6 +54,7 @@ export function suspendEntryLocation() {
 function block(reason: typeof status.value) {
   status.value = reason
   position.value = null
+  locatedAt = 0
 }
 
 function permissionChanged(next: PermissionState) {
@@ -64,7 +70,9 @@ function permissionChanged(next: PermissionState) {
 
 /** Opening nearby spots can restore a granted permission, never request a new one. */
 export function restoreNearbyLocation() {
-  if (!started || !entryPrivacyReady.value || position.value) return
+  if (hasFreshPosition()) return
+  // A cold tab mount can precede App.onLaunch/onShow. Record the visible
+  // page's intent; checkEntryLocation still gates privacy and foreground.
   requested = true
   return checkEntryLocation()
 }
@@ -72,30 +80,40 @@ export function restoreNearbyLocation() {
 export function checkEntryLocation(interactive = false) {
   if (!started || !entryPrivacyReady.value) return Promise.resolve()
   if (interactive) requested = true
-  if (!requested) return Promise.resolve()
+  if (!requested || !appForeground.value) return Promise.resolve()
   if (pending) return pending
   const attempt = ++revision
   const requestLocationService = interactive && status.value === 'service-off'
+  if (position.value && !hasFreshPosition()) block('checking')
   if (!entryLocationReady.value) status.value = 'checking'
   pending = (async () => {
     try {
       const permission = await readEntryPermission(permissionChanged)
-      if (attempt !== revision) return
-      if (permission !== 'granted' && !(interactive && (permission === 'prompt' || permission === 'unknown'))) {
+      if (attempt !== revision || !appForeground.value) return
+      // Recheck permission/switch on return, but do not request a new fix for
+      // a recent valid location in the same session. Unknown bridge states
+      // alone are not revocations; an OS prompt/denial or switched-off GPS is.
+      if (!interactive && hasFreshPosition() &&
+          (permission === 'granted' || permission === 'unknown' || permission === 'unavailable')) return
+      if (permission !== 'granted' && !(interactive && (permission === 'prompt' || permission === 'unknown' ||
+          (permission === 'service-off' && requestLocationService)))) {
         block(permission === 'unknown' ? 'prompt' : permission)
         return
       }
       const next = await captureEntryLocation(requestLocationService)
-      if (attempt !== revision) return
+      if (attempt !== revision || !appForeground.value) return
       if (!validCoordinates(next.longitude, next.latitude)) {
-        block('unavailable')
+        if (!hasFreshPosition()) block('unavailable')
         return
       }
+      locatedAt = Date.now()
       position.value = next
       status.value = 'ready'
     } catch (error) {
-      if (attempt !== revision) return
-      block(locationFailure(error))
+      if (attempt !== revision || !appForeground.value) return
+      const reason = locationFailure(error)
+      if ((reason === 'timeout' || reason === 'unavailable') && hasFreshPosition()) return
+      block(reason)
     } finally {
       if (attempt === revision) pending = undefined
     }

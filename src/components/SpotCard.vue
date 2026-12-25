@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import MobileGlassCardLight from '@mobile-core/components/MobileGlassCardLight.vue'
 import { optionLabel, spotTags } from '@/services/dictionaries'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileGlassBadge from '@mobile-core/components/MobileGlassBadge.vue'
+import { useControlGlass } from '@mobile-core/display-settings'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
@@ -57,6 +60,7 @@ function open() {
 function react(kind: SpotReaction) { if (longPress.allowClick()) emit('react', kind) }
 function comments() { if (longPress.allowClick()) emit('comments') }
 function unsave() { if (!props.busy && longPress.allowClick()) emit('unsave') }
+const glass = useControlGlass()
 const medals = ['🥇', '🥈', '🥉'] as const
 const medal = computed(() => props.rank ? medals[props.rank - 1] : undefined)
 const recommended = computed(() => Boolean(medal.value) && (props.community?.rank_likes ?? props.community?.likes ?? 0) >= 3)
@@ -120,6 +124,7 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
       { 'spot-card--prohibited': spot.fishing_status === 'prohibited' }
     ]"
   >
+    <MobileGlassCardLight />
     <view class="stack spot-card__body" :class="{ 'spot-card__body--prohibited': spot.fishing_status === 'prohibited' }">
       <view class="spot-card__summary" :class="{ 'spot-card__summary--open': canOpen }">
         <MobileAction v-if="canOpen" block class="spot-card__open"
@@ -133,9 +138,11 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
             <view class="spot-card__type">
               <text v-if="medal" class="spot-card__medal" role="img" aria-role="img"
                 :aria-label="`第${rank}名`">{{ medal }}</text>
-              <text v-if="spot.water_type" class="badge">{{ optionLabel('waterType', spot.water_type) }}</text>
+              <MobileGlassBadge v-if="spot.water_type" class="badge" compact :label="optionLabel('waterType', spot.water_type)" />
             </view>
-            <text v-if="recommended" class="badge badge--warm spot-card__recommended">推荐</text>
+            <MobileGlassBadge v-if="recommended && glass" class="spot-card__recommended" flow label="推荐"
+              paint="#ffb900" ink="#171717" dot-color="#78350f" />
+            <MobileGlassBadge v-else-if="recommended" class="badge spot-card__recommended" compact warm label="推荐" />
           </view>
           <view v-if="distance" class="spot-card__distance">
             <MobileIcon name="locate" :size="14" color="var(--lake)" aria-hidden="true" />
@@ -159,10 +166,10 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
         </view>
       </view>
       <view v-if="tags.length || sharedPlatforms.length" class="spot-card__details-tags spot-card__muted-content spot-card__spaced">
-        <text v-for="tag in tags" :key="tag.key" class="badge spot-card__recommendation-tag spot-card__tag">{{ tag.name }}</text>
-        <text v-for="platform in sharedPlatforms" :key="platform" class="badge spot-card__tag">{{ platform }}</text>
+        <MobileGlassBadge v-for="tag in tags" :key="tag.key" class="badge spot-card__recommendation-tag spot-card__tag" compact :label="tag.name" />
+        <MobileGlassBadge v-for="platform in sharedPlatforms" :key="platform" class="badge spot-card__tag" compact :label="platform" />
       </view>
-      <text v-if="spot.status === 'hidden'" class="badge badge--warm spot-card__muted-content spot-card__spaced">暂不可见</text>
+      <MobileGlassBadge v-if="spot.status === 'hidden'" class="badge spot-card__muted-content spot-card__spaced" compact warm label="暂不可见" />
       <FishingPlaceLink v-if="primarySource && (place || sourceAddress)"
         class="spot-card__muted-content spot-card__spaced"
         :label="sourceAddress || place?.address || place?.name || ''"
@@ -206,6 +213,9 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 .spot-source-details {
   padding: var(--fishing-card-padding, 12px);
 }
+/* #ifdef H5 */
+.spot-source-details { padding-inline: var(--sheet-left, var(--fishing-card-padding, 12px)) var(--sheet-right, var(--fishing-card-padding, 12px)); }
+/* #endif */
 .spot-card {
   position: relative;
 }

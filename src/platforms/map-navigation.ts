@@ -13,13 +13,36 @@ type DraftDestination = { draftId: string; scope: number }
 // Web Vapor can recreate the editor on a map redirect. Keep only the return token
 // in memory and require the same draft and sign-in session before reading a place.
 let pending: (DraftDestination & { requestId: string }) | undefined
+// #ifdef H5
+// Keyboard-only, one-shot return metadata for the publishing editor. The
+// picker and editor may be recreated; never retain a DOM node or store focus.
+let keyboardMapReturn: DraftDestination | undefined
 
-export function pickMap(context?: 'water', destination?: DraftDestination) {
+export function takeKeyboardMapReturn(destination: DraftDestination) {
+  if (keyboardMapReturn?.scope !== destination.scope) keyboardMapReturn = undefined
+  if (keyboardMapReturn?.draftId !== destination.draftId) return false
+  keyboardMapReturn = undefined
+  return true
+}
+// #endif
+
+export function pickMap(context?: 'water', destination?: DraftDestination, keyboardReturn = false) {
   const requestId = createId()
   if (pending) uni.removeStorageSync(`dyj.map.selection.${pending.requestId}`)
   pending = destination ? { ...destination, requestId } : undefined
   const query = `pick=1&requestId=${requestId}${context ? '&context=water' : ''}`
-  uni.navigateTo({ url: `/pages/map/index?${query}` })
+  // #ifdef H5
+  keyboardMapReturn = undefined
+  // #endif
+  uni.navigateTo({
+    url: `/pages/map/index?${query}`,
+    // #ifdef H5
+    success() {
+      if (keyboardReturn && destination && pending?.requestId === requestId)
+        keyboardMapReturn = destination
+    }
+    // #endif
+  })
   return requestId
 }
 export function consumeSelection(destination: string | DraftDestination): SelectedPlace | null {

@@ -4,7 +4,7 @@ import { Buffer } from 'node:buffer'
 import { photoOrientation, uprightFrame, type PhotoFrame } from './photo-orientation.ts'
 
 export class PhotoError extends Error {
-  constructor(message: string, readonly status: number) { super(message) }
+  constructor(readonly code: string, readonly status: number) { super(code) }
 }
 
 export function sanitizePhoto(input: Uint8Array) {

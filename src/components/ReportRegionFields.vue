@@ -43,7 +43,7 @@ const selected=computed({get:()=>regionId(props),set:(id:string)=>{
 }})
 </script>
 <template>
- <MobileField field="report-region" label="事发地区" :required="required" :error="errors.province || errors.city || errors.district" :hint="hint">
+ <MobileField no-bottom-space field="report-region" label="事发地区" :required="required" :error="errors.province || errors.city || errors.district" :hint="hint">
   <MobileCityPicker v-model="selected" :cities="cityOptions" :districts="districtOptions" depth="district" :allow-partial="!required" :current-label="regionLabel(props)" label="选择事发地区" field="report-region" placeholder="选择省、市、区县" :disabled="disabled" :locate="canLocateReport || locatedRegion ? locateCurrentRegion : undefined" locate-label="当前位置" :located-label="locatedLabel" />
  </MobileField>
 </template>

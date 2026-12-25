@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MobileGlassBadge from '@mobile-core/components/MobileGlassBadge.vue'
 import { optionLabel } from '@/services/dictionaries'
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
@@ -10,6 +11,7 @@ import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import { useReportExplanation } from '@/composables/useReportExplanation'
+import { useReviewReasonSession } from '@/composables/useReviewReasonSession'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -40,6 +42,7 @@ const decision = ref<ContentReportDecision>('hide'),
   busy = ref(false),
   stale = ref(false),
   photosReady = ref(false)
+const { reasonSessions, beginReason, updateReason } = useReviewReasonSession(sheet, reason)
 const decisionTitle = (key: ContentReportDecision) => optionLabel('fishingDecision', key, reportDecisionLabels[key])
 const choices = computed(() => (item.value ? reportDecisions(item.value) : []))
 let version = 0,
@@ -80,7 +83,7 @@ async function load() {
 }
 function prepare(value: ContentReportDecision) {
   decision.value = value
-  reason.value = ''
+  beginReason()
   fieldError.value = ''
   saveError.value = ''
   requestId = createId()
@@ -194,8 +197,7 @@ onUnload(() => {
         <text v-if="notice" class="notice" role="status">{{ notice }}</text>
         <view class="panel stack">
           <view class="row row--between row--wrap"
-            ><text class="badge">{{ reportStatusLabels[item.report.status] }}</text
-            ><text class="caption">{{ relativeTime(item.report.created_at) }}</text></view
+            ><MobileGlassBadge class="badge" compact :label="reportStatusLabels[item.report.status]" /><text class="caption">{{ relativeTime(item.report.created_at) }}</text></view
           >
           <text class="heading mobile-stack-item--tight">{{ item.report.title || reportTypeLabels[item.report.type] }}</text>
           <view class="stack stack--tight mobile-stack-item--tight">
@@ -285,7 +287,10 @@ onUnload(() => {
               : '仅结束这条举报，不恢复或删除原内容。'
         }}</text>
         <MobileField no-bottom-space class="mobile-stack-item"
-          v-model="reason"
+          v-for="session in reasonSessions"
+          :key="session"
+          :model-value="reason"
+          @update:model-value="updateReason(session, $event)"
           field="report-resolution"
           label="处理说明"
           multiline

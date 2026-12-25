@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
 const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVisible: true })
 import { onMounted, ref, watch } from 'vue'
@@ -90,7 +91,7 @@ function open(url: string, requiresLogin = true) {
       // #ifdef H5
       returnFocus = undefined
       // #endif
-      uni.showToast({ title: '页面未能打开，请重试', icon: 'none' })
+      showMobileNotice({ title: '页面未能打开，请重试', icon: 'none' })
     }
   })
 }
@@ -123,7 +124,7 @@ defineExpose({ refresh, restoreSettingsFocus })
     <MobileAction
       v-if="!auth.signedIn || data"
       class="panel mine-profile"
-      :style="{ backgroundColor: appearance.palette.lakeSoft, '--mobile-avatar-background': appearance.palette.paper }"
+      :style="{ '--mobile-avatar-background': appearance.palette.lakeSoft }"
       variant="card"
       :wrap="auth.signedIn"
       :class="{ 'mine-profile--guest': !auth.signedIn, 'mobile-stack-item': !!error }"
@@ -136,7 +137,7 @@ defineExpose({ refresh, restoreSettingsFocus })
       <!-- #endif -->
       <view class="mine-profile__identity" :class="{ 'mine-profile__identity--guest': !auth.signedIn }">
         <MobileAvatar :src="data?.profile.avatar?.url" :name="data?.profile.nickname" :size="48"
-          :style="{ backgroundColor: appearance.palette.paper }">
+          :style="{ backgroundColor: appearance.palette.lakeSoft }">
           <FishMark v-if="!data?.profile.nickname" :size="34" />
           <text v-else class="mine-profile__initial">{{ Array.from(data.profile.nickname.trim())[0] }}</text>
         </MobileAvatar>
@@ -170,7 +171,7 @@ defineExpose({ refresh, restoreSettingsFocus })
       </view>
       <MobileIcon name="chevron" :size="14" :color="appearance.palette.reed" />
     </MobileAction>
-    <view class="panel mine-shortcuts mobile-stack-item" role="group" aria-label="我的内容">
+    <view class="panel mine-shortcuts mobile-equal-actions mobile-stack-item" role="group" aria-label="我的内容">
       <MobileAction v-for="link in links" :key="link.url" class="mine-shortcut" @click="open(link.url)">
         <view class="mine-shortcut__content">
           <MobileIcon :name="link.icon" :size="20" :color="appearance.palette.lake" />
@@ -178,7 +179,7 @@ defineExpose({ refresh, restoreSettingsFocus })
         </view>
       </MobileAction>
     </view>
-    <MobileAction class="primary mine-record-action mobile-stack-item" @click="open('/pages/post/compose', false)">
+    <MobileAction class="primary mine-record-action mobile-stack-item" tone="primary" @click="open('/pages/post/compose', false)">
       <MobileIcon name="add" :size="18" :color="appearance.palette.onLake" />
       <text class="mine-record-action__label">记录鱼情</text>
     </MobileAction>
@@ -211,6 +212,9 @@ defineExpose({ refresh, restoreSettingsFocus })
 </template>
 <style scoped>
 .mine-view {
+  /* #ifdef APP-HARMONY */
+  overflow: visible;
+  /* #endif */
   --mobile-action-card-gap: var(--fishing-gap);
   --mobile-action-card-inset: var(--fishing-card-padding);
 }

@@ -1,3 +1,4 @@
+@use '@mobile-core/styles/reading.scss' as reading;
 @use '@mobile-core/styles/actions.scss' as actions;
 @use '@mobile-core/styles/native-layout.scss' as native-layout;
 
@@ -27,37 +28,6 @@ $list-row-border: 1px;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
-  /* #ifdef H5 */
-  html {
-    // Uni sets an inline rem base. Use the browser's text preference for typography.
-    font-size: 100% !important;
-  }
-  // A classic desktop scrollbar must not steal 15px from the mobile layout.
-  // Wide layouts retain Pro's stable gutter and visible scrollbar.
-  @media (max-width: 600px) {
-    html {
-      scrollbar-gutter: auto;
-      scrollbar-width: none;
-    }
-    html::-webkit-scrollbar {
-      display: none;
-    }
-  }
-  html,
-  body {
-    margin: 0;
-    background: var(--fishing-canvas, var(--mist));
-    color: var(--fishing-foreground, var(--ink));
-  }
-  * {
-    box-sizing: border-box;
-  }
-  button,
-  input,
-  textarea {
-    font: inherit;
-  }
-  /* #endif */
   .fishing-page {
     padding-bottom: max(24px, var(--mobile-safe-bottom));
     font-size: var(--fishing-text-size);
@@ -77,53 +47,13 @@ $list-row-border: 1px;
   }
   .fishing-page--tabbed {
     padding-bottom: calc(var(--mobile-nav-height) + 24px);
-    /* #ifdef H5 */
-    --mobile-header-title-size: clamp(18px, 1.125rem, 28px);
-    /* #endif */
-    /* #ifdef MP-WEIXIN */
-    --mobile-header-title-size: calc(10px + 8px * var(--mobile-text-scale, 1));
-    /* #endif */
+    @include reading.tabbed();
   }
   /* #ifdef H5 */
-  // The floating bar has its own hit area. Drags beside it still scroll the page.
-  .fishing-page .bottom-nav.bottom-nav--liquid {
-    background: transparent;
-    border: none;
-    overflow: visible;
-    height: calc(var(--mobile-nav-height) + 8px);
-    padding: 4px max(12px, var(--mobile-safe-right, 0px)) calc(10px + var(--mobile-safe-bottom, 0px))
-      max(12px, var(--mobile-safe-left, 0px));
-    pointer-events: none;
-  }
-  .fishing-page .bottom-nav__bar.bottom-nav__bar--liquid {
-    pointer-events: auto;
-    background: var(--paper);
-    border: 1px solid var(--line);
-    border-radius: 40px;
-    padding: 3px;
-    box-shadow: 0 4px 18px rgba(12, 42, 35, .12);
-    @supports (backdrop-filter: blur(12px)) and (background: color-mix(in srgb, white 92%, transparent)) {
-      background: color-mix(in srgb, var(--paper) 92%, transparent);
-      backdrop-filter: blur(16px);
-    }
-  }
-  .fishing-page .bottom-nav__bar--liquid .bottom-nav__item {
-    border-radius: 36px;
-    min-height: 48px;
-  }
-  .fishing-page .bottom-nav__bar--liquid .bottom-nav__item--active {
-    background: var(--lake-soft);
-  }
-  .fishing-page .bottom-nav__bar--liquid .bottom-nav__content {
-    justify-content: center;
-    padding: 0;
-    gap: 0;
-  }
-  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-    .fishing-page .bottom-nav__bar.bottom-nav__bar--liquid {
-      background: var(--paper);
-      backdrop-filter: none;
-    }
+  .fishing-page .post-actions .discussion-action,
+  .fishing-page .post-card__open,
+  .fishing-page .spot-card__open {
+    touch-action: manipulation;
   }
   /* #endif */
   .fishing-content {
@@ -177,7 +107,10 @@ $list-row-border: 1px;
   }
   /* #ifdef APP && VUE3-VAPOR */
   .fishing-feed, .fishing-spots {
-    --mobile-stack-gap: 8px;
+    /* #ifdef APP-HARMONY */
+    overflow: visible;
+    /* #endif */
+    --mobile-stack-gap: 12px;
   }
   /* #endif */
   .row {
@@ -269,11 +202,11 @@ $list-row-border: 1px;
   .mobile-action.secondary,
   .mobile-action.danger {
     min-height: var(--tms-control-height);
-    border-radius: var(--fishing-control-radius);
-    padding: 10px 18px;
+    border-radius: var(--mobile-action-primary-radius, 24px);
+    padding: 10px 16px;
     /* #ifdef APP && VUE3-VAPOR */
     min-height: var(--tms-control-height, 48px);
-    padding: 0 18px;
+    padding: 0 16px;
     /* #endif */
     line-height: 1.45;
     font-size: var(--fishing-action-size);
@@ -354,19 +287,10 @@ $list-row-border: 1px;
     outline-offset: 2px;
   }
   .badge {
-    display: inline-flex;
-    align-items: center;
-    @include web-gap(4px);
-    border-radius: 7px;
-    padding: 4px 8px;
-    font-size: var(--fishing-small-size);
-    line-height: 1.4;
-    color: var(--lake);
-    background: var(--lake-soft);
-  }
-  .badge--warm {
-    color: var(--float);
-    background: var(--float-soft);
+    --mobile-badge-fill: var(--lake-soft);
+    --mobile-badge-ink: var(--lake);
+    --mobile-badge-warm-fill: var(--float-soft);
+    --mobile-badge-warm-ink: var(--float);
   }
   .error {
     display: block;
@@ -420,7 +344,7 @@ $list-row-border: 1px;
   .menu-label { font-weight: 500; }
   /* #ifdef APP && VUE3-VAPOR */
   .panel { padding: var(--fishing-card-padding, 12px); }
-  .caption, .badge { font-size: var(--mobile-type-caption, 12px); }
+  .caption { font-size: var(--mobile-type-caption, 12px); }
   .muted { font-size: var(--mobile-type-label, 13px); }
   .name, .menu-label { font-size: var(--mobile-type-name, 14px); }
   .heading { font-size: var(--mobile-type-heading, 15px); }
@@ -473,7 +397,7 @@ $list-row-border: 1px;
   }
   /* #endif */
   .fishing-menu {
-    padding: 4px var(--fishing-inset);
+    padding: 4px var(--fishing-card-padding, 14px);
   }
   /* #ifndef APP && VUE3-VAPOR */
   .fishing-menu .list-row {
@@ -565,6 +489,8 @@ $list-row-border: 1px;
   /* #endif */
   /* #ifdef APP && VUE3-VAPOR */
   .post-card__facts {
+    align-self: flex-start;
+    box-sizing: border-box;
     padding: 8px 12px;
     background-color: var(--inset);
     border-left-width: 0;
@@ -609,13 +535,9 @@ flex-shrink: 1;
     background-color: var(--lake-soft);
     border-color: var(--lake-soft);
   }
-  .fishing-feed.stack { gap: var(--fishing-gap-small); }
   .fishing-page .fishing-feed .mobile-search,
   .fishing-page .fishing-spots .mobile-search {
-    --mobile-search-height: max(42px, 2.625rem);
-    min-height: 44px;
-    border-radius: 12px;
-    padding-inline: 2px;
+    --mobile-search-height: max(44px, 2.625rem);
   }
   .fishing-page .mobile-segmented:not(.spots-filters) { padding: 2px; }
   .fishing-page .mobile-segmented .mobile-action.mobile-segmented__option {
@@ -625,7 +547,6 @@ flex-shrink: 1;
   .fishing-page .mobile-segmented .mobile-segmented__label--selected { font-weight: 600; }
   .fishing-page .mobile-document .mobile-document__heading { font-weight: 600; }
   .fishing-page .mobile-document .mobile-document__paragraph { line-height: 1.6; }
-  .fishing-feed .mobile-list-card.post-card { padding-inline: var(--fishing-card-padding); }
   /* #endif */
   // MobileAction owns its native root in WeChat. App-specific root styles must
   // enter through the app stylesheet, like the action tones above; parent SFC
@@ -840,14 +761,15 @@ flex-shrink: 1;
     display: flex;
     align-items: center;
     width: 100%;
+    /* #ifndef APP && VUE3-VAPOR */
     min-height: 3.25rem;
     padding: 0.65rem 1rem;
+    /* #endif */
     background: var(--paper);
     border-radius: var(--fishing-control-radius);
     color: var(--ink);
     text-align: left;
   }
-  .details-toggle.mobile-action { min-height: var(--fishing-target); text-align: left; }
   /* #ifndef APP && VUE3-VAPOR */
   .compose-submit.mobile-action { min-height: max(52px, 3.25rem); }
   /* #endif */
@@ -859,21 +781,6 @@ flex-shrink: 1;
     /* #endif */
     overflow: hidden;
   }
-  .discussion-tab.mobile-action {
-    display: flex;
-    flex-direction: row;
-    justify-content: center;
-    align-items: center;
-    margin-right: 8px;
-    min-height: 48px;
-    min-width: 52px;
-    font-size: var(--fishing-name-size);
-    font-weight: 500;
-    color: var(--reed);
-    padding: 0 12px;
-    border-radius: 14px;
-  }
-  .discussion-tab--active.mobile-action { color: var(--lake); background-color: var(--lake-soft); }
   .discussion-write.mobile-action {
     display: flex;
     align-items: center;

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { waterFilters } from '@/services/dictionaries'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
+defineEmits<{ keyboard: [height: number] }>()
 const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVisible: true })
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { onHide, onShow } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
@@ -55,8 +56,9 @@ const locationUnsupported = computed(() => ['insecure', 'unsupported'].includes(
 // #ifdef H5
 const browser = !Capacitor.isNativePlatform()
 // #endif
-// Nearby is mounted only after the user opens the tab. This checks an existing grant without prompting.
-void restoreNearbyLocation()
+// This checks an existing grant without prompting. App may not yet be
+// foreground during setup on Harmony, so restore at activation instead.
+onMounted(() => { if (props.panelVisible) void restoreNearbyLocation() })
 function searchByName() {
   if (!origin.value) suspendEntryLocation()
   uni.navigateTo({ url: '/pages/map/search' })
@@ -399,9 +401,11 @@ function clearFilters() {
 // Vapor re-creates the search field after a tab switch. Its debounce timer
 // may have been disposed before the last edit was submitted.
 watch(() => props.panelVisible, visible => {
-  if (visible && searchPending.value) search(query.value.trim())
+  if (!visible) return
+  void restoreNearbyLocation()
+  if (searchPending.value) search(query.value.trim())
 })
-defineExpose({ refresh, reachBottom })
+defineExpose({ refresh, reachBottom, rememberCity })
 </script>
 <template>
   <view v-if="props.panelVisible" class="stack fishing-spots">
@@ -410,6 +414,9 @@ defineExpose({ refresh, reachBottom })
       :key="auth.context"
       v-model="query"
       name="spot-search"
+      fit-keyboard
+      @keyboard="$emit('keyboard', $event)"
+      liquid
       label="按水域、城市或鱼种搜索钓位"
       placeholder="水域、城市或鱼种"
       action-label=""
@@ -417,13 +424,13 @@ defineExpose({ refresh, reachBottom })
       dismiss-on-submit
       @search="search"
     />
-    <MobileAction v-else class="spots-search-link" @click="searchByName">
+    <MobileAction v-else class="spots-search-link" block glass-material="clear" @click="searchByName">
       <MobileIcon name="search" :size="18" color="var(--reed)" />
       <text class="spots-search-label">按地名搜索</text>
     </MobileAction>
     <MobileLoadingStatus v-if="!canSearch && entryLocationStatus === 'checking'" block label="正在获取当前位置…" />
     <FishingEmptyState v-else-if="!canSearch" icon="location" :title="locationTitle" :description="locationDescription" :show-actions="!locationUnsupported">
-      <MobileAction v-if="!locationUnsupported" class="secondary" :disabled="locating" @click="relocate">
+      <MobileAction v-if="!locationUnsupported" class="secondary" glass-material="clear" :disabled="locating" @click="relocate">
         <MobileIcon name="locate" :size="18" color="var(--lake)" />
         <text class="spots-locate-label" :class="{ 'spots-locate-label--busy': locating }">{{ locationAction }}</text>
       </MobileAction>
@@ -433,6 +440,9 @@ defineExpose({ refresh, reachBottom })
         v-model="type"
         class="mobile-stack-item spots-filters"
         label="水域类型"
+        surface="hybrid"
+        keyboard-activation="automatic"
+        content-width
         :options="waterFilters"
       />
       <MobileLoadError v-if="error && !searchPending" class="mobile-stack-item" title="钓位暂未加载" :message="error" @retry="refresh" />
@@ -499,7 +509,7 @@ defineExpose({ refresh, reachBottom })
   padding: 0 14px;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: var(--fishing-control-radius, 14px);
+  border-radius: var(--mobile-pill-radius, 24px);
 }
 .spots-search-label {
   margin-left: 8px;

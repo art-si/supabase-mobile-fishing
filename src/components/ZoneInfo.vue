@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MobileGlassBadge from '@mobile-core/components/MobileGlassBadge.vue'
 
 import { computed } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -34,7 +35,7 @@ function openSpot() {
       <text class="zone-info__title" role="heading" aria-level="3">{{ zone.title }}</text>
       <text v-if="location" class="caption mobile-stack-item--tight">{{ location }}</text>
       <view class="zone-info__meta mobile-stack-item--tight">
-        <text class="badge zone-info__source">{{ zoneSourceLabel(zone) }}</text>
+        <MobileGlassBadge class="badge zone-info__source" compact :label="zoneSourceLabel(zone)" />
         <text v-if="attribution" class="caption zone-info__source">{{ attribution }}</text>
         <text v-if="personal" class="caption">{{ zoneStatus[zone.status] }}</text>
       </view>

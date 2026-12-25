@@ -1,4 +1,4 @@
-import { cors, json, limitedFormData } from '../_shared/http.ts'
+import { cors, failure, json, limitedFormData, UploadTooLarge } from '../_shared/http.ts'
 import type { authenticate, service, settings } from '../_shared/http.ts'
 import type { reserveUploadTicket as reserveTicket } from '../_shared/upload-ticket.ts'
 import { PhotoError, sanitizePhoto } from '../_shared/photo.ts'
@@ -14,12 +14,12 @@ export function createMediaUploadHandler(deps: {
   const { authenticate, service, settings, reserveUploadTicket } = deps
   return async (request: Request) => {
     if (request.method === 'OPTIONS') return new Response('ok', { headers: cors })
-    if (request.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405)
+    if (request.method !== 'POST') return failure('METHOD_NOT_ALLOWED', 405)
     try {
       const user = await authenticate(request)
-      if (!user) return json({ error: 'AUTH_REQUIRED' }, 401)
+      if (!user) return failure('AUTH_REQUIRED', 401)
       if (Number(request.headers.get('content-length') || 0) > 21 * 1024 * 1024)
-        return json({ error: 'VIDEO_TOO_LARGE' }, 413)
+        return failure('VIDEO_TOO_LARGE', 413)
       const { url, anonKey } = settings()
       const ticketFailure = await reserveUploadTicket(url, anonKey, user.token)
       if (ticketFailure) return ticketFailure
@@ -31,7 +31,7 @@ export function createMediaUploadHandler(deps: {
         file.size > (video ? VIDEO_MAX_BYTES : 8 * 1024 * 1024) ||
         file.size < 16
       )
-        return json({ error: video ? 'VIDEO_TOO_LARGE' : 'INVALID_FILE' }, 413)
+        return failure(video ? 'VIDEO_TOO_LARGE' : 'INVALID_FILE', 413)
       const source = new Uint8Array(await file.arrayBuffer())
       const result = video ? sanitizeVideo(source) : sanitizePhoto(source)
       const { data: clean, width, height } = result
@@ -45,7 +45,7 @@ export function createMediaUploadHandler(deps: {
         body: new Uint8Array(clean),
         signal: AbortSignal.timeout(30000)
       })
-      if (!uploaded.ok) return json({ error: 'STORAGE_UNAVAILABLE' }, 502)
+      if (!uploaded.ok) return failure('STORAGE_UNAVAILABLE', 502)
       const metadata = await service('/rest/v1/media_assets', {
         method: 'POST',
         body: JSON.stringify({
@@ -64,15 +64,13 @@ export function createMediaUploadHandler(deps: {
           method: 'DELETE',
           body: JSON.stringify({ prefixes: [path] })
         })
-        return json({ error: 'METADATA_UNAVAILABLE' }, 502)
+        return failure('METADATA_UNAVAILABLE', 502)
       }
       return json({ id, path, width, height, kind, duration, size: clean.byteLength })
     } catch (error) {
-      if (error instanceof VideoError) return json({ error: error.message }, error.status)
-      if (error instanceof PhotoError) return json({ error: error.message }, error.status)
-      if (error instanceof Error && error.message === 'TOO_LARGE')
-        return json({ error: 'TOO_LARGE' }, 413)
-      return json({ error: 'IMAGE_PROCESSING_FAILED' }, 422)
+      if (error instanceof VideoError || error instanceof PhotoError) return failure(error.code, error.status)
+      if (error instanceof UploadTooLarge) return failure('TOO_LARGE', 413)
+      return failure('IMAGE_PROCESSING_FAILED', 422)
     }
   }
 }

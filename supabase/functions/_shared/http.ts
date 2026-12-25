@@ -9,8 +9,21 @@ export function json(body: unknown, status = 200) {
     headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
   })
 }
+
+// Keep the existing edge error field for installed clients.
+export function failure(code: string, status: number) {
+  return json({ code, error: code }, status)
+}
+
+export async function rpcErrorCode(reply: Response) {
+  const data = await reply.json().catch(() => null)
+  return typeof data?.code === 'string' ? data.code : ''
+}
+
+export class UploadTooLarge extends Error {}
+
 export async function limitedFormData(request: Request, limit: number) {
-  if (Number(request.headers.get('content-length') || 0) > limit) throw new Error('TOO_LARGE')
+  if (Number(request.headers.get('content-length') || 0) > limit) throw new UploadTooLarge('TOO_LARGE')
   const reader = request.body?.getReader()
   if (!reader) throw new Error('INVALID_FILE')
   const chunks: ArrayBuffer[] = []
@@ -22,7 +35,7 @@ export async function limitedFormData(request: Request, limit: number) {
       size += value.byteLength
       if (size > limit) {
         await reader.cancel()
-        throw new Error('TOO_LARGE')
+        throw new UploadTooLarge('TOO_LARGE')
       }
       chunks.push(Uint8Array.from(value).buffer)
     }

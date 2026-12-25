@@ -124,11 +124,11 @@ export async function notificationsFlow({
   setPhase('notification-settings')
   await button(page, '通知设置').click()
   const dialog = page.getByRole('dialog')
-  const likeToggle = dialog.getByRole('button', { name: /点赞提醒/ })
+  const likeToggle = dialog.getByRole('switch', { name: /点赞提醒/ })
   await likeToggle.click()
   await page.waitForFunction(() =>
-    [...document.querySelectorAll('[role="dialog"] [role="button"]')].some(
-      (b) => b.textContent.includes('点赞提醒') && b.getAttribute('aria-pressed') === 'false'
+    [...document.querySelectorAll('[role="dialog"] [role="switch"]:not([aria-disabled="true"])')].some(
+      (b) => b.textContent.includes('点赞提醒') && b.getAttribute('aria-checked') === 'false'
     )
   )
   check(
@@ -142,8 +142,8 @@ export async function notificationsFlow({
   )
   await likeToggle.click()
   await page.waitForFunction(() =>
-    [...document.querySelectorAll('[role="dialog"] [role="button"]')].some(
-      (b) => b.textContent.includes('点赞提醒') && b.getAttribute('aria-pressed') === 'true'
+    [...document.querySelectorAll('[role="dialog"] [role="switch"]:not([aria-disabled="true"])')].some(
+      (b) => b.textContent.includes('点赞提醒') && b.getAttribute('aria-checked') === 'true'
     )
   )
   await ok('b', 'write', 'reaction', { id: post, kind: 'like', enabled: false })
@@ -231,7 +231,7 @@ export async function notificationsFlow({
           request.url().endsWith('/fishing_notifications') &&
           request.postDataJSON()?.action === 'refresh'
       )
-      const toggle = page.getByRole('dialog').getByRole('button', { name: /点赞提醒/ })
+      const toggle = page.getByRole('dialog').getByRole('switch', { name: /点赞提醒/ })
       check(
         await toggle.isEnabled(),
         'Background revalidation leaves notification controls interactive'
@@ -248,14 +248,14 @@ export async function notificationsFlow({
       )
       await shot('notification-settings-saving-stone-dark-320-24', page)
       await page.waitForFunction(() =>
-        [...document.querySelectorAll('[role="dialog"] [role="button"]')].some(
-          (b) => b.textContent.includes('点赞提醒') && b.getAttribute('aria-pressed') === 'false'
+        [...document.querySelectorAll('[role="dialog"] [role="switch"]:not([aria-disabled="true"])')].some(
+          (b) => b.textContent.includes('点赞提醒') && b.getAttribute('aria-checked') === 'false'
         )
       )
       await toggle.click()
       await page.waitForFunction(() =>
-        [...document.querySelectorAll('[role="dialog"] [role="button"]')].some(
-          (b) => b.textContent.includes('点赞提醒') && b.getAttribute('aria-pressed') === 'true'
+        [...document.querySelectorAll('[role="dialog"] [role="switch"]:not([aria-disabled="true"])')].some(
+          (b) => b.textContent.includes('点赞提醒') && b.getAttribute('aria-checked') === 'true'
         )
       )
       slowNotices = false

@@ -124,9 +124,15 @@ try {
       'settings',
       '/pages/settings/index',
       [
-        ['MobileThemeCards', '.theme-picker__choice'],
-        ['MobileThemeCards', '.theme-picker__state'],
         ['page', '.settings-nav-copy']
+      ]
+    ],
+    [
+      'appearance',
+      '/pages/settings/appearance',
+      [
+        ['MobileThemePicker', '.theme-picker__choice'],
+        ['MobileThemePicker', '.theme-picker__swatch']
       ]
     ],
     [
@@ -137,8 +143,8 @@ try {
         ['MobileField', '.mobile-field__control', 'body'],
         ['MobilePickerTrigger', '.mobile-picker-trigger'],
         ['page', '.media-count'],
-        ['page', '.details-toggle'],
-        ['page', '.details-toggle__label']
+        ['page', '.compose-disclosure .glass-fold__head'],
+        ['page', '.compose-disclosure .glass-fold__title']
       ]
     ],
     [
@@ -198,7 +204,7 @@ try {
         ]
       : detailsState
         ? [
-            ['page', '.details-toggle__label'],
+            ['page', '.compose-disclosure .glass-fold__title'],
             ['MobileField', '.mobile-field__control', 'count'],
             ['MobileField', '.mobile-field__hint', 'count'],
             ['MobileField', '.mobile-field__hint', 'length'],
@@ -232,7 +238,7 @@ try {
     await pause(500)
     if (detailsState) {
       await page.getByRole('button', { name: '鱼情详情', exact: true }).click()
-      await (await (await native.currentPage()).$('.details-toggle')).tap()
+      await (await (await native.currentPage()).$('.compose-disclosure .glass-fold__head')).tap()
       await pause(300)
     }
     if (name === 'post') {
@@ -249,7 +255,7 @@ try {
             .first()
         : page
       const h5Node =
-        field && selector === '.mobile-field' ? h5Scope : h5Scope.locator(selector).first()
+        field && selector === '.mobile-field' ? h5Scope : h5Scope.locator(selector.replace('.glass-fold__head', '.glass-fold__trigger')).first()
       const h5 = await h5Node.evaluate((node, properties) => {
         const box = node.getBoundingClientRect(),
           style = getComputedStyle(node)
@@ -313,7 +319,7 @@ try {
       JSON.stringify({ info, results, errors }, null, 2)
     )
     if (detailsState) {
-      await native.callWxMethod('pageScrollTo', { selector: '.details-toggle', duration: 0 })
+      await native.callWxMethod('pageScrollTo', { selector: '.compose-disclosure .glass-fold__head', duration: 0 })
       await pause(200)
     }
     await page.screenshot({ path: resolve(output, `${name}-h5.png`), fullPage: true })

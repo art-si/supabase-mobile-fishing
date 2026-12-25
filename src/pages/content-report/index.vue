@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import MobileGlassBadge from '@mobile-core/components/MobileGlassBadge.vue'
 import FishingShell from '@/components/FishingShell.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import ReviewLogin from '@/components/ReviewLogin.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
@@ -22,6 +24,10 @@ import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 
 const review = ref(false)
+const sections = [
+  { value: 'pending', label: '待处理' },
+  { value: 'closed', label: '已处理' }
+] as const
 const section = ref<'pending' | 'closed'>('pending')
 const { auth, items, next, loading, loadingMore, error, moreError, load, requestMore, reload } =
   useReviewQueue<ContentReport, ContentReportCursor>(
@@ -51,20 +57,11 @@ onLoad(options => { review.value = options?.review === '1' })
       </template>
       <template v-else>
         <view class="section-head row--wrap">
-          <view v-if="review" class="row row--wrap" role="group" aria-label="举报处理状态">
-            <MobileAction
-              :class="section === 'pending' ? 'secondary' : 'text-action'"
-              :aria-pressed="section === 'pending'"
-              @click="change('pending')"
-              >待处理</MobileAction
-            >
-            <MobileAction
-              :class="section === 'closed' ? 'secondary' : 'text-action'"
-              :aria-pressed="section === 'closed'"
-              @click="change('closed')"
-              >已处理</MobileAction
-            >
-          </view>
+          <MobileSegmented
+            v-if="review" label="举报处理状态" fit single-row
+            :model-value="section" :options="sections"
+            @update:model-value="change"
+          />
           <text v-else class="caption">社区内容与钓位纠错</text>
           <MobileAction class="text-action" :disabled="loading" @click="load()"
             >{{ loading && !loadingMore && items.length ? '刷新中…' : '刷新列表' }}</MobileAction
@@ -96,7 +93,7 @@ onLoad(options => { review.value = options?.review === '1' })
           <view v-for="item in items" :key="item.id" class="panel content-report-record mobile-stack-item">
             <view class="content-report-record__header">
               <view class="content-report-record__state">
-                <text class="badge" :class="{ 'badge--warm': item.status === 'pending' }">{{ reportStatusLabels[item.status] }}</text>
+                <MobileGlassBadge class="badge" compact :warm="item.status === 'pending'" :label="reportStatusLabels[item.status]" />
                 <text class="caption content-report-record__type">{{ reportTypeLabels[item.type] }}</text>
               </view>
               <text class="caption">{{ relativeTime(item.created_at) }}</text>

@@ -177,7 +177,7 @@ async function setup(user) {
       if (pageFailure) return reply({ message: 'temporary' }, 503)
       return reply({ items: submitted ? [report] : [], next: null })
     }
-    if (!allowed || user !== reviewer) return reply({ code: 'P0001', message: 'FORBIDDEN' }, 400)
+    if (!allowed || user !== reviewer) return reply({ code: 'FORBIDDEN', message: 'FORBIDDEN' }, 400)
     if (body.action === 'queue')
       return reply({
         items:
@@ -204,7 +204,7 @@ async function setup(user) {
         conflict = false
         post.revision++
         post.body = '作者更新后的版本，必须重新核查。'
-        return reply({ code: 'P0001', message: 'REVIEW_CONFLICT' }, 400)
+        return reply({ code: 'REVIEW_CONFLICT', message: 'REVIEW_CONFLICT' }, 400)
       }
       if (resolutionFailure) {
         resolutionFailure = false
@@ -274,6 +274,10 @@ try {
   await snapshot(user.page, 'report-form-failure-375')
   await button(user.page, '提交举报').click()
   await visible(user.page, '举报已提交，可在我的社区举报查看进度。')
+  assert.equal(await button(user.page, '举报这条内容').count(), 0)
+  await button(user.page, '查看社区举报记录').waitFor()
+  // A fresh visit can still race with a submission from another client.
+  await user.page.reload()
   await button(user.page, '举报这条内容').click()
   await field.fill('重复点击后的说明，不应该覆盖原举报')
   await button(user.page, '提交举报').click()

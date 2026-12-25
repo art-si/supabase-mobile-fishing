@@ -184,7 +184,7 @@ export async function moderationContract({
   pass('guest gate and review denial for ordinary members work without sending SMS')
   await go('/pages/settings/index')
   await page.reload()
-  await page.waitForFunction(() => document.body.innerText.includes('主题皮肤'))
+  await page.waitForFunction(() => document.body.innerText.includes('外观设置'))
   assert.equal(await page.getByRole('button', { name: /内容审核/ }).count(), 0)
   allowed = true
   await page.reload()

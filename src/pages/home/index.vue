@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { useSceneMotion } from '@mobile-core/native-motion'
 import { computed, ref, nextTick, onMounted, watch } from 'vue'
-import { onLoad, onPageScroll, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
+import { onHide, onLoad, onPageScroll, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import FishingPrimaryNav from '@/components/FishingPrimaryNav.vue'
 import FeedView from '@/components/FeedView.vue'
@@ -14,13 +15,30 @@ import { usePageActivity } from '@mobile-core/page-activity'
 import { useListRefresh } from '@/composables/useListRefresh'
 type Tab = (typeof homeTabs)[number]
 const active = ref<Tab>('feed')
+const keyboardOpen = ref(false)
+function searchKeyboard(tab: Tab, height: number) {
+  if (active.value === tab) keyboardOpen.value = height > 0
+}
+onHide(() => { keyboardOpen.value = false })
 const visited = ref<Partial<Record<Tab, boolean>>>({ feed: true })
 const auth = useAuthStore()
 // #ifdef APP-ANDROID && VUE3-VAPOR
 import { provide, shallowRef } from 'vue'
 import CommentsSheet from '@/components/CommentsSheet.vue'
+import { entryPrivacyReady } from '@/services/entry-privacy'
 import { postCaption } from '@/domain/composition'
 import { feedCommentsKey, type FeedComments } from '@/services/feed-comments'
+
+// Android Vapor misses fixed layers added after the privacy gate closes.
+// Replace only the initial gated page and keep its requested tab.
+onMounted(() => {
+  if (entryPrivacyReady.value) return
+  watch(entryPrivacyReady, ready => {
+    if (ready && getCurrentPages().at(-1)?.route === 'pages/home/index') {
+      uni.redirectTo({ url: `/pages/home/index?tab=${active.value}` })
+    }
+  }, { once: true })
+})
 
 // A rebuilt Vapor list item is not a stable owner for a native fixed layer.
 const discussion = shallowRef<FeedComments>()
@@ -78,7 +96,7 @@ function openReports() {
     ...reportEnter,
     fail: () => {
       reportsOpen = false
-      uni.showToast({ title: '暂时无法打开举报页面，请重试', icon: 'none' })
+      showMobileNotice({ title: '暂时无法打开举报页面，请重试', icon: 'none' })
     }
   })
 }
@@ -91,22 +109,32 @@ async function change(tab: string, remember = true) {
   const target = homeTabs.find((item) => item === tab)
   if (!target || target === active.value) return
   if (remember) rememberPosition()
-  const wasVisited = visited.value[target]
   visited.value[target] = true
+  keyboardOpen.value = false
   active.value = target
+  // Keep loaded pages and pagination on tab changes. Pull-to-refresh, page
+  // activity and account changes still own network updates.
+  if (target === 'spots') spots.value?.rememberCity()
   // #ifdef H5
   await writeHomeTabUrl(target)
   if (active.value !== target) return
   // #endif
-  await restorePosition(target, Boolean(wasVisited) && target !== 'feed')
+  await restorePosition(target)
 }
 
-async function restorePosition(target: Tab, reload = false) {
+async function restorePosition(target: Tab) {
   const current = ++switchVersion
   restoring = true
   await nextTick()
   if (current !== switchVersion) return
-  if (reload) refresh()
+  // #ifdef H5
+  // Let the browser clamp the offset. Uni's zero-duration scroll reads
+  // clientHeight and scrollHeight synchronously after each panel change.
+  scrollTop = positions[target] ?? 0
+  window.scrollTo(0, scrollTop)
+  restoring = false
+  // #endif
+  // #ifndef H5
   uni.pageScrollTo({
     scrollTop: positions[target] ?? 0,
     duration: 0,
@@ -116,6 +144,7 @@ async function restorePosition(target: Tab, reload = false) {
       scrollTop = positions[target] ?? 0
     }
   })
+  // #endif
 }
 // Same-page hash links do not re-run Uni's onLoad. Keep deep links and browser
 // history aligned with the selected tab without remounting the whole app.
@@ -176,7 +205,7 @@ onShow(() => {
   // #endif
 })
 usePageActivity(appForeground, refresh, () => {})
-const sceneMotion = useSceneMotion(() => active.value)
+const sceneMotion = useSceneMotion(() => active.value, 'fade')
 </script>
 <template>
   <FishingShell
@@ -187,24 +216,24 @@ const sceneMotion = useSceneMotion(() => active.value)
       uni.navigateTo({ url: active === 'spots' ? '/pages/spot/create' : '/pages/post/compose' })
     "
   >
-    <view :style="sceneMotion" class="fishing-content">
+    <view :style="sceneMotion" class="fishing-content mobile-scene-fade">
       <!-- #ifdef APP && VUE3-VAPOR -->
       <!-- Keep each tab's query/data instance, but recreate native descendants
            after returning from a hidden tab. Hidden Vapor lists can retain
            measured children without painting updated cards. -->
-      <FeedView v-if="visited.feed" ref="feed" :panel-visible="active === 'feed'" />
-      <SpotsView v-if="visited.spots" ref="spots" :panel-visible="active === 'spots'" />
+      <FeedView v-if="visited.feed" ref="feed" :panel-visible="active === 'feed'" @keyboard="searchKeyboard('feed', $event)" />
+      <SpotsView v-if="visited.spots" ref="spots" :panel-visible="active === 'spots'" @keyboard="searchKeyboard('spots', $event)" />
       <MineView v-if="visited.mine" ref="mine" :panel-visible="active === 'mine'" />
       <!-- #endif -->
       <!-- #ifndef APP && VUE3-VAPOR -->
-      <view v-if="visited.feed" v-show="active === 'feed'"><FeedView ref="feed" /></view>
-      <view v-if="visited.spots" v-show="active === 'spots'"><SpotsView ref="spots" /></view>
+      <view v-if="visited.feed" v-show="active === 'feed'"><FeedView ref="feed" @keyboard="searchKeyboard('feed', $event)" /></view>
+      <view v-if="visited.spots" v-show="active === 'spots'"><SpotsView ref="spots" @keyboard="searchKeyboard('spots', $event)" /></view>
       <view v-if="visited.mine" v-show="active === 'mine'"><MineView ref="mine" /></view>
       <!-- #endif -->
     </view>
     <!-- #ifdef APP-ANDROID && VUE3-VAPOR -->
     <template #overlay>
-      <FishingPrimaryNav :active="active" @navigate="change" />
+      <FishingPrimaryNav v-if="!keyboardOpen" :active="active" @navigate="change" />
       <!-- Keep the host mounted before the first native overlay is inserted. -->
       <CommentsSheet v-model="commentsOpen" native-hosted
         :target="discussion ? 'post:' + discussion.post.id : ''" :private-post="discussion?.post.audience === 'private'"
@@ -213,7 +242,7 @@ const sceneMotion = useSceneMotion(() => active.value)
     </template>
     <!-- #endif -->
     <!-- #ifndef APP-ANDROID && VUE3-VAPOR -->
-    <FishingPrimaryNav :active="active" @navigate="change" />
+    <FishingPrimaryNav v-if="!keyboardOpen" :active="active" @navigate="change" />
     <!-- #endif -->
   </FishingShell>
 </template>

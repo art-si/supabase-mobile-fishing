@@ -56,6 +56,7 @@ const owner = '11111111-1111-4111-8111-111111111111',
   writes = []
 const author = { id: owner, nickname: '钓友100001', handle: 'DY000000000001', city: '苏州' }
 let uploadFail = true,
+  dropPostResponse = false,
   uploadAuthFail = false,
   holdUploads = false,
   imageFixture,
@@ -229,7 +230,10 @@ await context.route('**/*', async (route) => {
   if (url.pathname === '/rest/v1/rpc/fishing_moderation') return reply({ allowed: false })
   if (url.pathname === '/rest/v1/rpc/fishing_read') {
     if (body.action === 'profile') return reply({ profile: author, posts: [] })
-    if (body.action === 'post') return reply({ post, comments: [] })
+    if (body.action === 'post') {
+      if (!post || p.id !== post.id) return reply({ code: 'NOT_FOUND' }, 400)
+      return reply({ post, comments: [] })
+    }
     if (body.action === 'feed')
       return reply({ items: post && p.filter === 'recommended' ? [post] : [], next: null })
     if (body.action === 'spots') return reply({ items: [], next: null })
@@ -250,6 +254,7 @@ await context.route('**/*', async (route) => {
       like_count: 0,
       comment_count: 0
     }
+    if (dropPostResponse && body.action === 'save_post') return route.abort('failed')
     return reply(post)
   }
   if (url.pathname.startsWith('/rest/v1/')) return reply([])
@@ -608,6 +613,30 @@ try {
   pass(
     'automatic water location excludes street address; late automatic results cannot replace a manual choice'
   )
+  const beforeReceipt = writes.length
+  dropPostResponse = true
+  await page.locator('textarea:visible').first().fill('验收测试，模拟丢失保存回执')
+  await button('保存并发布').click()
+  await button('核对发布结果').waitFor()
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  const original = post
+  post = { ...original, author: { ...author, id: '22222222-2222-4222-8222-222222222222' } }
+  await button('核对发布结果').click()
+  await page.getByText('暂时无法核实这条鱼情，请稍后再试。', { exact: true }).waitFor()
+  assert.equal(await button('已核对，允许重试').count(), 0)
+  post = undefined
+  await button('核对发布结果').click()
+  await button('已核对，允许重试').waitFor()
+  post = { ...original, status: 'pending' }
+  await page.locator('textarea:visible').first().fill('回执丢失后补写的内容')
+  await button('核对发布结果').click()
+  await button('查看已保存的鱼情').waitFor()
+  await button('清除这份本机草稿').click()
+  await button('保留草稿').click()
+  assert.equal(await page.locator('textarea:visible').first().inputValue(), '回执丢失后补写的内容')
+  assert.equal(await button('保存并发布').count(), 0)
+  assert.equal(writes.length, beforeReceipt + 1)
+  pass('lost receipt checks identity, handles missing posts and preserves new edits without replay')
   assert.deepEqual(errors, [])
   await writeFile(
     resolve(output, 'result.json'),

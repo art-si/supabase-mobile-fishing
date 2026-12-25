@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MobileGlassBadge from '@mobile-core/components/MobileGlassBadge.vue'
 import { onMounted, onScopeDispose, ref, watch } from 'vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileActionPair from '@mobile-core/components/MobileActionPair.vue'
@@ -110,7 +111,7 @@ async function save() {
   <view class="panel stack water-case">
     <view class="row row--between row--wrap">
       <text class="heading">平台处理</text>
-      <text v-if="current && !error" class="badge">{{ waterCaseStatus[current.status] }}</text>
+      <MobileGlassBadge v-if="current && !error" class="badge" compact :label="waterCaseStatus[current.status]" />
     </view>
     <MobileLoadError v-if="error" class="mobile-stack-item" inline title="平台进度暂未读取" :message="error" @retry="load" />
     <MobileLoadingStatus v-else-if="loading" class="mobile-stack-item" label="正在读取平台处理进度…" />
@@ -201,10 +202,12 @@ async function save() {
           <text class="body">同意将以上内容共享给钓友集平台</text>
         </MobileCheckbox>
         <text v-if="saveError" class="error mobile-stack-item" role="alert">{{ saveError }}</text>
-        <MobileAction class="primary mobile-stack-item" block :disabled="busy || !agreed" @click="save">{{
+      </view>
+      <template #footer>
+        <MobileAction class="primary" block :disabled="busy || !agreed" @click="save">{{
           busy ? '正在提交…' : '确认提交'
         }}</MobileAction>
-      </view>
+      </template>
     </MobileBottomSheet>
     <MobileConfirmDialog
       v-model="withdrawing"

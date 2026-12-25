@@ -1,45 +1,7 @@
-@use '@mobile-core/styles/typography.scss';
-
-// Emit concrete values for aliases as well as their semantic source. Native
-// Vapor does not resolve a custom property's value containing another var().
-$gap-small: 8px;
-$target: 44px;
-
-@mixin text-tokens() {
-  // Note uses a 14px reading scale and a 16px input to avoid focus zoom.
-  --mobile-type-title: 16px;
-  --mobile-type-subtitle: var(--mobile-type-heading);
-  --mobile-type-heading: 15px;
-  --mobile-type-body: 14px;
-  --mobile-type-action: 14px;
-  --mobile-type-nav: 11px;
-  /* #ifdef MP-WEIXIN */
-  --mobile-type-title: calc(8px + 8px * var(--mobile-text-scale, 1));
-  --mobile-type-heading: calc(7px + 8px * var(--mobile-text-scale, 1));
-  --mobile-type-body: calc(4px + 10px * var(--mobile-text-scale, 1));
-  --mobile-type-action: calc(6px + 8px * var(--mobile-text-scale, 1));
-  --mobile-type-nav: calc(5px + 6px * var(--mobile-text-scale, 1));
-  /* #endif */
-  --fishing-title-weight: 600;
-  --fishing-title-size: var(--mobile-type-title);
-  --fishing-heading-size: var(--mobile-type-heading);
-  --fishing-text-size: var(--mobile-type-body);
-  --fishing-input-size: var(--mobile-type-input);
-  --fishing-action-size: var(--mobile-type-action);
-  --mobile-empty-description-width: 210px;
-  /* #ifdef MP-WEIXIN */
-  --mobile-empty-description-width: calc(210px * var(--mobile-text-scale, 1));
-  /* #endif */
-  --fishing-label-size: var(--mobile-type-label);
-  --fishing-caption-size: var(--mobile-type-caption);
-  --fishing-small-size: var(--mobile-type-caption);
-  --fishing-name-size: var(--mobile-type-name);
-  --fishing-nav-size: var(--mobile-type-nav);
-  --fishing-value-size: var(--mobile-type-value);
-}
+@use '@mobile-core/styles/reading.scss' as reading;
 
 @mixin tokens() {
-  @include typography.web-text-inheritance();
+  @include reading.web-page('fishing', var(--mist), var(--ink));
   :root,
   page,
   .fishing-page,
@@ -48,119 +10,24 @@ $target: 44px;
     --lake-rgb: var(--wot-fish-lake-rgb, 15, 107, 91);
     --lake-soft: var(--wot-fish-lake-soft, #e8f1ec);
     --on-lake: var(--wot-fish-on-lake, #ffffff);
-    --mist: var(--wot-fish-mist, #f5f7f5);
+    --mist: var(--wot-fish-mist, #f2f3f7);
     --paper: var(--wot-fish-paper, #ffffff);
-    --inset: var(--wot-fish-inset, #edf2ee);
-    --ink: var(--wot-fish-ink, #182d27);
-    --reed: var(--wot-fish-reed, #53665f);
+    --inset: var(--wot-fish-inset, #eff1f5);
+    --ink: var(--wot-fish-ink, #181b22);
+    --reed: var(--wot-fish-reed, #505764);
     --discussion-name: var(--wot-fish-discussion-name, #526582);
-    --line: var(--wot-fish-line, #dde5e0);
+    --line: var(--wot-fish-line, #d2d6de);
     --float: var(--wot-fish-float, #914c2d);
     --float-soft: var(--wot-fish-float-soft, #faefe7);
     --danger: var(--wot-fish-danger, #b42331);
-    --tms-primary: var(--lake);
-    --tms-primary-strong: var(--lake);
-    --tms-primary-rgb: var(--lake-rgb);
-    --tms-primary-soft: var(--lake-soft);
-    --tms-bg: var(--mist);
-    --tms-surface: var(--paper);
-    --tms-surface-raised: var(--paper);
-    --tms-surface-muted: var(--inset);
-    --tms-surface-soft: var(--inset);
-    --tms-text: var(--ink);
-    --tms-text-strong: var(--ink);
-    --tms-text-secondary: var(--reed);
-    --tms-muted: var(--reed);
-    --tms-line: var(--line);
-    --tms-line-subtle: var(--line);
-    --tms-material-regular: var(--paper);
-    --tms-red-strong: var(--danger);
-    --tms-red-soft: var(--paper);
-    --tms-orange-strong: var(--float);
-    --tms-orange-soft: var(--float-soft);
-    @include typography.tokens();
-    @include text-tokens();
-    --fishing-gap-small: #{$gap-small};
-    --fishing-gap: 10px;
-    --fishing-inset: 12px;
-    --fishing-page-inset: clamp(16px, 4vw, 24px);
-    --fishing-page-start: max(var(--fishing-page-inset), var(--mobile-safe-left, 0px));
-    --fishing-page-end: max(var(--fishing-page-inset), var(--mobile-safe-right, 0px));
-    --fishing-page-top: 6px;
-    --fishing-form-width: 480px;
-    --fishing-card-padding: 12px;
-    --fishing-card-radius: 24px;
-    --fishing-control-radius: 16px;
-    --fishing-target: #{$target};
-    --tms-control-height: max(var(--fishing-target), calc(1.45rem + 16px));
-    --fishing-auth-control-radius: 16px;
-    --tms-control-font-size: var(--fishing-action-size);
-    --tms-control-radius: var(--fishing-control-radius);
-    --mobile-select-options-top: 8px;
-    --mobile-select-option-border-width: 0px;
-    --mobile-workspace-inset: var(--fishing-page-inset);
-    --mobile-workspace-max-width: 600px;
-    /* #ifdef MP-WEIXIN */
-    --mobile-rail-max-width: 480px;
-    --mobile-rail-inset: 12px;
-    --mobile-auth-title-size: calc(10px + 8px * var(--mobile-text-scale, 1));
-    /* #endif */
-    --mobile-workspace-card-radius: var(--fishing-card-radius);
-    --mobile-workspace-card-padding: var(--fishing-card-padding);
-    --mobile-skeleton-avatar-size: 36px;
-    --mobile-skeleton-header-gap: 10px;
-    --mobile-skeleton-header-margin: 2px;
-    --mobile-skeleton-line-height: 10px;
-    --mobile-skeleton-line-gap: #{$gap-small};
-    --mobile-skeleton-fill: var(--inset);
-    --mobile-workspace-canvas: var(--mist);
-    --mobile-workspace-muted: var(--reed);
-    --mobile-workspace-ink: var(--ink);
-    --mobile-workspace-surface: var(--paper);
-    --mobile-workspace-accent: var(--lake);
-    --mobile-workspace-on-accent: var(--on-lake);
-    --mobile-workspace-line: var(--line);
-    --mobile-segmented-background: var(--paper);
-    --mobile-segmented-selection: var(--lake-soft);
-    --mobile-segmented-radius: 24px;
-    --mobile-group-radius: var(--fishing-card-radius);
-    --mobile-action-primary-radius: 24px;
-    --mobile-control-radius: var(--fishing-control-radius);
-    --mobile-directory-active-fill: var(--lake-soft);
-    --mobile-workspace-accent-surface: var(--lake-soft);
-    --mobile-action-link-font-size: var(--fishing-label-size);
-    --mobile-header-background: var(--mist);
-    --mobile-header-title-size: 16px;
-    --mobile-header-content-height: 44px;
-    --mobile-header-min-height: 44px;
-    --mobile-header-icon-size: 18px;
-    /* #ifdef MP-WEIXIN */
-    --mobile-header-title-size: calc(8px + 8px * var(--mobile-text-scale, 1));
-    /* #endif */
-    /* #ifdef H5 */
-    --mobile-header-title-size: clamp(16px, 1rem, 26px);
-    /* #endif */
-    --mobile-header-padding: calc(var(--fishing-page-top) + var(--mobile-safe-top, 0px))
-      var(--fishing-page-end) 4px var(--fishing-page-start);
-    --mobile-header-padding-top: calc(var(--fishing-page-top) + var(--mobile-safe-top, 0px));
-    --mobile-header-padding-right: var(--fishing-page-end);
-    --mobile-header-padding-bottom: 4px;
-    --mobile-header-padding-left: var(--fishing-page-start);
-    /* #ifdef APP && VUE3-VAPOR */
-    --mobile-header-padding-right: var(--mobile-page-inset-right, 16px);
-    --mobile-header-padding-left: var(--mobile-page-inset-left, 16px);
-    /* #endif */
-    --mobile-header-accessory-size: #{$target};
-    --mobile-header-accessory-gap: #{$gap-small};
+    @include reading.tokens('fishing',
+      $canvas: var(--mist), $surface: var(--paper), $subtle: var(--inset),
+      $ink: var(--ink), $muted: var(--reed), $line: var(--line),
+      $accent: var(--lake), $accent-rgb: var(--lake-rgb), $accent-surface: var(--lake-soft),
+      $on-accent: var(--on-lake), $warning: var(--float), $warning-surface: var(--float-soft),
+      $danger: var(--danger));
   }
-  /* #ifdef MP-WEIXIN */
-  // The popup gets the page's text scale inside the native portal.
-  .wd-root-portal .mobile-sheet {
-    @include text-tokens();
-    --tms-control-font-size: var(--fishing-action-size);
-    --mobile-action-link-font-size: var(--fishing-label-size);
-  }
-  /* #endif */
+  @include reading.portals('fishing');
   @media (prefers-color-scheme: dark) {
     :root,
     page,
@@ -170,13 +37,13 @@ $target: 44px;
       --lake-rgb: var(--wot-fish-lake-rgb, 121, 206, 184);
       --lake-soft: var(--wot-fish-lake-soft, #233c32);
       --on-lake: var(--wot-fish-on-lake, #10221b);
-      --mist: var(--wot-fish-mist, #111c19);
-      --paper: var(--wot-fish-paper, #1a2822);
-      --inset: var(--wot-fish-inset, #24362d);
-      --ink: var(--wot-fish-ink, #eaf2ee);
-      --reed: var(--wot-fish-reed, #a4b6ae);
+      --mist: var(--wot-fish-mist, #101114);
+      --paper: var(--wot-fish-paper, #1c1d22);
+      --inset: var(--wot-fish-inset, #2b2d34);
+      --ink: var(--wot-fish-ink, #f6f7fa);
+      --reed: var(--wot-fish-reed, #c4c7d0);
       --discussion-name: var(--wot-fish-discussion-name, #acc4ed);
-      --line: var(--wot-fish-line, #34483f);
+      --line: var(--wot-fish-line, #494c55);
       --float: var(--wot-fish-float, #e7ae8d);
       --float-soft: var(--wot-fish-float-soft, #3a2d25);
       --danger: var(--wot-fish-danger, #ffadb5);

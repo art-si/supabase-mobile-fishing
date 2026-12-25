@@ -4,6 +4,7 @@ import ContentReportAction from './ContentReportAction.vue'
 import ContentReviewStatus from './ContentReviewStatus.vue'
 import { commentAccess, discussionPage, publishComment, removeComment, type CommentAccess, type DiscussionItem } from '@/services/discussion'
 import { ApiError } from '@/services/http'
+import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
@@ -54,6 +55,10 @@ const emojiTrigger = `${field}-emoji`
 const items = ref<DiscussionItem[]>([])
 const next = ref<string | null>(null)
 const total = ref<number>()
+const discussionTabs = computed(() => [
+  { value: 'comments', label: total.value == null ? '评论' : '评论 ' + total.value },
+  { value: 'likes', label: '点赞 ' + (props.likes || 0) }
+])
 const isPost = computed(() => props.target.startsWith('post:'))
 const access = ref<CommentAccess>()
 const enabled = computed(() => access.value?.write && !(props.privatePost && access.value.review))
@@ -388,16 +393,9 @@ async function remove() {
     :refreshable="open && (!likesTab || !!likes) && !editing && !busy && (!loading || refreshing) && !uploader?.choosing" :refreshing="refreshing"
     :refresh-style="theme.dark ? 'white' : 'black'" @refresh="refreshComments">
     <template #heading>
-      <view class="discussion-tabs">
-        <MobileAction class="discussion-tab" :class="{ 'discussion-tab--active': !likesTab }"
-          :aria-pressed="!likesTab" @click="switchTab(false)">
-          <text class="discussion-tab__label" :class="{ 'discussion-tab__label--active': !likesTab }">评论</text><text v-if="total != null" class="discussion-tab__count">{{ total }}</text>
-        </MobileAction>
-        <MobileAction class="discussion-tab" :class="{ 'discussion-tab--active': likesTab }"
-          :aria-pressed="likesTab" @click="switchTab(true)">
-          <text class="discussion-tab__label" :class="{ 'discussion-tab__label--active': likesTab }">点赞</text><text class="discussion-tab__count">{{ likes || 0 }}</text>
-        </MobileAction>
-      </view>
+      <MobileSegmented class="discussion-tabs" label="互动类型" single-row :disabled="busy"
+        :model-value="likesTab ? 'likes' : 'comments'" :options="discussionTabs"
+        @update:model-value="switchTab($event === 'likes')" />
     </template>
     <view v-if="likesTab" class="discussion-list">
       <DiscussionLikes v-if="likes" ref="likesList" :target="target" :count="likes" />
@@ -440,7 +438,7 @@ async function remove() {
           <ContentReviewStatus v-if="isPost && row.item.author && !isPublished(row.item.status)" :id="row.item.id"
             type="comment" :status="row.item.status" :owner="row.item.author.id" />
         </DiscussionComment>
-        <MobileAction v-if="row.more" class="discussion-expand" @click="toggleThread(row.root)">
+        <MobileAction v-if="row.more" class="discussion-expand" glass-material="clear" :aria-expanded="expanded.includes(row.root)" @click="toggleThread(row.root)">
           <text>{{ expanded.includes(row.root) ? '收起回复' : '展开其余 ' + row.more + ' 条回复' }}</text>
         </MobileAction>
       </view>
@@ -502,12 +500,12 @@ async function remove() {
 </template>
 
 <style scoped>
-.discussion-tabs { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; }
-.discussion-tab__label { color: var(--reed); font-size: var(--fishing-name-size); font-weight: 500; }
-.discussion-tab__label--active { color: var(--lake); font-weight: 600; }
+.discussion-tabs { flex: 1; min-width: 0; }
 .discussion-management { color: var(--reed); font-size: var(--fishing-label-size); }
-.discussion-tab__count { color: var(--reed); font-size: var(--fishing-label-size); font-weight: 500; margin-left: 5px; font-variant-numeric: tabular-nums; }
 .discussion-list { padding: 0 16px 12px; min-width: 0; }
+/* #ifdef H5 */
+.discussion-list { padding-inline: var(--sheet-left, 16px) var(--sheet-right, 16px); }
+/* #endif */
 .discussion-list__context { display: flex; flex-direction: row; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .discussion-list__order { flex: none; margin-left: 12px; }
 .discussion-list__message { display: block; margin-top: 12px; }

@@ -1,4 +1,4 @@
 {
-  "light": { "canvas": "#F5F7F5", "navText": "black", "refreshText": "dark" },
-  "dark": { "canvas": "#111C19", "navText": "white", "refreshText": "light" }
+  "light": { "canvas": "#F2F3F7", "navText": "black", "refreshText": "dark" },
+  "dark": { "canvas": "#101114", "navText": "white", "refreshText": "light" }
 }

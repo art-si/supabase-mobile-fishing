@@ -159,8 +159,8 @@ const action = computed(() => {
 .location-gate__content { align-self: center; padding: var(--fishing-card-padding, 16px); }
 .location-gate__heading, .location-gate__links { gap: 0; }
 .location-gate__icon, .location-gate__link { margin-right: 10px; }
-.location-gate__title { color: var(--ink, #182d27); font-size: var(--mobile-type-title, 17px); font-weight: 600; line-height: 1.3; }
-.location-gate__message { margin-top: 8px; color: var(--ink, #182d27); font-size: var(--mobile-type-body, 15px); line-height: 1.55; }
+.location-gate__title { color: var(--ink, #181B22); font-size: var(--mobile-type-title, 17px); font-weight: 600; line-height: 1.3; }
+.location-gate__message { margin-top: 8px; color: var(--ink, #181B22); font-size: var(--mobile-type-body, 15px); line-height: 1.55; }
 .location-gate__boundary { margin-top: 8px; font-size: var(--mobile-type-body, 15px); }
 .location-gate__primary, .location-gate__links, .location-gate__exit-hint, .location-gate__leave { margin-top: 12px; }
 .location-gate__primary-label { color: var(--on-lake, #ffffff); font-size: var(--mobile-type-action, 15px); font-weight: 650; }

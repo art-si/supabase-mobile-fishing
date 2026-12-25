@@ -3,9 +3,9 @@ html {
 }
 .fishing-boot {
   --lake: #0f6b5b;
-  --mist: #f5f7f5;
-  --ink: #182d27;
-  --reed: #53665f;
+  --mist: #F2F3F7;
+  --ink: #181B22;
+  --reed: #505764;
   --on-lake: #fff;
   box-sizing: border-box;
   position: fixed;
@@ -81,9 +81,9 @@ html {
 @media (prefers-color-scheme: dark) {
   .fishing-boot {
     --lake: #79ceb8;
-    --mist: #111c19;
-    --ink: #eaf2ee;
-    --reed: #a4b6ae;
+    --mist: #101114;
+    --ink: #F6F7FA;
+    --reed: #C4C7D0;
     --on-lake: #10221b;
   }
 }

@@ -4,10 +4,17 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import FishingPrimaryNav from '@/components/FishingPrimaryNav.vue'
+// #ifdef H5
+import { provide } from 'vue'
+import { mobileFieldFocusReporter } from '@mobile-core/field-context'
+import { useEditingViewport } from '@mobile-core/visible-viewport'
+// #endif
 import { returnToHomeTab } from '@/services/primary-navigation'
 import FishingPhotos from '@/components/FishingPhotos.vue'
 import ReportChannels from './ReportChannels.vue'
+import MobileGlassAccordion from '@mobile-core/components/MobileGlassAccordion.vue'
 import ReportRegionFields from '@/components/ReportRegionFields.vue'
+import MobileGlassDisclosure from '@mobile-core/components/MobileGlassDisclosure.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileActionPair from '@mobile-core/components/MobileActionPair.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
@@ -60,7 +67,15 @@ const auth = useAuthStore(),
   report = ref<WaterReport | null>(null),
   id = ref('')
 const tab = ref('publish')
-const safetyOpen = ref(false), publicDirectoryOpen = ref(false)
+const safetyPanel = ref(''), publicDirectoryOpen = ref(false)
+const safetyDisclosure = [{
+  id: 'safety',
+  title: '保持距离，遇险先报警',
+  icon: 'shield',
+  iconColor: 'var(--float)',
+  tone: 'warning' as const,
+  content: '请保持安全距离，避免上前阻拦或与人争执。遇到人身危险请先报警。只记录亲眼所见，由主管部门核实。'
+}]
 const editing = ref<WaterReport | null>(null)
 const recordsVersion = ref(0)
 const records = ref<InstanceType<typeof ReportRecords>>()
@@ -129,6 +144,12 @@ const coordinatesText = computed(() => {
 const observedDate=computed({get:()=>draft.value.observed_local.slice(0,10),set:value=>{draft.value.observed_local=value+' '+observedTime.value}})
 const observedTime=computed({get:()=>draft.value.observed_local.slice(11,16),set:value=>{draft.value.observed_local=observedDate.value+' '+value}})
 const tabbed = ref(false)
+const keyboardOpen = ref(false)
+// #ifdef H5
+const fieldFocused = ref(false)
+provide(mobileFieldFocusReporter, focused => { fieldFocused.value = focused })
+useEditingViewport(() => tabbed.value && fieldFocused.value, height => { keyboardOpen.value = height > 0 })
+// #endif
 // Public directory filters never restore or expose an account's private report draft.
 const publicRegion = ref({ province: '', city: '', district: '' })
 const active = ref(false)
@@ -523,14 +544,8 @@ function copyMaterial() {
   <FishingShell :title="tabbed ? '举报' : '线索上报'" :tabbed="tabbed" :back="!tabbed">
     <view class="fishing-content stack">
       <MobileSegmented :model-value="tab" :options="tabs" label="线索上报页面" :disabled="busy || recordsBusy || uploader?.uploading || uploader?.choosing" @update:model-value="selectTab" />
-      <view v-if="tab === 'publish'" class="notice report-notice report-notice--safety mobile-stack-item" role="note" aria-label="现场安全提醒">
-        <MobileAction class="report-safety__toggle" variant="row" block aria-controls="report-safety-details"
-          :aria-expanded="safetyOpen" @click="safetyOpen = !safetyOpen">
-          <MobileIcon class="report-notice__icon" name="shield" size="1.125rem" color="var(--float)" />
-          <text id="report-safety-title" class="report-notice__title">保持距离，遇险先报警</text>
-          <text class="caption">{{ safetyOpen ? '收起' : '详情' }}</text>
-        </MobileAction>
-        <text v-if="safetyOpen" id="report-safety-details" class="report-notice__body">请保持安全距离，避免上前阻拦或与人争执。遇到人身危险请先报警。只记录亲眼所见，由主管部门核实。</text>
+      <view v-if="tab === 'publish'" class="mobile-stack-item" role="note" aria-label="现场安全提醒">
+        <MobileGlassAccordion v-model="safetyPanel" :items="safetyDisclosure" tiles />
       </view>
       <text v-if="storageNotice" class="notice mobile-stack-item" role="status">{{ storageNotice }}</text>
       <view v-if="tab==='records' && id && !report && available" class="stack mobile-stack-item">
@@ -573,7 +588,7 @@ function copyMaterial() {
           <text class="name mobile-stack-item">{{
             optionLabel('waterReportCategory', report!.category)
           }}</text>
-          <text class="caption mobile-stack-item"
+          <text class="muted mobile-stack-item"
             >{{ localReportTime(new Date(report.observed_at)) }} · {{ regionLabel(submissionReport || report) }}</text
           >
           <text class="body mobile-stack-item">{{ report.location_label }}</text>
@@ -614,13 +629,12 @@ function copyMaterial() {
         <view class="panel stack mobile-stack-item">
           <view v-if="!editing" class="stack stack--tight">
             <text class="heading">整理私密材料</text>
-            <text class="caption mobile-stack-item--tight">仅自己可见。保存不会向主管部门提交。</text>
+            <text class="muted mobile-stack-item--tight">仅自己可见。保存不会向主管部门提交。</text>
           </view>
           <view id="report-kind-group" :class="{ 'mobile-stack-item': !editing }">
-            <MobileField field="report-kind" label="疑似问题" :error="errors.category" required>
+            <MobileField no-bottom-space field="report-kind" label="疑似问题" :error="errors.category" required>
               <MobileSelect
                 v-model="draft.category"
-                :clearable="false"
                 field="report-kind"
                 label="疑似问题"
                 placeholder="选择疑似问题"
@@ -643,7 +657,7 @@ function copyMaterial() {
             />
           </view>
           <view id="report-place-group" class="mobile-stack-item">
-            <MobileField
+            <MobileField no-bottom-space
               v-model="draft.location_label"
               field="report-place"
               label="具体水域与位置"
@@ -655,18 +669,18 @@ function copyMaterial() {
             />
           </view>
           <view id="report-map-group" class="stack stack--tight mobile-stack-item">
-            <text v-if="(!coordinatesText && locating) || locationMessage" class="caption" role="status">{{ locating && !coordinatesText ? '正在获取当前位置…' : locationMessage }}</text>
-            <MobileAction class="secondary" block :disabled="busy" @click="selectLocation">水域地图选点</MobileAction>
-            <text v-if="coordinatesText" class="caption mobile-stack-item--tight" role="status">已选位置：{{ coordinatesText }}</text>
+            <text v-if="(!coordinatesText && locating) || locationMessage" class="muted" role="status">{{ locating && !coordinatesText ? '正在获取当前位置…' : locationMessage }}</text>
+            <MobileAction class="primary mobile-primary-action" tone="primary" block :disabled="busy" @click="selectLocation">水域地图选点</MobileAction>
+            <text v-if="coordinatesText" class="muted mobile-stack-item--tight" role="status">已选位置：{{ coordinatesText }}</text>
             <text v-else-if="errors.location" class="error mobile-stack-item--tight" role="alert">{{ errors.location }}</text>
           </view>
           <view id="report-time-group" class="mobile-stack-item">
-            <MobileDateTimeField v-model:date="observedDate" v-model:time="observedTime"
+            <MobileDateTimeField no-bottom-space v-model:date="observedDate" v-model:time="observedTime"
               field="report-time" label="事发时间" :error="errors.observed_local"
               :disabled="busy" :clearable="false" disable-future required />
           </view>
           <view id="report-description-group" class="mobile-stack-item">
-            <MobileField
+            <MobileField no-bottom-space
               v-model="draft.description"
               field="report-description"
               label="现场情况"
@@ -681,15 +695,15 @@ function copyMaterial() {
           </view>
         </view>
         <view id="report-media-group" class="panel stack mobile-stack-item" tabindex="-1">
-          <view class="section-head"><text class="name">现场图片 / 视频</text><text class="caption media-count">{{ photos.length }} / 6</text></view>
+          <view class="section-head"><text class="name">现场图片 / 视频</text><text class="muted media-count">{{ photos.length }} / 6</text></view>
           <view class="mobile-stack-item">
             <MobileMediaUploader ref="uploader" v-model="photos" :scope="auth.context" :active="active" :accept="['image','video']" :limit="6" :max-image-bytes="8*1024*1024" :max-video-bytes="20*1024*1024" :upload-image="uploadPhoto" :upload-video="uploadVideo" :error-text="errorText" :recovery="photoUploadRecovery" :disabled="busy" upload-label="添加图片 / 视频" @change="syncMedia" />
           </view>
           <text v-if="errors.media" class="error mobile-stack-item" role="alert">{{ errors.media }}</text>
-          <text class="caption mobile-stack-item">最多 6 项，图片每张 8 MB，视频每段 20 MB。</text>
+          <text class="muted mobile-stack-item">最多 6 项，图片每张 8 MB，视频每段 20 MB。</text>
         </view>
         <view class="stack stack--tight mobile-stack-item">
-          <MobileAction class="primary" block aria-haspopup="dialog" aria-describedby="report-submit-help" :aria-busy="saving" :disabled="busy || uploader?.uploading || uploader?.choosing || editConflict" @click="save">{{
+          <MobileAction class="primary" tone="primary" block aria-haspopup="dialog" aria-describedby="report-submit-help" :aria-busy="saving" :disabled="busy || uploader?.uploading || uploader?.choosing || editConflict" @click="save">{{
             saving ? '正在保存材料…' : '保存材料'
           }}</MobileAction>
           <text v-if="saveError" class="error mobile-stack-item--tight" role="alert">{{ saveError }}</text>
@@ -702,7 +716,7 @@ function copyMaterial() {
           </view>
         </view>
       </template>
-      <view v-else-if="tab==='publish' && !available" class="stack mobile-stack-item">
+      <view v-else-if="tab==='publish' && !available" class="stack mobile-stack-item report-guide">
         <view class="panel stack">
           <view class="report-choice">
             <view class="fishing-menu__icon"><MobileIcon name="organization" :size="19" tone="accent" /></view>
@@ -711,11 +725,9 @@ function copyMaterial() {
               <text class="muted">按事发地查询，无需登录。</text>
             </view>
           </view>
-          <MobileAction class="primary mobile-stack-item" block aria-controls="report-public-directory"
-            :aria-expanded="publicDirectoryOpen" @click="publicDirectoryOpen = !publicDirectoryOpen">{{ publicDirectoryOpen ? '收起举报渠道' : '查看举报渠道' }}</MobileAction>
         </view>
-        <view v-if="publicDirectoryOpen" id="report-public-directory" class="stack mobile-stack-item">
-          <view class="panel">
+        <MobileGlassDisclosure v-model="publicDirectoryOpen" title="查看举报渠道" class="mobile-stack-item">
+          <view v-if="publicDirectoryOpen" id="report-public-directory" class="stack">
             <ReportRegionFields
               v-model:province="publicRegion.province"
               v-model:city="publicRegion.city"
@@ -724,13 +736,13 @@ function copyMaterial() {
               hint="选择事发地，优先显示当地官方渠道。"
               @located="rememberCurrentLocation"
             />
+            <ReportChannels class="mobile-stack-item"
+              :province="publicRegion.province"
+              :city="publicRegion.city"
+              :district="publicRegion.district"
+            />
           </view>
-          <ReportChannels class="mobile-stack-item"
-            :province="publicRegion.province"
-            :city="publicRegion.city"
-            :district="publicRegion.district"
-          />
-        </view>
+        </MobileGlassDisclosure>
         <view class="panel stack mobile-stack-item">
           <view class="report-choice">
             <view class="fishing-menu__icon"><MobileIcon name="lock" :size="19" tone="accent" /></view>
@@ -752,11 +764,14 @@ function copyMaterial() {
       :destructive="false"
       @confirm="copyMaterial"
     />
-    <FishingPrimaryNav v-if="tabbed" active="reports" @navigate="returnToHomeTab" />
+    <FishingPrimaryNav v-if="tabbed && !keyboardOpen" active="reports" @navigate="returnToHomeTab" />
   </FishingShell>
 </template>
 
 <style scoped>
+/* #ifdef APP-HARMONY */
+.report-guide { overflow: visible; }
+/* #endif */
 .report-choice {
   display: flex;
   flex-direction: row;
@@ -776,22 +791,6 @@ function copyMaterial() {
   font-size: var(--fishing-action-size);
   line-height: 1.55;
 }
-.report-notice--safety {
-  flex-direction: column;
-  align-items: stretch;
-  padding: 0 12px;
-  background: var(--float-soft);
-}
-.report-safety__toggle.mobile-action {
-  padding: 2px 0;
-}
-.report-safety__toggle .report-notice__title {
-  flex: 1;
-  min-width: 0;
-  margin: 0 8px;
-  text-align: left;
-}
-.report-notice--safety .report-notice__body { padding-bottom: 12px; }
 .report-notice__copy {
   display: flex;
   flex-direction: column;

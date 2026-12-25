@@ -1,4 +1,4 @@
-import { cors, json } from '../_shared/http.ts'
+import { cors, failure, json } from '../_shared/http.ts'
 import { normalizeAmapWeather, validAdcode } from '../_shared/weather.ts'
 import { naturalPlaceType, waterPlace, type WaterPlace } from '../_shared/water-places.ts'
 import type { MapPoint, WaterHit } from '../_shared/water-geometry.ts'
@@ -188,10 +188,10 @@ function base64(bytes: Uint8Array) {
 export function createMapHandler(deps: Dependencies) {
   return async (request: Request) => {
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors })
-    if (request.method !== 'POST') return json({ error: 'METHOD_NOT_ALLOWED' }, 405)
+    if (request.method !== 'POST') return failure('METHOD_NOT_ALLOWED', 405)
     try {
       const caller = await deps.authenticate(request)
-      if (!caller) return json({ error: 'NOT_AUTHENTICATED' }, 401)
+      if (!caller) return failure('NOT_AUTHENTICATED', 401)
       const data = await input(request)
       if (data.action === 'shoreline') {
         await deps.reserve(caller)
@@ -383,8 +383,8 @@ export function createMapHandler(deps: Dependencies) {
         ...(data.action === 'preview' && data.viewport ? { density: data.density ?? 1 } : {})
       })
     } catch (error) {
-      if (error instanceof MapError) return json({ error: error.code }, error.status)
-      return json({ error: 'MAP_PROVIDER_FAILED' }, 502)
+      if (error instanceof MapError) return failure(error.code, error.status)
+      return failure('MAP_PROVIDER_FAILED', 502)
     }
   }
 }

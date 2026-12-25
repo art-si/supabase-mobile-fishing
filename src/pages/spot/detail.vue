@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MobileGlassBadge from '@mobile-core/components/MobileGlassBadge.vue'
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { optionLabel } from '@/services/dictionaries'
 
 import { computed, ref, watch } from 'vue'
@@ -121,7 +123,7 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
     } finally {
       if (auth.context === scope) await load()
     }
-    if (resumed && auth.context === scope) uni.showToast({ title: '已收藏', icon: 'none' })
+    if (resumed && auth.context === scope) showMobileNotice({ title: '已收藏', icon: 'none' })
   })
 }
 </script>
@@ -149,13 +151,13 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
           <view class="stack stack--tight spot-summary__facts" :class="{ 'spot-summary__facts--prohibited': prohibited }">
             <text class="heading spot-summary__title" role="heading" aria-level="2">{{ data.name }}</text>
             <view class="row row--wrap spot-summary__meta mobile-stack-item--tight">
-              <text v-if="data.water_type" class="badge spot-summary__badge">{{ optionLabel('waterType', data.water_type) }}</text>
+              <MobileGlassBadge v-if="data.water_type" class="badge spot-summary__badge" compact :label="optionLabel('waterType', data.water_type)" />
               <text v-if="data.fee_note && data.fee_note !== '未核实'" class="spot-summary__fee">{{ optionLabel('spotFee', data.fee_note) }}</text>
               <text v-if="data.city && data.precision !== 'area'" class="caption spot-summary__city">{{ data.city }}</text>
               <text v-if="community?.status === 'open'" class="caption">钓友反馈可钓</text>
               <text v-else-if="!community?.status && data.fishing_status === 'allowed'" class="caption">记录标为{{ optionLabel('fishingStatus', 'allowed') }}</text>
             </view>
-            <text v-if="community?.status === 'unavailable'" class="badge badge--warm mobile-stack-item--tight">钓友反馈点位已失效</text>
+            <MobileGlassBadge v-if="community?.status === 'unavailable'" class="badge mobile-stack-item--tight" compact warm label="钓友反馈点位已失效" />
             <SpotStatusStamp v-if="prohibited" class="spot-summary__stamp" prohibited />
           </view>
           <view v-if="data.precision !== 'hidden'" class="spot-summary__place mobile-stack-item">

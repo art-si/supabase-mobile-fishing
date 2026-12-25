@@ -1,3 +1,4 @@
+import * as signature from '../src/_mobile-core/media-signature'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -16,7 +17,7 @@ function harness(globals: Record<string, unknown> = {}) {
   const exports: any = {}
   runInNewContext(source, {
     exports,
-    require(id: string) { assert.equal(id, './native-media-file'); return nativeMediaFile },
+    require(id: string) { if (id === './media-signature') return signature; assert.equal(id, './native-media-file'); return nativeMediaFile },
     Error,
     Uint8Array,
     DataView,

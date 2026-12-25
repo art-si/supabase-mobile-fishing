@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MobileGlassBadge from '@mobile-core/components/MobileGlassBadge.vue'
+import MobileGlassCardLight from '@mobile-core/components/MobileGlassCardLight.vue'
 import { optionLabel } from '@/services/dictionaries'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
@@ -7,7 +9,6 @@ import { computed, ref, watch } from 'vue'
 import { onHide } from '@dcloudio/uni-app'
 import { useLongPressAction } from '@mobile-core/long-press-action'
 import MobileAvatar from '@mobile-core/components/MobileAvatar.vue'
-import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import CommentsSheet from './CommentsSheet.vue'
 import DiscussionActions from './DiscussionActions.vue'
@@ -67,6 +68,7 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
 <template>
   <view ref="card" class="panel post-card" :class="{ 'mobile-list-card': !full }"
     @longpress="longPress.hold" @touchend="longPress.release" @touchcancel="longPress.release">
+    <MobileGlassCardLight />
     <view class="row post-card__header" :class="{ 'post-card__header--textless': showDetailLink }">
       <MobileAction class="post-card__byline"
         :class="{ 'post-card__byline--textless': showDetailLink }"
@@ -98,7 +100,7 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
         <text class="post-card__kind">{{ kindLabel }}</text>
         <MobileIcon name="chevron" :size="14" color="var(--lake)" />
       </MobileAction>
-      <text v-else class="badge">{{ kindLabel }}</text>
+      <MobileGlassBadge v-else class="badge" compact :label="kindLabel" />
     </view>
     <text v-if="full && post.title.trim()" class="heading post-card__headline post-card__headline--full post-card__section" role="heading" aria-level="2">{{ post.title }}</text>
     <text v-if="full && post.body.trim()" class="body post-card__section">{{ post.body }}</text>
@@ -112,16 +114,9 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
       <text v-if="post.title.trim()" class="heading post-card__headline">{{ post.title }}</text>
       <text v-if="post.body.trim()" class="body post-card__summary" :class="{ 'post-card__summary--titled': !!post.title.trim() }" :max-lines="3">{{ post.body }}</text>
     </MobileAction>
-    <MobileSkeleton
-      v-if="mediaPending && post.media.length"
-      class="post-card__section"
-      bare
-      row="text"
-      :row-height="112"
-      label="正在加载鱼情附件"
-    />
     <FishingPhotos
-      v-else-if="post.media.length"
+      v-if="post.media.length"
+      :pending="mediaPending"
       class="post-card__section"
       :media="post.media"
       :label="`${postCaption(post)}的附件`"
@@ -139,7 +134,7 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
       :count="post.count"
       :length="post.length_cm"
     />
-    <text v-if="post.kind === 'experience' && post.topic" class="badge post-card__section">{{ optionLabel('experienceTopic', post.topic) }}</text>
+    <MobileGlassBadge v-if="post.kind === 'experience' && post.topic" class="badge post-card__section" compact :label="optionLabel('experienceTopic', post.topic)" />
     <view v-if="post.location_label" class="post-card__section post-card__place">
       <text v-if="inlineMethod" class="post-card__method">钓法：{{ optionLabel('fishingMethod', post.method) }}</text>
       <view class="post-card__place-link">
@@ -151,10 +146,8 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
       </view>
     </view>
     <view v-if="post.audience !== 'public' || reviewLabel" class="row row--wrap post-card__section">
-      <text v-if="post.audience !== 'public'" class="badge">{{
-        optionLabel('audience', post.audience)
-      }}</text>
-      <text v-if="reviewLabel" class="badge badge--warm">{{ reviewLabel }}</text>
+      <MobileGlassBadge v-if="post.audience !== 'public'" class="badge" compact :label="optionLabel('audience', post.audience)" />
+      <MobileGlassBadge v-if="reviewLabel" class="badge" compact warm :label="reviewLabel" />
     </view>
     <DiscussionActions v-if="isPublished(post.status)" class="post-card__section" :class="{ 'mobile-list-card__actions': !full }"
       :title="postCaption(post)" :likes="post.like_count" :comments="commentCount ?? post.comment_count"
@@ -183,6 +176,13 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
 .post-card__header {
   align-items: center;
 }
+/* #ifdef H5 */
+.post-card__identity .name,
+.post-card__headline.heading {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* #endif */
 .post-card__headline.heading {
   font-size: var(--fishing-title-size, 17px);
   line-height: 1.45;

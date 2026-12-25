@@ -23,11 +23,13 @@ test('upload ticket forwards verified user identity and reserves before allowing
 })
 test('only an explicit quota rejection is reported as upload rate limiting', async () => {
   const quota = await reserveUploadTicket('https://project.invalid', 'key', 'token', async () =>
-    Response.json({ code: 'P0001', message: 'RATE_LIMIT' }, { status: 400 })
+    Response.json({ code: 'RATE_LIMIT', message: 'quota text changed' }, { status: 400 })
   )
   assert.equal(quota?.status, 429)
-  assert.deepEqual(await quota?.json(), { error: 'UPLOAD_RATE_LIMIT' })
+  assert.deepEqual(await quota?.json(), { code: 'UPLOAD_RATE_LIMIT', error: 'UPLOAD_RATE_LIMIT' })
   for (const reply of [
+    Response.json({ code: 'P0001', message: 'RATE_LIMIT' }, { status: 400 }),
+    Response.json({ message: 'RATE_LIMIT' }, { status: 400 }),
     Response.json({ code: '42702', message: 'private SQL detail' }, { status: 400 }),
     new Response('upstream failed', { status: 502 }),
     new Response('gateway quota, not a user quota', { status: 429 })
@@ -39,7 +41,7 @@ test('only an explicit quota rejection is reported as upload rate limiting', asy
       async () => reply
     )
     assert.equal(result?.status, 503)
-    assert.deepEqual(await result?.json(), { error: 'UPLOAD_UNAVAILABLE' })
+    assert.deepEqual(await result?.json(), { code: 'UPLOAD_UNAVAILABLE', error: 'UPLOAD_UNAVAILABLE' })
   }
 })
 test('invalid identity and transport failure remain fail-closed', async () => {
@@ -56,5 +58,5 @@ test('invalid identity and transport failure remain fail-closed', async () => {
     throw new Error('private token must not leak')
   })
   assert.equal(reply?.status, 503)
-  assert.deepEqual(await reply?.json(), { error: 'UPLOAD_UNAVAILABLE' })
+  assert.deepEqual(await reply?.json(), { code: 'UPLOAD_UNAVAILABLE', error: 'UPLOAD_UNAVAILABLE' })
 })

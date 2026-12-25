@@ -6,7 +6,7 @@ useNativeIconFont()
 import { onUnmounted, watch } from 'vue'
 import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
 import { useAuthStore } from '@/stores/auth'
-import { resumeSession, watchExternalSessions } from '@/services/session'
+import { resumeSession, sessionScope, watchExternalSessions } from '@/services/session'
 import { useAppearanceStore, watchSystemAppearance } from '@/stores/appearance'
 import { appForeground, setAppForeground } from '@/services/app-activity'
 import { checkEntryLocation, disposeEntryLocation, startEntryLocation, suspendEntryLocation } from '@/services/entry-location'
@@ -33,6 +33,8 @@ watch(entryPrivacyReady, approved => {
   startApprovedServices()
   if (appForeground.value) { void resumeSession(); void checkEntryLocation() }
 }, { flush: 'sync' })
+// A point and an in-flight request belong to the current in-memory session.
+watch(sessionScope, suspendEntryLocation, { flush: 'sync' })
 onLaunch(() => {
   launched = true
   startEntryLocation()
@@ -85,6 +87,10 @@ onUnmounted(() => {
 }
 // Independent checkouts may still be using the older pinned Pro package.
 @if meta.mixin-exists('list-card-density', 'workspace') {
-  @include workspace.list-card-density(10px, 8px);
+  @include workspace.list-card-density(var(--fishing-card-padding, 14px), 8px);
+}
+
+@if meta.mixin-exists('glass-panels', 'workspace') {
+  @include workspace.glass-panels('fishing', '.panel');
 }
 </style>

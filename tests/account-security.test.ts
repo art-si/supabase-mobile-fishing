@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { authSessionFromResponse, smsLoginUnavailable } from '../src/domain/auth-errors'
 import { passwordIssue, maskPhone, normalizeEmail, normalizeLoginIdentifier } from '../src/domain/account-security'
-import { normalizePhone } from '../src/domain/rules'
+import { normalizePhone, normalizeSmsCode } from '../src/domain/rules'
 
 const A = '11111111-1111-4111-8111-111111111111',
   B = '22222222-2222-4222-8222-222222222222'
@@ -62,7 +62,7 @@ function harness(
       },
       sessionRequest: handler
     },
-    '@/domain/rules': { normalizePhone },
+    '@/domain/rules': { normalizePhone, normalizeSmsCode },
     '@/domain/auth-errors': { authSessionFromResponse, smsLoginUnavailable },
     '@/domain/account-security': { passwordIssue, normalizeEmail, normalizeLoginIdentifier },
     '@/config': { config: flags },

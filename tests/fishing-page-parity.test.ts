@@ -51,6 +51,28 @@ test('WeChat renders the four tabs with the two branded layers inside the tab lo
     ['feed', 'spots', 'reports', 'mine'])
 })
 
+test('fishing uses the same bottom dock and caps all three square icons in every renderer', () => {
+  for (const target of Object.values(targets)) {
+    const nav = platformSfc(read('components/FishingPrimaryNav.vue'), target)
+    assert.match(nav, /<MobileBottomNav\b/)
+    assert.match(nav, /const iconSize = 20\b/)
+    assert.deepEqual([...nav.matchAll(/icon: '([^']+)', iconSize }/g)].map(match => match[1]),
+      ['location', 'shield', 'user'])
+  }
+})
+
+test('common disclosures, status filters and comment tabs stay on Pro controls', () => {
+  for (const file of ['pages/post/compose.vue', 'components/PostLocationPicker.vue',
+    'components/ZoneFeedback.vue', 'pages/map/marks.vue', 'pages/water-report/ReportChannelDisclosure.vue']) {
+    assert.match(read(file), /<MobileGlassDisclosure\b/, file)
+  }
+  for (const file of ['pages/login/index.vue', 'pages/map/marks.vue', 'components/CommentsSheet.vue']) {
+    for (const target of Object.values(targets)) {
+      assert.match(platformSfc(read(file), target), /<MobileSegmented\b/, file)
+    }
+  }
+})
+
 test('a dismissed explanation cannot focus a reopened sheet or leave a keyboard inset', async () => {
   const open = ref(true)
   const { keyboardHeight, focus, focusExplanation, reportKeyboard } = useReportExplanation(open)

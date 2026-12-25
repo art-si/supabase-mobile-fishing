@@ -109,7 +109,7 @@ try {
     await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' })
     await setH5TextScale(page, font)
     // A viewport change is allowed to invalidate the target; reopen explicitly, never auto-fetch.
-    if (await button('查看天气').count()) await button('查看天气').click()
+    if (await button('查看天气').getAttribute('aria-expanded') === 'false') await button('查看天气').click()
     await weather.locator('.weather-temperature').waitFor()
     await weather.scrollIntoViewIfNeeded()
     await page.screenshot({ path: resolve(output, `${name}-visible.png`) })

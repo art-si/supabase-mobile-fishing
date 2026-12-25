@@ -102,8 +102,9 @@ function harness(options: HarnessOptions = {}) {
         saved.push(value)
         scope.value++
       },
-      assertSession(started: number) {
+      assertSession(started: number, active?: () => boolean) {
         if (started !== scope.value) throw new ApiError('账号状态已变化', 409, 'SESSION_CHANGED')
+        if (active && !active()) throw new ApiError('已取消登录', 0, 'AUTH_CANCELLED')
       }
     },
     '@capacitor/core': {

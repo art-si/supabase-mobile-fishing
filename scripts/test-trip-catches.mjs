@@ -207,18 +207,17 @@ try {
   await go(page, '/pages/mine/library?type=trips')
   // The preceding flow already ended on this URL; reload explicitly to read the new fixture.
   await page.reload()
-  await button(page, '查看全部 4 条渔获').waitFor()
-  check(
-    (await page.locator('.trip-catch-list__row').count()) === 3,
-    'Contract long catch list starts with three rows'
-  )
-  await button(page, '查看全部 4 条渔获').click()
-  check(
-    (await page.locator('.trip-catch-list__row').count()) === 4,
-    'Contract catch list expands to show every saved entry'
-  )
+  const catches = page.getByText('多条明细界面验收（隔离样例）', { exact: true }).locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," trip-card ")][1]')
+  const disclosure = catches.getByRole('button', { name: /查看全部渔获/ })
+  await disclosure.waitFor()
+  const visibleCatches = catches.locator('.trip-catch-list__row:not([inert] *)')
+  check((await visibleCatches.count()) === 3, 'Contract long catch list starts with three rows')
+  await disclosure.click()
+  await catches.locator('[data-glass-accordion-panel]:not([inert])').waitFor()
+  check((await visibleCatches.count()) === 4, 'Contract catch list expands to show every saved entry')
   await shot('catches-list-expanded')
-  await button(page, '收起渔获明细').click()
+  await disclosure.click()
+  check((await visibleCatches.count()) === 3, 'Contract compact view retains its three preview rows')
   await button(page, '编辑日志').click()
   const firstSpecies = field(page, '渔获 1 鱼种')
   await firstSpecies.focus()

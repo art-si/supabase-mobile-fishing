@@ -5,6 +5,7 @@ import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import FishingCityPicker from './FishingCityPicker.vue'
+import MobileGlassDisclosure from '@mobile-core/components/MobileGlassDisclosure.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
@@ -203,6 +204,7 @@ onBeforeUnmount(() => {
       <MobileSearch
         v-model="query"
         name="post-place-search"
+        liquid
         label="搜索所在位置"
         placeholder="搜索地点"
         :maxlength="80"
@@ -214,17 +216,11 @@ onBeforeUnmount(() => {
         @select="chooseSuggestion"
         @dismiss="resetSearch"
       />
-      <MobileAction
-        class="mobile-action--link location-filter"
-        :aria-pressed="cityOpen"
-        @click="cityOpen = !cityOpen"
-        >{{ cityOpen ? '收起城市筛选' : city ? `城市：${city}` : '全部城市' }}</MobileAction>
-      <MobileField
-        v-if="cityOpen"
-        field="post-place-city"
-        label="城市（选填）"
-        hint="留空搜索全国"
-      ><FishingCityPicker v-model="city" field="post-place-city" label="选择搜索城市" clearable :disabled="accountChanged" /></MobileField>
+      <MobileGlassDisclosure v-model="cityOpen" title="城市筛选" :meta="city || '全部城市'">
+        <MobileField no-bottom-space field="post-place-city" label="城市（选填）" hint="留空搜索全国">
+          <FishingCityPicker v-model="city" field="post-place-city" label="选择搜索城市" clearable :disabled="accountChanged" />
+        </MobileField>
+      </MobileGlassDisclosure>
     </view>
 
     <view v-if="searchError && (!retryMore || needsLogin || accountChanged)" class="notice stack stack--tight" role="alert">

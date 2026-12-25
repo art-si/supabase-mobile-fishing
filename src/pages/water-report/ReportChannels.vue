@@ -4,7 +4,7 @@ import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { onHide } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
-import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+import ReportChannelDisclosure from './ReportChannelDisclosure.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import { matchingReportChannels, preferredReportChannels, type ReportChannel } from '@/domain/report-channels'
@@ -53,6 +53,7 @@ const matching=computed(()=>matchingReportChannels(region.value.province,region.
 const channels=computed(()=>rankedReportChannels(preferredReportChannels(matching.value),props.incidentPoint,locations.value))
 const agencies = computed(() => resolving.value || !props.category ? [] : reportAgencyOptions(channels.value, reportEntryPlatform))
 const showChannels=computed(()=>!props.compact || expanded.value)
+const visibleArea=computed(()=>region.value.district || region.value.city || region.value.province || '全国')
 let lookupVersion=0
 watch([matching,()=>props.incidentPoint,resolving,showChannels],async()=>{
  const version=++lookupVersion
@@ -153,14 +154,8 @@ async function source(channel: ReportChannel) {
 </script>
 <template>
   <view class="stack report-channels">
-    <MobileAction v-if="compact" class="report-channel__toggle" block aria-label="举报联系方式" :aria-expanded="expanded" @click="expanded=!expanded">
-      <view class="report-channel__toggle-content">
-        <text class="name report-channel__heading">举报联系方式</text>
-        <text class="caption report-channel__area">{{ region.district || region.city || region.province || '全国' }}</text>
-        <view aria-hidden="true" class="report-channel__arrow" :class="{ 'report-channel__arrow--open': expanded }"><MobileIcon name="chevron" size="18px" tone="muted" /></view>
-      </view>
-    </MobileAction>
-    <view v-if="showChannels" class="stack" :class="{ 'mobile-stack-item': compact }">
+    <ReportChannelDisclosure v-model="expanded" :compact="compact" :area="visibleArea">
+    <view class="stack">
     <view v-if="!compact" class="stack stack--tight">
       <text class="heading">官方举报渠道</text>
       <text v-if="incidentPoint && region.province" class="caption mobile-stack-item--tight">{{ regionLabel(region) }}</text>
@@ -179,23 +174,24 @@ async function source(channel: ReportChannel) {
       <text class="caption mobile-stack-item--tight">{{ channel.instructions }}</text>
       <MobileControlRow class="mobile-stack-item--tight" :field-basis="136" :action-basis="136" :field-grow="1" :gap="8" stretch>
         <MobileAction
-          class="secondary" block
+          class="secondary" block :disabled="!showChannels"
           :aria-label="actionLabel(channel)"
           @click="choose(channel)"
           >{{ entry(channel).label }}</MobileAction
         >
-        <template #action><MobileAction class="text-action" block :aria-label="`查看官方来源：${channel.name}`" @click="source(channel)">查看官方来源</MobileAction></template>
+        <template #action><MobileAction class="text-action" block :disabled="!showChannels" :aria-label="`查看官方来源：${channel.name}`" @click="source(channel)">查看官方来源</MobileAction></template>
       </MobileControlRow>
       <text v-if="reportEntryHelp(channel,reportEntryPlatform)" class="caption mobile-stack-item--tight">{{ reportEntryHelp(channel,reportEntryPlatform) }}</text>
       <MobileControlRow v-if="channel.email" class="mobile-stack-item--tight" :field-basis="136" :action-basis="136" :field-grow="1" :gap="8" stretch>
-        <MobileAction class="secondary" block @click="composeEmail(channel)">发送邮件</MobileAction>
-        <template #action><MobileAction class="secondary" block @click="copyEmail(channel)">复制邮箱</MobileAction></template>
+        <MobileAction class="secondary" block :disabled="!showChannels" @click="composeEmail(channel)">发送邮件</MobileAction>
+        <template #action><MobileAction class="secondary" block :disabled="!showChannels" @click="copyEmail(channel)">复制邮箱</MobileAction></template>
       </MobileControlRow>
       <text v-if="channel.email" class="caption mobile-stack-item--tight">打开自己的邮箱确认发送；文字自动填入，图片和视频需在邮件中添加。</text>
       <text v-if="!compact || expanded" class="caption mobile-stack-item--tight">信息核对：{{ channel.checked }}</text>
     </view>
-    <MobileAction v-if="auth.signedIn && channels.some(c=>c.email)" class="text-action" @click="emailChannel=undefined;emailOpen=true">我的联系邮箱</MobileAction>
+    <MobileAction v-if="auth.signedIn && channels.some(c=>c.email)" class="text-action" :disabled="!showChannels" @click="emailChannel=undefined;emailOpen=true">我的联系邮箱</MobileAction>
     </view>
+    </ReportChannelDisclosure>
     <text v-if="feedback && (!report || expanded)" class="notice" role="status">{{ feedback }}</text>
     <ReportAgencyPicker v-if="report" v-model="pickerOpen" :agencies="agencies" :water="report.location_label"
       :area="regionLabel(region)" :resolving="resolving" :copy-feedback="copyFeedback"
@@ -216,26 +212,7 @@ async function source(channel: ReportChannel) {
 /* #ifdef H5 */
 /* The closed dialog portals leave empty nodes. Space the visible rows only. */
 .stack.report-channels { gap: 0; }
-.report-channels > .report-channel__toggle + .stack,
 .report-channels > .notice { margin-top: var(--fishing-inset); }
 /* #endif */
 .report-channel__email { overflow-wrap:anywhere; }
-.report-channel__toggle-content { display:flex; flex-direction:row; align-items:center; width:100%; min-width:0; }
-/* #ifndef APP && VUE3-VAPOR */
-.report-channel__toggle-content { gap:0.65rem; }
-/* #endif */
-/* #ifdef APP && VUE3-VAPOR */
-.report-channel__toggle { min-height:52px; padding:0 16px; }
-.report-channel__area, .report-channel__arrow { margin-left:10px; }
-/* #endif */
-.report-channel__heading { flex:1; min-width:0; }
-.report-channel__area { flex:none; text-align:right; /* #ifndef APP && VUE3-VAPOR */
-max-width:40%;
-/* #endif */
-/* #ifdef APP && VUE3-VAPOR */
-flex:0 1 40%;
-min-width:0;
-/* #endif */ overflow-wrap:anywhere; }
-.report-channel__arrow { display:flex; flex:none; color:var(--reed); transform:rotate(90deg); }
-.report-channel__arrow--open { transform:rotate(-90deg); }
 </style>

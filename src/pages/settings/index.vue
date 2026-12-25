@@ -5,11 +5,6 @@ import { ref, watch } from 'vue'
 import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import FishMark from '@/components/FishMark.vue'
-import FishingThemePicker from '@/components/FishingThemePicker.vue'
-// #ifdef H5 || APP && VUE3-VAPOR
-import MobileGlassSetting from '@mobile-core/components/MobileGlassSetting.vue'
-import MobileGlassExamples from '@mobile-core/components/MobileGlassExamples.vue'
-// #endif
 import ReportEmailContactSheet from '@/components/ReportEmailContactSheet.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
@@ -28,6 +23,7 @@ import {
 } from '@/services/session'
 import { moderation } from '@/services/moderation'
 import { rememberedLogin } from '@/services/login-memory'
+const installedVersion = uni.getAppBaseInfo().appVersion || ''
 const appearance = useAppearanceStore()
 const auth = useAuthStore(),
   { busy, error, run } = useMutation(),
@@ -116,11 +112,14 @@ async function deleteAccount() {
 <template>
   <FishingShell title="设置与隐私" back
     ><view class="fishing-content stack">
-      <FishingThemePicker />
-      <!-- #ifdef H5 || APP && VUE3-VAPOR -->
-      <MobileGlassSetting class="mobile-stack-item" />
-      <MobileGlassExamples />
-      <!-- #endif -->
+      <view class="panel fishing-menu">
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" aria-label="外观设置"
+          @click="uni.navigateTo({ url: '/pages/settings/appearance' })">
+          <view class="fishing-menu__icon"><MobileIcon name="settings" :size="18" :color="appearance.palette.lake" /></view>
+          <view class="settings-nav-copy"><text class="menu-label">外观设置</text><text class="caption settings-nav-caption">显示模式、主题色和液态玻璃</text></view>
+          <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
+        </MobileAction>
+      </view>
       <view v-if="auth.signedIn" class="panel fishing-menu mobile-stack-item">
         <MobileAction class="list-row settings-row" :style="settingsRowStyle()" @click="uni.navigateTo({ url: '/pages/account/security' })">
           <view class="fishing-menu__icon"><MobileIcon name="lock" :size="18" :color="appearance.palette.lake" /></view>
@@ -184,7 +183,7 @@ async function deleteAccount() {
       ><text v-if="error && !deletion" class="error" role="alert">{{ error }}</text
       ><view class="settings-brand mobile-stack-item">
         <FishMark :size="32" tone="muted" />
-        <text class="caption settings-brand-label">钓友集 0.1.0</text>
+        <text class="caption settings-brand-label">钓友集{{ installedVersion ? ' ' + installedVersion : '' }}</text>
       </view> </view
     ><MobileBottomSheet
       v-model="deletion"

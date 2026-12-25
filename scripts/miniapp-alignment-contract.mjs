@@ -9,7 +9,7 @@ export async function miniappAlignmentContract({ page, go, screenshot, pass }) {
   const cases = [
     ['feed', '/pages/home/index', '.post-content'],
     ['mine', '/pages/home/index?tab=mine', '.mine-profile'],
-    ['settings', '/pages/settings/index', '.theme-picker__choice'],
+    ['settings', '/pages/settings/appearance', '.theme-picker__choice'],
     ['compose', '/pages/post/compose', '.compose-submit'],
     ['post', '/pages/post/detail?id=a1111111-1111-4111-8111-111111111111', '.fishing-place-link'],
     ['report', '/pages/water-report/index?tabbed=1', '#report-region']
@@ -41,7 +41,7 @@ export async function miniappAlignmentContract({ page, go, screenshot, pass }) {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.emulateMedia({ colorScheme: 'light' })
   await setH5TextScale(page, 16)
-  await go('/pages/settings/index')
+  await go('/pages/settings/appearance')
   const skin = page.getByRole('button', { name: '日出橙', exact: true })
   await skin.focus()
   assert.ok(await skin.evaluate(node => getComputedStyle(node).outlineStyle !== 'none'))

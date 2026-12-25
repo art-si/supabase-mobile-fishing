@@ -31,6 +31,7 @@ function harness(options: { saved?: object; locate?: () => Promise<typeof locate
   const describeCalls:[number,number][]=[]
   if (options.saved) storage.set(`dyj.live.draft.${ownerId}.water-report`, options.saved)
   const modules: Record<string, unknown> = {
+    '@mobile-core/visible-viewport': { useEditingViewport: () => vue.ref(false) },
     vue:{...vue,onMounted:(fn:()=>void)=>mounts.push(fn)},
     '@dcloudio/uni-app': Object.fromEntries(['onLoad', 'onShow', 'onHide', 'onUnload', 'onReachBottom'].map(name => [name, (callback: () => void) => { (hooks[name] ||= []).push(callback) }])),
     '@/domain/water-report': water,

@@ -198,7 +198,7 @@ try {
   })
   await page.getByRole('button', { name: '通过提醒', exact: true }).click()
   assert.equal(await page.getByRole('button', { name: '退回', exact: true }).count(), 0)
-  assert.equal(await page.getByRole('button', { name: '查看已公开', exact: true }).getAttribute('aria-disabled'), 'true')
+  assert.equal(await page.getByRole('button', { name: '已公开', exact: true }).getAttribute('aria-disabled'), 'true')
   await page.getByRole('button', { name: '确认通过', exact: true }).click()
   await page.getByText('请先填写核验与处理说明。', { exact: true }).waitFor()
   const beforeReview = writes.length
@@ -210,7 +210,7 @@ try {
   await page.getByText('没有符合条件的提醒。', { exact: true }).waitFor()
   assert.equal(writes.length, beforeReview + 1)
   assert.equal(writes.at(-1).payload.decision, 'published')
-  await page.getByRole('button', { name: '查看已公开', exact: true }).click()
+  await page.getByRole('button', { name: '已公开', exact: true }).click()
   await page.getByText('已公开 · 钓友提醒', { exact: true }).waitFor()
   await page.getByRole('button', { name: '隐藏', exact: true }).click()
   await page.locator('textarea[aria-label="核验与处理说明"]').fill('已失效，隔离测试隐藏。')

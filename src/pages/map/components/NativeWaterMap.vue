@@ -273,6 +273,15 @@ function syncProps() {
     // Recover invalid input once valid coordinates arrive. A failure of an
     // existing native surface still requires its render update or retry.
     if (!camera.value) error.value = ''
+    // #ifdef APP-HARMONY
+    // The Harmony map can keep its initial viewport after a search selection.
+    // Recreate only for a new camera target, never for a resize or pan event.
+    if (camera.value && !sameCamera(camera.value, next)) {
+      context = undefined
+      ready.value = false
+      mapKey.value++
+    }
+    // #endif
     camera.value = next; observedCamera = next
   }
   emit('gesture', false)

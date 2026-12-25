@@ -1,4 +1,5 @@
 // Fishing-specific palettes. Shared controls consume the same semantic aliases.
+export const DISPLAY_STORAGE_KEY = 'fishing.display.v1'
 export const SKIN_STORAGE_KEY = 'dyj.appearance.skin.v1'
 export type FishingSkinId = 'lake' | 'ocean' | 'stone'
 export interface FishingPalette {
@@ -17,8 +18,14 @@ export interface FishingPalette {
   floatSoft: string
   danger: string
 }
-const lightSignals = { float: '#914C2D', floatSoft: '#FAEFE7', danger: '#B42331', discussionName: '#526582' }
-const darkSignals = { float: '#E7AE8D', floatSoft: '#3A2D25', danger: '#FFADB5', discussionName: '#ACC4ED' }
+const lightSurfaces = {
+  mist: '#F2F3F7', paper: '#FFFFFF', inset: '#EFF1F5', ink: '#181B22', reed: '#505764', line: '#D2D6DE',
+  float: '#914C2D', floatSoft: '#FAEFE7', danger: '#B42331', discussionName: '#526582'
+}
+const darkSurfaces = {
+  mist: '#101114', paper: '#1C1D22', inset: '#2B2D34', ink: '#F6F7FA', reed: '#C4C7D0', line: '#494C55',
+  float: '#E7AE8D', floatSoft: '#3A2D25', danger: '#FFADB5', discussionName: '#ACC4ED'
+}
 export const FISHING_SKINS: ReadonlyArray<{
   id: FishingSkinId
   name: string
@@ -35,26 +42,14 @@ export const FISHING_SKINS: ReadonlyArray<{
       lakeRgb: '15, 107, 91',
       lakeSoft: '#E8F1EC',
       onLake: '#FFFFFF',
-      mist: '#F5F7F5',
-      paper: '#FFFFFF',
-      inset: '#EDF2EE',
-      ink: '#182D27',
-      reed: '#53665F',
-      line: '#DDE5E0',
-      ...lightSignals
+      ...lightSurfaces
     },
     dark: {
       lake: '#79CEB8',
       lakeRgb: '121, 206, 184',
       lakeSoft: '#233C32',
       onLake: '#10221B',
-      mist: '#111C19',
-      paper: '#1A2822',
-      inset: '#24362D',
-      ink: '#EAF2EE',
-      reed: '#A4B6AE',
-      line: '#34483F',
-      ...darkSignals
+      ...darkSurfaces
     }
   },
   {
@@ -67,13 +62,7 @@ export const FISHING_SKINS: ReadonlyArray<{
       lakeRgb: '193, 75, 19',
       lakeSoft: '#FFF6EF',
       onLake: '#FFFFFF',
-      mist: '#FFF8F2',
-      paper: '#FFFFFF',
-      inset: '#F9EEE5',
-      ink: '#392519',
-      reed: '#795B48',
-      line: '#EEDCCF',
-      ...lightSignals,
+      ...lightSurfaces,
       discussionName: '#A64718'
     },
     dark: {
@@ -81,13 +70,7 @@ export const FISHING_SKINS: ReadonlyArray<{
       lakeRgb: '255, 171, 112',
       lakeSoft: '#4A2D1E',
       onLake: '#371A0B',
-      mist: '#1D1713',
-      paper: '#2A211B',
-      inset: '#38291F',
-      ink: '#FFF0E6',
-      reed: '#D0B8A7',
-      line: '#574134',
-      ...darkSignals,
+      ...darkSurfaces,
       discussionName: '#FFBC8D'
     }
   },
@@ -100,13 +83,7 @@ export const FISHING_SKINS: ReadonlyArray<{
       lakeRgb: '198, 41, 89',
       lakeSoft: '#FDEAF0',
       onLake: '#FFFFFF',
-      mist: '#FFF6F8',
-      paper: '#FFFFFF',
-      inset: '#F8EBEF',
-      ink: '#3C1D2A',
-      reed: '#795361',
-      line: '#EED8E0',
-      ...lightSignals,
+      ...lightSurfaces,
       discussionName: '#AD2C55'
     },
     dark: {
@@ -114,13 +91,7 @@ export const FISHING_SKINS: ReadonlyArray<{
       lakeRgb: '255, 151, 181',
       lakeSoft: '#4D2635',
       onLake: '#3A1222',
-      mist: '#20151B',
-      paper: '#2D2027',
-      inset: '#3D2933',
-      ink: '#FFEBF2',
-      reed: '#D7B4C3',
-      line: '#5C3D4C',
-      ...darkSignals,
+      ...darkSurfaces,
       discussionName: '#FFB2CE'
     }
   }

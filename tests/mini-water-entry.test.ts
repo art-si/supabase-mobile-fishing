@@ -26,6 +26,7 @@ function runtime(options: { mode?: 'water' | 'browse' | 'place'; entry?: typeof 
   const waters: any[] = [], locations: any[] = [], regions: any[] = [], hooks: Record<string, () => void> = {}, stored: any[] = [], miniMounts: any[] = []
   const pageHooks: Record<string, (value?: any) => void> = {}
   const modules: Record<string, any> = {
+    '@mobile-core/mobile-notice': { showMobileNotice() {} },
     vue: Vue,
     '@dcloudio/uni-app': { onHide: (fn: () => void) => { hooks.hide = fn }, onShow: (fn: () => void) => { hooks.show = fn },
       onLoad: (fn: (value: any) => void) => { pageHooks.load = fn }, onReady: (fn: () => void) => { pageHooks.ready = fn }, onUnload: (fn: () => void) => { pageHooks.unload = fn } },

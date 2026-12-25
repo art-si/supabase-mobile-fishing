@@ -10,6 +10,7 @@ import FishingEmptyState from '@/components/FishingEmptyState.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileActionPair from '@mobile-core/components/MobileActionPair.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+import MobileGlassSwitch from '@mobile-core/components/MobileGlassSwitch.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
@@ -204,9 +205,8 @@ async function open(item: InboxNotification) {
     })
   })
 }
-async function toggleReminder(key: keyof NotificationPreferences) {
-  if (!preferences.value) return
-  const enabled = !preferences.value[key]
+async function toggleReminder(key: keyof NotificationPreferences, enabled: boolean) {
+  if (!preferences.value || busy.value || preferences.value[key] === enabled) return
   status.value = ''
   await run('preference', async (current) => {
     savingPreference.value = key
@@ -334,12 +334,12 @@ onLoad((options) => {
         />
         <MobileActionPair v-if="!error && (items.length || (!hasNew && !busy))" class="mobile-stack-item" :single="!unread">
           <template #leading>
-            <MobileAction class="text-action inbox-footer-action" block :disabled="busy" @click="load()">
+            <MobileAction class="secondary inbox-footer-action" block :disabled="busy" @click="load()">
               <text class="inbox-footer-label">刷新通知</text>
             </MobileAction>
           </template>
           <template #trailing>
-            <MobileAction class="text-action inbox-footer-action" block :disabled="busy" @click="refresh(true)">
+            <MobileAction class="secondary inbox-footer-action" block :disabled="busy" @click="refresh(true)">
               <text class="inbox-footer-label">已显示的标为已读</text>
             </MobileAction>
           </template>
@@ -362,25 +362,19 @@ onLoad((options) => {
         >
       </template>
     </view>
-    <MobileBottomSheet v-model="settingsOpen" title="通知设置" close-label="关闭通知设置">
+    <MobileBottomSheet v-model="settingsOpen" title="通知设置" close-label="关闭通知设置"
+      surface-variant="preferences" :snap-points="[0.42, 0.6, 0.9]" :initial-snap="0.42">
       <view class="notification-settings stack">
-        <view v-if="preferences">
-          <MobileAction
+        <view v-if="preferences" aria-live="polite">
+          <MobileGlassSwitch
             v-for="option in reminderOptions" :key="option.key"
-            class="list-row list-row--inset-minimum" :class="{ 'list-row--last': option.key === 'comments' }"
-            :aria-label="option.label"
-            :aria-pressed="preferences[option.key]"
+            :label="option.label"
+            :model-value="pendingPreference === option.key ? !preferences[option.key] : preferences[option.key]"
+            :description="pendingPreference === option.key ? '正在保存设置…' : preferences[option.key] ? '已开启' : '已关闭'"
             :aria-busy="pendingPreference === option.key"
-            :style="pendingPreference === option.key ? { opacity: 1 } : undefined"
             :disabled="busy"
-            @click="toggleReminder(option.key)"
-          >
-            <text class="grow menu-label">{{ option.label }}</text>
-            <text class="caption" role="status" aria-live="polite">{{ pendingPreference === option.key ? '保存中' : preferences[option.key] ? '已开启' : '已关闭' }}</text>
-            <view class="notification-toggle" :class="{ 'notification-toggle--on': preferences[option.key] }" aria-hidden="true">
-              <view class="notification-toggle__thumb" />
-            </view>
-          </MobileAction>
+            @update:model-value="toggleReminder(option.key, $event)"
+          />
         </view>
         <MobileLoadError v-else-if="error" :title="errorTitle" :message="error" @retry="load()" />
         <MobileSkeleton v-else bare row="text" label="正在读取设置…" />
@@ -397,34 +391,11 @@ onLoad((options) => {
 .notification-settings {
   padding: 16px var(--mobile-workspace-inset, 16px) 24px;
 }
-.notification-toggle {
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: row;
-  align-items: center;
-  width: 44px;
-  height: 26px;
-  padding: 3px;
-  box-sizing: border-box;
-  border-radius: 13px;
-  background-color: var(--reed);
-}
-.notification-toggle--on {
-  justify-content: flex-end;
-  background-color: var(--lake);
-}
-.notification-toggle__thumb {
-  width: 20px;
-  height: 20px;
-  border-radius: 10px;
-  background-color: var(--paper);
-}
 /* #ifndef APP && VUE3-VAPOR */
 /* These notification rows use this app's semantic surfaces even while disabled;
    uni-app's default button fill is a light surface in both appearances. */
 .notification-content :deep(.mobile-action.text-action.mobile-action--disabled),
-.notification-content :deep(.mobile-action.inbox-row.mobile-action--disabled),
-.notification-settings :deep(.mobile-action.list-row.mobile-action--disabled) {
+.notification-content :deep(.mobile-action.inbox-row.mobile-action--disabled) {
   background: transparent;
   color: var(--reed);
 }
@@ -450,6 +421,10 @@ onLoad((options) => {
 .inbox-row__body .inbox-preview { font-size: var(--fishing-text-size, 15px); color: var(--ink); }
 .notification-toolbar { min-height: 48px; }
 /* #ifndef APP && VUE3-VAPOR */
+.notification-content .inbox-footer-action.mobile-action {
+  padding-inline: 10px;
+  text-wrap: balance;
+}
 .notification-content .notification-toolbar {
   margin-block: -8px;
 }

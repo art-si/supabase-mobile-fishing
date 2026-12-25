@@ -10,12 +10,14 @@ import {
 import { createHash } from 'node:crypto'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { FISHING_SKINS } from '../src/domain/appearance.ts'
+import { FISHING_SKINS, fishingPalette } from '../src/domain/appearance.ts'
 
 // All bitmap deliverables are renders of this vector, never independent drawings.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const source = readFileSync(resolve(root, 'assets/brand/fish-symbol.svg'), 'utf8')
 const previewOnly = process.argv.includes('--preview')
+const day = fishingPalette('lake', false)
+const night = fishingPalette('lake', true)
 const palettes = FISHING_SKINS.map(({ id, light, dark }) => [
   id,
   light.lake,
@@ -67,17 +69,17 @@ try {
     1200,
     720,
     `
-    <div style="font-family:'Microsoft YaHei',sans-serif;color:#182d27;padding:48px">
+    <div style="font-family:'Microsoft YaHei',sans-serif;color:${day.ink};padding:48px">
       <div style="display:flex;gap:64px;align-items:center">
         <div style="width:300px;height:300px">${launcher('21.875%')}</div>
         <div><div style="width:400px;height:240px">${glyph('#0f6b5b')}</div><div style="font-size:46px;font-weight:700;letter-spacing:4px;text-align:center">钓友集</div></div>
       </div>
       <div style="display:flex;gap:48px;align-items:center;margin-top:68px">
-        ${[20, 28, 44, 80, 120].map((size) => `<div style="text-align:center"><div style="width:${size}px;height:${size * 0.6}px;margin:auto">${glyph('#0f6b5b')}</div><div style="font-size:13px;margin-top:20px;color:#53665f">${size}px</div></div>`).join('')}
-        <div style="width:240px;height:128px;border-radius:24px;padding:24px;background:#111c19">${glyph('#79ceb8')}</div>
+        ${[20, 28, 44, 80, 120].map((size) => `<div style="text-align:center"><div style="width:${size}px;height:${size * 0.6}px;margin:auto">${glyph('#0f6b5b')}</div><div style="font-size:13px;margin-top:20px;color:${day.reed}">${size}px</div></div>`).join('')}
+        <div style="width:240px;height:128px;border-radius:24px;padding:24px;background:${night.mist}">${glyph('#79ceb8')}</div>
       </div>
     </div>`,
-    '#f5f7f5'
+    day.mist
   )
   if (!previewOnly) {
     // Retain the previous artwork once, before replacing the deliverables.
@@ -177,7 +179,7 @@ try {
         width,
         height,
         centered('#0f6b5b', `${Math.round(Math.min(width, height) * 0.2)}px`),
-        '#f5f7f5'
+        day.mist
       )
       const night = file.replace(
         /drawable(-port|-land)?(?=-|\/)/,
@@ -188,7 +190,7 @@ try {
         width,
         height,
         centered('#79ceb8', `${Math.round(Math.min(width, height) * 0.2)}px`),
-        '#111c19'
+        night.mist
       )
     }
     for (const file of [
@@ -201,14 +203,14 @@ try {
         2732,
         2732,
         centered('#0f6b5b', '240px'),
-        '#f5f7f5'
+        day.mist
       )
       await render(
         `ios/App/App/Assets.xcassets/Splash.imageset/${file.replace('.png', '-dark.png')}`,
         2732,
         2732,
         centered('#79ceb8', '240px'),
-        '#111c19'
+        night.mist
       )
     }
     writeFileSync(

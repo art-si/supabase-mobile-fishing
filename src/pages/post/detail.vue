@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { ref, watch } from 'vue'
 import { onHide, onLoad, onShow } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
@@ -91,7 +92,7 @@ async function applyReaction(intent: Reaction, resumed = false) {
     if (data.value?.post.id === intent.id) data.value = { ...data.value, post: result }
     else await load()
     if (resumed && auth.context === scope)
-      uni.showToast({ title: intent.kind === 'like' ? '已点赞' : '已收藏', icon: 'none' })
+      showMobileNotice({ title: intent.kind === 'like' ? '已点赞' : '已收藏', icon: 'none' })
   })
 }
 </script>

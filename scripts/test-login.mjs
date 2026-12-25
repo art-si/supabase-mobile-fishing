@@ -300,7 +300,7 @@ async function overflow(page, name) {
 async function loginTypeFloor(page, name) {
   const values = await page
     .locator(
-      '.login-title, .login-method-title, .login-description, .login-content input, .login-content .primary, .login-content .secondary'
+      '.login-title, .login-method-row .mobile-segmented__option--selected .mobile-segmented__label, .login-description, .login-content input, .login-content .primary, .login-content .secondary'
     )
     .evaluateAll((nodes) =>
       nodes.map((el) => ({
@@ -599,7 +599,7 @@ try {
         'keyboard login switch should focus the replacement account field')
       const brand = await page.locator('.login-brand').boundingBox()
       const toggle = await switchToSms.boundingBox()
-      const selected = await page.locator('.login-current').boundingBox()
+      const selected = await page.locator('.login-method-row .mobile-segmented__option--selected').boundingBox()
       assert.ok(brand.y + brand.height <= toggle.y && Math.abs(selected.y - toggle.y) < 2 &&
         Math.abs(selected.width - toggle.width) < 2 && toggle.x + toggle.width <= selected.x + 1,
         'both login modes must align below the brand at 320px with large text')
@@ -692,7 +692,7 @@ try {
       await shot(page, 'login-dark-375')
       await page.setViewportSize({ width: 320, height: 740 })
       await page.waitForTimeout(200)
-      const title = page.locator('.login-method-title, .login-title')
+      const title = page.locator('.login-method-row .mobile-segmented__option--selected .mobile-segmented__label, .login-title')
       const baseline = await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
       const textStyle = await page.addStyleTag({ content: 'html { font-size: 24px !important; }' })
       await page.waitForFunction(
@@ -700,7 +700,7 @@ try {
       )
       await overflow(page, 'login-dark-large-320')
       const values = await page
-        .locator('.login-method-title, .login-title, .mobile-field__label, .text-action, .primary')
+        .locator('.login-method-row .mobile-segmented__option--selected .mobile-segmented__label, .login-title, .mobile-field__label, .text-action, .primary')
         .evaluateAll((nodes) =>
           nodes.map((el) => ({
             text: el.textContent.trim(),
@@ -1017,7 +1017,10 @@ try {
       state.verify = 'invalid-session'
       await login(page).click()
       await poll(() => requests(state, 'verify').length === 2, 'invalid session request missing')
-      await textIncludes(page, '登录服务暂时不可用，请稍后重试')
+      // The service returned success without a usable session. AUTH_RESPONSE_INVALID
+      // has a distinct user-facing message from a transport or provider error.
+      await textIncludes(page, '登录未能完成，请重新登录')
+      assert.equal((await page.locator('body').innerText()).includes(rawError), false)
       assert.equal(await page.evaluate(() => localStorage.getItem('dyj.auth.v1')), null)
       assert.equal(await code(page).inputValue(), '123456')
       await shot(page, 'login-safe-service-error')
@@ -1103,13 +1106,21 @@ try {
         await page.waitForFunction(
           () => getComputedStyle(document.documentElement).fontSize === '24px'
         )
+        // The document uses --mobile-type-body, updated after the root font changes.
+        // Check overflow only once the visible paragraph has actually resized.
+        const paragraph = visible.locator('.mobile-document__paragraph').first()
+        await page.waitForFunction(
+          (el) => getComputedStyle(el).fontSize === '24px',
+          await paragraph.elementHandle(),
+          { timeout: 3000 }
+        )
         await overflow(page, 'legal-' + type + '-dark-large-320')
         assert.equal(
           await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
           '24px'
         )
         assert.equal(
-          await visible.locator('.mobile-document__paragraph').first().evaluate((el) => getComputedStyle(el).fontSize),
+          await paragraph.evaluate((el) => getComputedStyle(el).fontSize),
           '24px'
         )
         await shot(page, 'legal-' + type + '-dark-large-320')

@@ -18,7 +18,7 @@ let activePage
 function pass(name) {
   checks.push(name)
 }
-async function setup({ insecure = false, denied = false, pick = true, waterPick = false, signedIn = false, fromSpotForm = false } = {}) {
+async function setup({ insecure = false, denied = false, pick = true, waterPick = false, signedIn = false, fromSpotForm = false, cachedLocation = false } = {}) {
   const context = await browser.newContext({
     viewport: { width: 375, height: 812 },
     locale: 'zh-CN',
@@ -262,6 +262,11 @@ async function setup({ insecure = false, denied = false, pick = true, waterPick 
   tab.on('pageerror', (error) => errors.push(error.message))
   tab.setDefaultTimeout(12000)
   const route = fromSpotForm ? '/pages/spot/create' : `/pages/map/index${pick ? '?pick=1&requestId=fixture-map' : ''}${waterPick ? '&context=water' : ''}`
+  // Opening nearby spots restores a previously granted browser location before map entry.
+  if (cachedLocation) {
+    await tab.goto(base + '/#/pages/home/index?tab=spots', { waitUntil: 'domcontentloaded' })
+    await tab.locator('input[name="spot-search"]').waitFor()
+  }
   await tab.goto(`${base}/#${route}`, {
     waitUntil: 'domcontentloaded'
   })
@@ -274,6 +279,16 @@ async function setup({ insecure = false, denied = false, pick = true, waterPick 
   tab.fixtureZoneReads = zoneReads
   return tab
 }
+// H5 uses logical pixels for these type roles. Scaling rem alone leaves the content unchanged.
+function largeMapText(tab, rootSize = 32) {
+  return tab.addStyleTag({ content: `
+    html { font-size: ${rootSize}px !important; }
+    .mobile-load-error__copy, .mobile-load-error__message, .mobile-load-error__retry-label { font-size: .8125rem !important; }
+    .mobile-load-error__title, .mobile-search__suggestion-label { font-size: .875rem !important; }
+    .map-selection__name { font-size: .9375rem !important; }
+    .map-selection__details .caption { font-size: .75rem !important; }
+  ` })
+}
 async function visibility(tab, visible) {
   await tab.evaluate((visible) => {
     Object.defineProperty(document, 'visibilityState', {
@@ -284,7 +299,7 @@ async function visibility(tab, visible) {
   }, visible)
 }
 try {
-  page = await setup()
+  page = await setup({ cachedLocation: true })
   await page.waitForFunction(() => mapFixture.centers.length === 1)
   const overview = await page.evaluate(() => ({center:mapFixture.options.center,zoom:mapFixture.options.zoom}))
   assert.deepEqual(overview,{center:[104,34],zoom:4})
@@ -304,8 +319,20 @@ try {
   pass('explicit relocation has no IP fallback, uses provider GCJ-02 without a second conversion, and never selects the point')
   const input = page.locator('input[aria-label="搜索高德地点"]')
   assert.equal(await page.getByRole('button', { name: '搜索', exact: true }).count(), 0)
+  const idleField = await input.boundingBox()
   await input.fill('慢湖')
   await page.waitForFunction(() => mapFixture.pending['慢湖'])
+  const progress = page.getByRole('status', { name: '正在查找地点', exact: true })
+  await progress.waitFor()
+  const [ring, field, clear] = await Promise.all([
+    progress.boundingBox(), input.boundingBox(),
+    page.getByRole('button', { name: '清除搜索', exact: true }).boundingBox()
+  ])
+  assert.ok(ring && field && clear && idleField)
+  assert.ok(ring.x + ring.width <= field.x && Math.abs(field.x - idleField.x) < 1)
+  assert.ok(clear.x >= field.x + field.width && clear.width >= 44 && clear.height >= 44)
+  assert.equal(await input.evaluate(el => el === document.activeElement), true)
+  pass('map search shows progress in the leading icon slot without moving the caret or clear action')
   await input.fill('新湖')
   await page.waitForFunction(() => mapFixture.pending['新湖'])
   await page.evaluate(() => {
@@ -329,6 +356,7 @@ try {
   await confirmPoint.waitFor({ state: 'detached' })
   await page.waitForFunction(() => mapFixture.pending['清空中'])
   await page.getByRole('button', { name: '清除搜索', exact: true }).click()
+  await progress.waitFor({ state: 'hidden' })
   await page.evaluate(() => mapFixture.resolveSearch('清空中', '迟到结果'))
   assert.equal(await page.getByRole('option').count(), 0)
   assert.equal(await input.inputValue(), '')
@@ -374,7 +402,7 @@ try {
   await page.locator('.mobile-map__canvas').click()
   await confirmPoint.waitFor()
   pass('recentering removes the old place and requires an explicit new selection')
-  const race = await setup()
+  const race = await setup({ cachedLocation: true })
   await race.waitForFunction(() => mapFixture.centers.length === 1)
   await race.getByRole('button',{name:'回到当前位置',exact:true}).click()
   await race.waitForFunction(() => mapFixture.geo.length === 1)
@@ -384,14 +412,14 @@ try {
   await race.locator('.map-selection').getByText('交互测试选点', { exact: true }).waitFor()
   await race.context().close()
   pass('late explicit relocation cannot overwrite a user-selected point or move the map')
-  const wheelRace = await setup()
+  const wheelRace = await setup({ cachedLocation: true })
   await wheelRace.waitForFunction(() => mapFixture.centers.length === 1)
   await wheelRace.getByRole('button',{name:'回到当前位置',exact:true}).click()
   await wheelRace.waitForFunction(() => mapFixture.geo.length === 1)
   await wheelRace.locator('.mobile-map__canvas').dispatchEvent('wheel', { deltaY: 100 })
   await wheelRace.evaluate(() => mapFixture.resolveGeo())
   assert.deepEqual(await wheelRace.evaluate(() => mapFixture.centers), [entryPoint])
-  const backgroundRace = await setup({ signedIn: true, pick: false })
+  const backgroundRace = await setup({ signedIn: true, pick: false, cachedLocation: true })
   await backgroundRace.waitForFunction(() => mapFixture.centers.length === 1)
   await backgroundRace.getByRole('button',{name:'定位附近水域',exact:true}).click()
   await backgroundRace.waitForFunction(() => mapFixture.geo.length === 1)
@@ -484,7 +512,14 @@ try {
   assert.equal(await list.getByText(noZones, { exact: true }).count(), 0)
   await zonePage.setViewportSize({ width: 320, height: 720 })
   await zonePage.emulateMedia({ colorScheme: 'dark' })
-  const largeText = await zonePage.addStyleTag({ content: 'html { font-size: 32px !important; }' })
+  // Wait for the single automatic retry of a 503 to finish before measuring the error.
+  if (zoneCalls.length < 2) await zonePage.waitForResponse(r => r.url().endsWith('/rpc/fishing_zones_read') && r.status() === 503)
+  await listError.waitFor()
+  const largeText = await largeMapText(zonePage)
+  await zonePage.waitForFunction(() => {
+    const copy = document.querySelector('.mobile-load-error__copy')
+    return copy && getComputedStyle(copy).fontSize === '26px'
+  })
   const retry = list.getByRole('button', { name: '重试', exact: true })
   await retry.focus()
   await zonePage.waitForFunction(() => {
@@ -552,19 +587,22 @@ try {
   await zonePage.keyboard.press('Escape')
   await fence.press('Enter')
   await details.getByText(fixtureZone.title, { exact: true }).waitFor()
-  const surfaceSelector = '.wd-popup--bottom:has([aria-label="禁钓提醒"])'
+  // The glass drawer translates to its snap point. A Wot popup settles at zero translation.
+  const surfaceSelector = '.glass-sheet.mobile-sheet--vue, .wd-popup--bottom:has([aria-label="禁钓提醒"])'
   await zonePage.waitForFunction((selector) => {
     const surface = document.querySelector(selector)
     if (!surface) return false
-    return Math.abs(new DOMMatrixReadOnly(getComputedStyle(surface).transform).m42) < 1
+    const snap = Number(surface.dataset.snapPoint)
+    return snap > 0
+      ? Math.abs(surface.getBoundingClientRect().top - (1 - snap) * innerHeight) < 1
+      : Math.abs(new DOMMatrixReadOnly(getComputedStyle(surface).transform).m42) < 1
   }, surfaceSelector)
+  const openTop = (await zonePage.locator(surfaceSelector).boundingBox()).y
   await zonePage.keyboard.press('Escape')
-  await zonePage.waitForFunction((selector) => {
-    const surface = document.querySelector(selector)
-    if (!surface) return false
-    const offset = new DOMMatrixReadOnly(getComputedStyle(surface).transform).m42
-    return offset > 1 && offset < surface.offsetHeight - 1
-  }, surfaceSelector)
+  await zonePage.waitForFunction(({ selector, openTop }) => {
+    const bounds = document.querySelector(selector)?.getBoundingClientRect()
+    return bounds && bounds.top > openTop + 1 && bounds.top < innerHeight - 1
+  }, { selector: surfaceSelector, openTop })
   await fence.press('Enter')
   await details.getByText(fixtureZone.title, { exact: true }).waitFor()
   assert.equal(await zonePage.getByRole('dialog').count(), 1)
@@ -648,7 +686,7 @@ try {
   ]) {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' })
-    await page.addStyleTag({ content: 'html { font-size: 24px !important; }' })
+    await largeMapText(page, 24)
     await input.fill(`长地点${width}`)
     await page.waitForFunction((q) => mapFixture.pending[q], `长地点${width}`)
     await page.evaluate(
@@ -695,7 +733,7 @@ try {
     if (pick) assert.ok(await confirmWater.isEnabled())
     await waterPage.setViewportSize({ width: 320, height: 740 })
     await waterPage.emulateMedia({ colorScheme: 'dark' })
-    await waterPage.addStyleTag({ content: 'html { font-size: 32px !important; }' })
+    await largeMapText(waterPage)
     await waterPage.waitForFunction(() => {
       const card = document.querySelector('.map-selection')?.getBoundingClientRect()
       const controls = document.querySelector('.mobile-map__controls')?.getBoundingClientRect()
@@ -726,7 +764,7 @@ try {
   }
   const picker = await setup({ pick: true, waterPick: true, fromSpotForm: true, signedIn: true })
   await picker.setViewportSize({ width: 320, height: 568 })
-  await picker.addStyleTag({ content: 'html { font-size: 32px !important; }' })
+  await largeMapText(picker)
   await picker.evaluate(name => { mapFixture.waterName = name }, longWater)
   await picker.locator('input[aria-label="搜索高德地点"]').fill('测试湖')
   await picker.getByRole('option', { name: /测试湖/ }).click()
@@ -741,7 +779,7 @@ try {
   await picker.context().close()
   const placePage = await setup()
   await placePage.setViewportSize({ width: 320, height: 568 })
-  await placePage.addStyleTag({ content: 'html { font-size: 32px !important; }' })
+  await largeMapText(placePage)
   await placePage.evaluate(address => { mapFixture.placeAddress = address }, longAddress)
   const placeInput = placePage.locator('input[aria-label="搜索高德地点"]')
   await placeInput.fill('测试地点')

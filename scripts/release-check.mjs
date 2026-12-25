@@ -1,4 +1,5 @@
 import { loadEnv } from 'vite'
+import { confirmedProjectUrl } from './miniapp-release-config.mjs'
 import { readFileSync } from 'node:fs'
 import { auditMiniapp, readBuildFiles } from './miniapp-package.mjs'
 const env = loadEnv('production', process.cwd(), 'VITE_')
@@ -14,11 +15,8 @@ try {
 } catch {
   failures.push('微信本地包体检查未完成，请先运行 pnpm build:mp-weixin')
 }
-const projectUrl = (env.VITE_SUPABASE_URL || 'https://jupuypvmgjpnpntfetqv.supabase.co').replace(
-  /\/$/,
-  ''
-)
-if (projectUrl !== 'https://jupuypvmgjpnpntfetqv.supabase.co')
+const projectUrl = (env.VITE_SUPABASE_URL || confirmedProjectUrl).replace(/\/$/, '')
+if (projectUrl !== confirmedProjectUrl)
   failures.push('Supabase URL 不是已确认的目标项目')
 for (const name of ['VITE_SUPABASE_KEY', 'VITE_AMAP_KEY', 'VITE_AMAP_SERVICE_HOST'])
   if (!env[name]) failures.push(`${name} 未配置`)
@@ -28,8 +26,7 @@ if (env.VITE_AMAP_SERVICE_HOST) {
     if (
       proxy.protocol !== 'https:' ||
       (proxy.pathname !== '/_AMapService' &&
-        proxy.href !==
-          'https://jupuypvmgjpnpntfetqv.supabase.co/functions/v1/amap-js/_AMapService') ||
+        proxy.href !== confirmedProjectUrl + '/functions/v1/amap-js/_AMapService') ||
       proxy.search ||
       proxy.hash ||
       proxy.username ||

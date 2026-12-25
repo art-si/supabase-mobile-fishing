@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { feedFilters as options } from '@/services/dictionaries'
 defineOptions({ options: { styleIsolation: 'apply-shared' } })
+defineEmits<{ keyboard: [height: number] }>()
 const props = withDefaults(defineProps<{ panelVisible?: boolean }>(), { panelVisible: true })
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import { onHide, onShow } from '@dcloudio/uni-app'
@@ -168,7 +170,7 @@ async function applyReaction(intent: Reaction, resumed = false) {
     }
     if (resumed) {
       await load()
-      if (auth.context === scope) uni.showToast({ title: intent.kind === 'like' ? '已点赞' : '已收藏', icon: 'none' })
+      if (auth.context === scope) showMobileNotice({ title: intent.kind === 'like' ? '已点赞' : '已收藏', icon: 'none' })
     }
   })
 }
@@ -218,6 +220,9 @@ defineExpose({ refresh, reachBottom })
       :key="auth.context"
       v-model="query"
       name="feed-search"
+      fit-keyboard
+      @keyboard="$emit('keyboard', $event)"
+      liquid
       label="搜索鱼情与心得"
       placeholder="搜索鱼种或钓法"
       action-label=""

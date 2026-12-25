@@ -9,6 +9,7 @@ import { privateStorageKey } from '../src/domain/private-storage'
 import { clearDraftUploadLogin } from '../src/services/draft-upload-login'
 import { createCredentialStore } from '../src/_mobile-core/credential-store'
 import { createAppForeground } from '../src/_mobile-core/app-foreground'
+import * as sessionSnapshot from '../src/_mobile-core/session-snapshot'
 
 // Execute the real session implementation with only its platform/network boundary replaced.
 // No real users, credentials, SMS or network requests are involved.
@@ -53,6 +54,7 @@ function harness(
     discarded = 0
   const source = readFileSync(new URL('../src/services/session.ts', import.meta.url), 'utf8')
   const dependencies: Record<string, unknown> = {
+    '@mobile-core/session-snapshot': sessionSnapshot,
     vue: { ref },
     './http': { request, ApiError },
     './entry-location': { waitForEntryLocation },
@@ -116,6 +118,15 @@ function harness(
     discarded: () => discarded
   }
 }
+
+test('account changes take precedence over inactive login pages', () => {
+  const { api } = harness()
+  const scope = api.sessionScope.value
+  api.assertSession(scope, () => true)
+  assert.throws(() => api.assertSession(scope, () => false), { code: 'AUTH_CANCELLED' })
+  assert.throws(() => api.assertSession(scope + 1, () => false), { code: 'SESSION_CHANGED' })
+})
+
 function appHarness(api: Record<string, any>, privacyReady = ref(true)) {
   const source = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8').match(
     /<script setup lang="ts">([\s\S]*?)<\/script>/
@@ -172,7 +183,7 @@ function appHarness(api: Record<string, any>, privacyReady = ref(true)) {
     },
     '@capacitor/app': { App: {} },
     '@capacitor/core': { Capacitor: { isNativePlatform: () => false } },
-    '@mobile-core/android-back': { registerAndroidBackHandler() {} }
+    '@mobile-core/app-back': { useAppBack() {} }
   }
   runInNewContext(
     ts.transpileModule(source, {
@@ -441,6 +452,23 @@ test('refresh rejects a different identity and retains the original account draf
   assert.equal(api.session.value, null)
   assert.ok(storage.has(key))
   assert.match(api.sessionNotice.value, /草稿已保留/)
+})
+test('a business 401 verifies the grant without replaying the operation or logging out', async () => {
+  for (const outcome of ['renewed', 'unavailable', 'rejected']) {
+    const paths: string[] = []
+    const { api, storage } = harness(async path => {
+      paths.push(path)
+      if (path === '/private') throw new ApiError('session_not_found', 401, 'session_not_found')
+      if (outcome === 'unavailable') throw new ApiError('JWT expired', 503, 'session_not_found')
+      if (outcome === 'rejected') throw new ApiError('changed text', 400, 'session_not_found')
+      return session('A', Date.now() / 1000 + 3600, '-new')
+    })
+    await api.saveSession(session('A'))
+    await assert.rejects(api.sessionRequest('/private', { method: 'POST' }))
+    assert.deepEqual(paths, ['/private', '/auth/v1/token?grant_type=refresh_token'])
+    assert.equal(storage.has('dyj.auth.v1'), outcome !== 'rejected')
+    if (outcome === 'renewed') assert.equal(api.session.value.access_token, 'access-A-new')
+  }
 })
 test('a response for an older access token does not expire an already refreshed session', async () => {
   const result = deferred<any>(),

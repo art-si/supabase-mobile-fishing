@@ -324,7 +324,7 @@ async function layout(page, name) {
   metrics.push({ name, ...value })
 }
 async function centeredLoginSwitch(page, name) {
-  const toggle = page.locator('.login-method-row .login-switch')
+  const toggle = page.locator('.login-method-row .mobile-segmented__option[aria-pressed="false"]')
   await toggle.waitFor({ state: 'visible' })
   const value = await toggle.evaluate((el) => {
     const range = document.createRange()
@@ -333,7 +333,7 @@ async function centeredLoginSwitch(page, name) {
       text = range.getBoundingClientRect(),
       row = el.parentElement.getBoundingClientRect(),
       brand = el.closest('.login-content').querySelector('.login-brand').getBoundingClientRect(),
-      selected = el.parentElement.querySelector('.login-current').getBoundingClientRect()
+      selected = el.parentElement.querySelector('.mobile-segmented__option--selected').getBoundingClientRect()
     return {
       buttonCenter: button.x + button.width / 2,
       textCenter: text.x + text.width / 2,

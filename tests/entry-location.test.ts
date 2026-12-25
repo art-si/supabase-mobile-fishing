@@ -1,3 +1,5 @@
+import * as locationErrors from '../src/_mobile-core/location-error'
+import * as runtimeFailure from '../src/_mobile-core/runtime-failure'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -34,6 +36,11 @@ function harness(result: string | { longitude: number; latitude: number }, platf
   }).outputText
   runInNewContext(compiled, {
     exports,
+    require(id: string) {
+      if (id === '@mobile-core/location-error') return locationErrors
+      assert.equal(id, '@mobile-core/runtime-failure')
+      return runtimeFailure
+    },
     setTimeout,
     clearTimeout,
     wx: {
@@ -89,7 +96,9 @@ test('a disabled system switch is explained and opens its system prompt only aft
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText
   const modules: Record<string, unknown> = {
+    '@mobile-core/location-error': locationErrors,
     vue,
+    './app-activity': { appForeground: vue.ref(true) },
     './entry-privacy': { entryPrivacyReady: vue.ref(true) },
     '@/domain/rules': { validCoordinates: () => true },
     '@/platforms/entry-location': {
@@ -97,7 +106,7 @@ test('a disabled system switch is explained and opens its system prompt only aft
       openAndroidLocationSettings: async () => false,
       captureEntryLocation: async (requestSwitch: boolean) => {
         requests.push(requestSwitch)
-        if (!requestSwitch) throw { message: 'LOCATION_SERVICE_OFF' }
+        if (!requestSwitch) throw { code: 'LOCATION_SERVICE_OFF', message: 'changed' }
         return { longitude: 120, latitude: 31, crs: 'GCJ-02', coarse: true }
       }
     }
@@ -117,7 +126,9 @@ test('home stays location-free, nearby spots can restore a grant only after priv
   const exports: Record<string, any> = {}
   let checks = 0, captures = 0
   const modules: Record<string, unknown> = {
+    '@mobile-core/location-error': locationErrors,
     vue,
+    './app-activity': { appForeground: vue.ref(true) },
     './entry-privacy': { entryPrivacyReady: approved },
     '@/domain/rules': { validCoordinates: () => true },
     '@/platforms/entry-location': {
@@ -131,12 +142,17 @@ test('home stays location-free, nearby spots can restore a grant only after priv
     { exports, require: (id: string) => modules[id] })
   exports.startEntryLocation()
   await exports.checkEntryLocation(true)
-  await exports.restoreNearbyLocation()
   assert.equal(checks, 0); assert.equal(captures, 0)
   approved.value = true
   await exports.checkEntryLocation()
   assert.equal(checks, 0); assert.equal(captures, 0)
+  // A cold nearby tab can mount before consent. Only resume its pending
+  // request once both privacy consent and the foreground flag are set.
+  approved.value = false
   await exports.restoreNearbyLocation()
+  assert.equal(checks, 0); assert.equal(captures, 0)
+  approved.value = true
+  await exports.checkEntryLocation()
   assert.equal(checks, 1)
   await exports.restoreNearbyLocation()
   assert.equal(captures, 1)
@@ -152,7 +168,9 @@ test('nearby restore never prompts, respects manual search and ignores a late fi
   let changed: (state: PermissionState) => void = () => {}
   let complete: () => void = () => {}
   const modules: Record<string, unknown> = {
+    '@mobile-core/location-error': locationErrors,
     vue,
+    './app-activity': { appForeground: vue.ref(true) },
     './entry-privacy': { entryPrivacyReady: vue.ref(true) },
     '@/domain/rules': { validCoordinates: () => true },
     '@/platforms/entry-location': {
@@ -194,7 +212,10 @@ function nearbyDevice(platform: 'H5' | 'APP') {
   let permission = 'prompt', service = true, hang = false
   const point = { longitude: 120, latitude: 31, accuracyM: 1600, reducedAccuracy: true }
   const modules: Record<string, unknown> = {
+    '@mobile-core/location-error': locationErrors,
+    '@mobile-core/runtime-failure': runtimeFailure,
     vue,
+    './app-activity': { appForeground: vue.ref(true) },
     './entry-privacy': { entryPrivacyReady: vue.ref(true) },
     '@/domain/rules': { validCoordinates: () => true },
     '@capacitor/core': {
@@ -215,7 +236,7 @@ function nearbyDevice(platform: 'H5' | 'APP') {
       async captureCapacitorGcj02() { actions.push('android-fix'); return point },
       async captureNativeGcj02({ requestLocationService }: { requestLocationService: boolean }) {
         if (requestLocationService) { actions.push('harmony-switch'); service = true }
-        if (!service) throw new Error('LOCATION_SERVICE_OFF')
+        if (!service) throw new locationErrors.LocationError('LOCATION_SERVICE_OFF', '已更改的说明')
         actions.push('harmony-fix')
         return point
       }
@@ -294,4 +315,10 @@ test('a simulator permission failure is reported separately without bypassing re
   await assert.rejects(harness(message, 'devtools')(), { message: 'LOCATION_DEVTOOLS_UNAVAILABLE' })
   await assert.rejects(harness(message, 'android')(), { message: 'LOCATION_NOT_ENABLED' })
   await assert.rejects(harness('getFuzzyLocation:fail requiredPrivateInfos is missing', 'devtools')(), { message: 'LOCATION_NOT_ENABLED' })
+})
+
+test('location recovery never derives permission from message text', () => {
+  assert.equal(locationErrors.locationFailure(new Error('LOCATION_DENIED')), 'unavailable')
+  assert.equal(locationErrors.locationFailure({ code: 'LOCATION_TIMEOUT', message: '权限未开启' }), 'timeout')
+  assert.equal(locationErrors.locationFailure({ code: 'OS-PLUG-GLOC-0003', message: '定位超时' }), 'denied')
 })

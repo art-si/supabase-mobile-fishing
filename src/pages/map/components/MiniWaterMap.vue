@@ -9,13 +9,16 @@ const systemInsets = inject(systemInsetsKey, useSystemInsets, true)
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
-import { activateButtonKey, preventActionKey } from '@mobile-core/action-keyboard'
+import MobileGlassToolbar from '@mobile-core/components/MobileGlassToolbar.vue'
 import { mapFooterLayout, mapWindowBottomInset } from '@mobile-core/map-footer-layout'
 import MapZones from '@/components/MapZones.vue'
 import NativeWaterMap from './NativeWaterMap.vue'
 import WaterMapUnavailable from './WaterMapUnavailable.vue'
 import WaterMapSelection from './WaterMapSelection.vue'
 import { useAuthStore } from '@/stores/auth'
+// #ifdef APP-HARMONY
+import { useAppearanceStore } from '@/stores/appearance'
+// #endif
 import { entryPosition } from '@/services/entry-location'
 import { captureEntryLocation, type EntryLocation } from '@/platforms/entry-location'
 import { searchMapPlaces, searchMapWaterPlaces, lookupMapRegion } from '@/services/amap'
@@ -49,6 +52,12 @@ function moveCamera(point: { longitude: number; latitude: number }, zoom: number
 const selected = ref<SelectedPlace | null>(null)
 const positionMarker = ref<SelectedPlace | null>(null)
 const water = ref<NearbyWater>()
+// A transient pin can never satisfy confirm() or change a saved selection.
+const suggestionWater = ref<NearbyWater>()
+const suggestionPin = computed(() => {
+  const preview = suggestionWater.value
+  return preview ? waterSelection(preview.point, preview.name, preview.nameUnavailable) : null
+})
 // Public geometry already verified in this map session, never a guessed POI.
 // An inside-water tap has distance zero and does not need another network lookup.
 const knownWaters: NearbyWater[] = []
@@ -76,8 +85,39 @@ let zoneFocusRequestId = 0
 function focusZone(id: string) {
   zoneFocus.value = { id, request: ++zoneFocusRequestId }
 }
-const suggestions = computed(() => places.value.map(place => ({ id: place.id, label: place.name, description: [searchIsLandmark.value ? '相关地点' : '', place.address].filter(Boolean).join(' · ') })))
-const waterCredit = computed(() => water.value?.source === 'index' || water.value?.source === 'live' || zones.value.some(zone => !!zone.water_attribution))
+// #ifdef APP-HARMONY
+const appearance = useAppearanceStore()
+// #endif
+const searchSurfaceColor = computed(() => {
+  // #ifdef APP-HARMONY
+  return appearance.palette.paper
+  // #endif
+  // #ifndef APP-HARMONY
+  return undefined
+  // #endif
+})
+const searchPlaceholder = computed(() => {
+  // #ifdef APP-HARMONY
+  return props.pick && !props.waterPick ? '搜索地点或地标' : '搜索城市或水域'
+  // #endif
+  // #ifndef APP-HARMONY
+  return '城市或水域'
+  // #endif
+})
+function suggestionAddress(address: string) {
+  // #ifdef APP-HARMONY
+  // AMap returns a space-delimited administrative path on the native endpoint.
+  // Keep the street if present. Never shorten an address shared by two results.
+  const local = address.trim().replace(/^(?:\S+省\s+)?\S+市\s+/, '')
+  if (places.value.length === 1 && local) return local
+  // #endif
+  return address
+}
+const suggestions = computed(() => places.value.map(place => ({
+  id: place.id, label: place.name,
+  description: [searchIsLandmark.value ? '相关地点' : '', suggestionAddress(place.address)].filter(Boolean).join(' · ')
+})))
+const waterCredit = computed(() => !!suggestionWater.value || water.value?.source === 'index' || water.value?.source === 'live' || zones.value.some(zone => !!zone.water_attribution))
 const creditHeight = ref(0)
 const windowBottom = ref(mapWindowBottomInset(uni.getWindowInfo()))
 const windowHeight = ref(uni.getWindowInfo().windowHeight)
@@ -109,8 +149,8 @@ const layout = computed(() => {
   // #endif
   return {
     search: searchAside
-      ? { left: 'auto', right: end || 'var(--fishing-page-end)', width: sideWidth, top: '12px' }
-      : start && end ? { left: start, right: end, top: '12px' } : undefined,
+      ? { left: 'auto', right: end || 'var(--fishing-page-end)', width: sideWidth, top: '6px' }
+      : start && end ? { left: start, right: end, top: '6px' } : undefined,
     recovery: start && end ? { paddingLeft: start, paddingRight: end, paddingBottom: Math.max(12, bottom) + 'px' } : undefined,
     controls: {
       right: end, bottom: footer.controls + 'px',
@@ -129,7 +169,7 @@ let initialState: 'waiting' | 'running' | 'done' = 'waiting', initialRevision = 
 // Both interactive engines use their native camera; no static-image zoom conversion.
 const waterFocusZoom = 15
 const current = (version: number) => !disposed && visible.value && version === revision
-function clearSelection() { selected.value = null; positionMarker.value = null; water.value = undefined }
+function clearSelection() { suggestionWater.value = undefined; selected.value = null; positionMarker.value = null; water.value = undefined }
 function interacted() { initialState = 'done'; initialRevision++ }
 function measure() {
   void nextTick(() => {
@@ -284,7 +324,7 @@ function editSearch(value: string) {
   places.value = []; searchHint.value = ''; hint.value = ''; searching.value = selecting.value = locating.value = false
   clearSelection()
 }
-function dismissSearch() { searchRevision++; placePreviewRevision++; places.value = []; searching.value = false; searchHint.value = '' }
+function dismissSearch() { suggestionWater.value = undefined; searchRevision++; placePreviewRevision++; places.value = []; searching.value = false; searchHint.value = '' }
 async function search() {
   // A resolved label is a map selection, not a new query from the input watcher.
   if (focusedPlace.value || !query.value.trim() || !auth.signedIn) return
@@ -306,8 +346,12 @@ async function search() {
   finally { if (version === searchRevision) searching.value = false }
 }
 async function previewPlace(id: string) {
-  // Search suggestions only preview in browse mode. Pick mode needs an explicit choice.
+  // #ifdef APP-HARMONY
+  if (props.pick && !props.waterPick) return
+  // #endif
+  // #ifndef APP-HARMONY
   if (props.pick) return
+  // #endif
   const place = places.value.find(item => item.id === id)
   if (!place || !validCoordinates(place.longitude, place.latitude) || !visible.value) return
   const previewVersion = ++placePreviewRevision, searchVersion = searchRevision, selectionVersion = revision
@@ -317,6 +361,11 @@ async function previewPlace(id: string) {
     // Match H5's quiet, local preview. Committing a result below verifies live geometry/names.
     const result = await resolveNearbyWater([place.longitude, place.latitude], 2000)
     if (!isCurrent() || !result) return
+    if (props.pick) {
+      suggestionWater.value = result
+      moveCamera({ longitude: result.point[0], latitude: result.point[1] }, waterFocusZoom)
+      return
+    }
     water.value = result
     selected.value = waterSelection(result.point, result.name, result.nameUnavailable)
     moveCamera({ longitude: result.point[0], latitude: result.point[1] }, waterFocusZoom)
@@ -348,6 +397,7 @@ onMounted(() => {
   void initializePosition()
 })
 onHide(() => {
+  suggestionWater.value = undefined
   visible.value = false; revision++; searchRevision++; placePreviewRevision++
   pinDragging.value = false
   gestureChanged(false)
@@ -371,11 +421,11 @@ watch([entryPosition, () => auth.signedIn], () => { void initializePosition() },
 <template>
   <view class="mini-water-map" :style="{ height: frameHeight + 'px' }">
     <view v-if="!surfaceError" class="mini-water-map__search" :style="layout.search">
-      <MobileSearch v-if="auth.signedIn" :model-value="focusedPlace || query" name="water-map-search" label="搜索高德地点" placeholder="城市或水域"
+      <MobileSearch v-if="auth.signedIn" :model-value="focusedPlace || query" name="water-map-search" liquid label="搜索高德地点" :placeholder="searchPlaceholder" :harmony-surface-color="searchSurfaceColor"
         action-label="" :live="!focusedPlace" :auto-select-first="!focusedPlace" suggestion-icon="location-fill"
         :maxlength="80" :suggestions="suggestions" :suggestion-status="searching ? '' : searchHint"
         :loading="mapBusy || searching || selecting || locating"
-        loading-label="正在查找城市或水域"
+        :loading-label="searching ? '正在查找城市或水域' : locating ? '正在定位' : mapBusy ? '正在加载地图' : status"
         floating-suggestions @update:model-value="editSearch" @search="search" @select="choosePlace" @preview="previewPlace" @dismiss="dismissSearch" />
       <MobileAction v-else class="secondary" @click="auth.requireLogin()">登录后搜索地点</MobileAction>
       <text v-if="hint" class="mini-water-map__hint" role="status">{{ hint }}</text>
@@ -385,29 +435,25 @@ watch([entryPosition, () => auth.signedIn], () => { void initializePosition() },
         @static-search="$emit('staticSearch', query)" />
     </view>
     <view class="mini-water-map__canvas" :style="layout.canvas">
-      <NativeWaterMap ref="surface" :center="center" :zoom="scale" :camera-request="cameraRequest" :size="size" :active="visible" :selected="selected || positionMarker" :water="water" :zones="zones" :operation-pending="selecting || locating" :three-dimensional="threeDimensional"
+      <NativeWaterMap ref="surface" :center="center" :zoom="scale" :camera-request="cameraRequest" :size="size" :active="visible" :selected="suggestionPin || selected || positionMarker" :water="suggestionWater || water" :zones="zones" :operation-pending="selecting || locating" :three-dimensional="threeDimensional"
         @interact="interactMap" @point="tapMap" @bounds="bounds = $event" @busy="mapBusy = $event" @available="mapAvailable = $event" @zoom="viewportScale = $event"
         @pan="panMap" @gesture="gestureChanged" @pin-drag="dragPin" @pin-drop="dropPin" @pin-error="hint = $event" @zone="focusZone" @failure="surfaceError = $event" />
-      <view v-if="mapAvailable" class="mini-water-map__controls" :style="layout.controls">
-        <!-- #ifdef APP && VUE3-VAPOR -->
-<MobileAction class="mobile-action mini-water-map__control mini-water-map__control--first" role="button" :tabindex="pinDragging ? -1 : 0" hover-class="mobile-action--pressed" :aria-label="threeDimensional?'切换二维地图':'切换三维地图'" :aria-pressed="threeDimensional" :aria-disabled="pinDragging || undefined" :disabled="pinDragging" @click="threeDimensional=!threeDimensional"  ><text class="mini-water-map__control-label">{{threeDimensional?'2D':'3D'}}</text></MobileAction>
-<!-- #endif -->
-<!-- #ifndef APP && VUE3-VAPOR -->
-<button class="mobile-action mini-water-map__control mini-water-map__control--first" role="button" :tabindex="pinDragging ? -1 : 0" hover-class="mobile-action--pressed" :aria-label="threeDimensional?'切换二维地图':'切换三维地图'" :aria-pressed="threeDimensional" :aria-disabled="pinDragging || undefined" :disabled="pinDragging" @click="threeDimensional=!threeDimensional" @keydown="preventActionKey" @keyup="activateButtonKey"><text class="mini-water-map__control-label">{{threeDimensional?'2D':'3D'}}</text></button>
-<!-- #endif -->
-        <!-- #ifdef APP && VUE3-VAPOR -->
-<MobileAction class="mobile-action mini-water-map__control" role="button" tabindex="0" hover-class="mobile-action--pressed" aria-label="地图内禁钓区域" @click="zonePanel?.openList()"  ><MobileIcon name="shield" :size="22" color="var(--ink)" /></MobileAction>
-<!-- #endif -->
-<!-- #ifndef APP && VUE3-VAPOR -->
-<button class="mobile-action mini-water-map__control" role="button" tabindex="0" hover-class="mobile-action--pressed" aria-label="地图内禁钓区域" @click="zonePanel?.openList()" @keydown="preventActionKey" @keyup="activateButtonKey"><MobileIcon name="shield" :size="22" color="var(--ink)" /></button>
-<!-- #endif -->
-        <!-- #ifdef APP && VUE3-VAPOR -->
-<MobileAction class="mobile-action mini-water-map__control" role="button" :tabindex="locating ? -1 : 0" hover-class="mobile-action--pressed" :aria-label="locating ? '定位中' : pick && !waterPick ? '回到当前位置' : '定位附近水域'" :aria-disabled="locating || undefined" :disabled="locating" @click="position"  ><MobileIcon name="locate" :size="22" color="var(--ink)" /></MobileAction>
-<!-- #endif -->
-<!-- #ifndef APP && VUE3-VAPOR -->
-<button class="mobile-action mini-water-map__control" role="button" :tabindex="locating ? -1 : 0" hover-class="mobile-action--pressed" :aria-label="locating ? '定位中' : pick && !waterPick ? '回到当前位置' : '定位附近水域'" :aria-disabled="locating || undefined" :disabled="locating" @click="position" @keydown="preventActionKey" @keyup="activateButtonKey"><MobileIcon name="locate" :size="22" color="var(--ink)" /></button>
-<!-- #endif -->
-      </view>
+      <MobileGlassToolbar v-if="mapAvailable" vertical label="地图工具" class="mini-water-map__controls" :style="layout.controls">
+        <MobileAction class="mini-water-map__control mini-water-map__control--first" variant="icon" glass-material="clear"
+          :aria-label="threeDimensional ? '切换二维地图' : '切换三维地图'" :aria-pressed="threeDimensional"
+          :disabled="pinDragging" @click="threeDimensional = !threeDimensional">
+          <text class="mini-water-map__control-label">{{ threeDimensional ? '2D' : '3D' }}</text>
+        </MobileAction>
+        <MobileAction class="mini-water-map__control" variant="icon" glass-material="clear"
+          aria-label="地图内禁钓区域" @click="zonePanel?.openList()">
+          <MobileIcon name="shield" :size="22" color="var(--ink)" />
+        </MobileAction>
+        <MobileAction class="mini-water-map__control" variant="icon" glass-material="clear"
+          :aria-label="locating ? '定位中' : pick && !waterPick ? '回到当前位置' : '定位附近水域'"
+          :disabled="locating" @click="position">
+          <MobileIcon name="locate" :size="22" color="var(--ink)" />
+        </MobileAction>
+      </MobileGlassToolbar>
       <MapZones ref="zonePanel" :bounds="bounds" :active="visible" :focus-request="zoneFocus" @overlays="zones = $event" />
     </view>
     <view v-if="showSelection && selected" class="mini-water-map__selection" :style="layout.selection">
@@ -463,6 +509,8 @@ clip-path: inset(50%);
 @media (orientation: landscape) and (max-height: 500px) { .mini-water-map__search { --mobile-search-suggestions-height: 38vh; } }
 /* #endif */
 /* #ifdef APP && VUE3-VAPOR */
+/* Vapor can paint native text outside the clipped 1px live region. */
+.mini-water-map__announcement { color: transparent; font-size: 1px; }
 .mini-water-map { display: flex; flex-direction: column; }
 .mini-water-map__controls { display: flex; flex-direction: column; }
 .mini-water-map__control { margin-top: var(--fishing-gap-small, 8px); }

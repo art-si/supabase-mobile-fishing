@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { onScopeDispose, ref, watch } from 'vue'
 import { onHide } from '@dcloudio/uni-app'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
@@ -40,6 +41,11 @@ watch(reason, (value) => {
 onHide(clear)
 onScopeDispose(clear)
 function prepare() {
+  if (busy.value) return
+  if (notice.value) {
+    uni.navigateTo({ url: '/pages/content-report/index' })
+    return
+  }
   if (props.owner !== auth.userId && auth.requireLogin()) open.value = true
 }
 defineExpose({ prepare })
@@ -66,7 +72,7 @@ async function submit() {
     notice.value = result.duplicate
       ? '你已提交过这条内容，可在我的社区举报查看进度。'
       : '举报已提交，可在我的社区举报查看进度。'
-    uni.showToast({
+    showMobileNotice({
       title: result.duplicate ? '已提交过此举报' : '举报已提交',
       icon: result.duplicate ? 'none' : 'success'
     })
@@ -79,7 +85,7 @@ async function submit() {
 </script>
 <template>
   <view v-if="owner !== auth.userId" class="stack stack--tight">
-    <MobileAction v-if="!hideTrigger" class="text-action" @click="prepare">{{
+    <MobileAction v-if="!hideTrigger && !notice" class="text-action" @click="prepare">{{
       type === 'spot' ? '信息失效 / 提交纠错' : type === 'comment' ? '举报评论' : '举报这条内容'
     }}</MobileAction>
     <template v-if="notice">
@@ -109,6 +115,7 @@ async function submit() {
           label="问题说明"
           multiline
           :maxlength="500"
+          :disabled="busy"
           :error="fieldError"
           :focus="focus"
           :adjust-position="false"
@@ -122,10 +129,12 @@ async function submit() {
           "
         />
         <text v-if="error" class="error mobile-stack-item" role="alert">{{ error }}</text>
-        <MobileAction class="primary mobile-stack-item" :disabled="busy" @click="submit">{{
+      </view>
+      <template #footer>
+        <MobileAction class="primary" block :disabled="busy" @click="submit">{{
           busy ? '正在提交…' : '提交举报'
         }}</MobileAction>
-      </view>
+      </template>
     </MobileBottomSheet>
   </view>
 </template>

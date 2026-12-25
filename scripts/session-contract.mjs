@@ -95,6 +95,7 @@ export async function sessionContract({
       return reply(makeSession(body.phone.endsWith('1') ? 'B' : 'A'))
     if (url.pathname === '/auth/v1/token') {
       const owner = /refresh-([AB])-/.exec(body.refresh_token)?.[1]
+      if (rejectA && owner === 'A') return reply({ error_code: 'session_not_found' }, 400)
       const gate = refreshGates.get(owner)
       if (gate) await gate.promise
       return reply(makeSession(owner))
@@ -103,7 +104,7 @@ export async function sessionContract({
       if (logoutGate) await logoutGate.promise
       return reply({}, failLogout ? 503 : 200)
     }
-    if (rejectA && who === 'A') return reply({ message: 'JWT expired' }, 401)
+    if (rejectA && who === 'A') return reply({ message: 'Access denied' }, 401)
     if (url.pathname === '/rest/v1/rpc/fishing_dictionaries' && req.method() === 'POST') return reply([])
     if (url.pathname === '/rest/v1/rpc/fishing_password_configured') return reply(true)
     if (url.pathname === '/functions/v1/amap') return reply({ code: 'MAP_SERVICE_UNAVAILABLE' }, 503)

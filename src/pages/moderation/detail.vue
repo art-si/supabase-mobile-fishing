@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MobileGlassBadge from '@mobile-core/components/MobileGlassBadge.vue'
 import { comparisonOptions, optionLabel } from '@/services/dictionaries'
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
@@ -11,6 +12,7 @@ import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import { useReportExplanation } from '@/composables/useReportExplanation'
+import { useReviewReasonSession } from '@/composables/useReviewReasonSession'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
@@ -46,6 +48,7 @@ const decision = ref<ReviewDecision>('published'),
   busy = ref(false),
   stale = ref(false),
   photosReady = ref(false)
+const { reasonSessions, beginReason, updateReason } = useReviewReasonSession(sheet, reason)
 let version = 0,
   requestId = '',
   attempted = ''
@@ -153,7 +156,7 @@ function prepare(value: ReviewDecision) {
     return
   if (value === 'published' && !mayApprove.value) return
   decision.value = value
-  reason.value = value === 'published' && item.value?.type !== 'comment' ? '审核通过' : ''
+  beginReason(value === 'published' && item.value?.type !== 'comment' ? '审核通过' : '')
   fieldError.value = ''
   saveError.value = ''
   requestId = createId()
@@ -286,8 +289,7 @@ watch(
         </template>
         <view class="panel stack">
           <view class="row row--between row--wrap"
-            ><text class="badge">{{ reportTypeLabels[item.type] }}</text
-            ><text class="caption">{{
+            ><MobileGlassBadge class="badge" compact :label="reportTypeLabels[item.type]" /><text class="caption">{{
               comparing
                 ? '当前展示版本'
                 : item.type === 'comment' && item.status === 'published'
@@ -362,7 +364,10 @@ watch(
               : '说明具体原因，帮助作者理解处理结果。内容不会被永久删除。'
         }}</text>
         <MobileField no-bottom-space class="mobile-stack-item"
-          v-model="reason"
+          v-for="session in reasonSessions"
+          :key="session"
+          :model-value="reason"
+          @update:model-value="updateReason(session, $event)"
           field="review-reason"
           label="处理说明"
           multiline

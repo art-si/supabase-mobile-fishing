@@ -1,3 +1,4 @@
+import { DISPLAY_STORAGE_KEY } from '@/domain/appearance'
 import { appForeground } from '@/services/app-activity'
 import { entryPrivacyReady } from '@/services/entry-privacy'
 import { refreshDictionaries } from '@/services/dictionaries'
@@ -26,7 +27,7 @@ export function createApp() {
   installHarmonyServices()
   // #endif
   const app = createSSRApp(App)
-  installMobilePlugins(app, { glassStorage: 'fishing.display.v1' })
+  installMobilePlugins(app, { glassStorage: DISPLAY_STORAGE_KEY })
   watch([appForeground, entryPrivacyReady], ([active, approved]) => {
     if (active && approved) void refreshDictionaries()
   }, { immediate: true })

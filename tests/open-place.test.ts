@@ -1,3 +1,4 @@
+import { mapSource } from '../src/domain/map'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -35,6 +36,7 @@ function harness() {
   runInNewContext(compiled, {
     exports,
     require(name: string) {
+      if (name === '@/domain/map') return { mapSource }
       assert.equal(name, '@mobile-core/map-links')
       return mapLinkModule
     },
@@ -51,7 +53,7 @@ test('Mini Program map copy waits for clipboard success and copies real provider
     const result = open(provider, place)
     void result.then(() => { settled = true }, () => { settled = true })
     assert.equal(requests.length, 1)
-    assert.equal(requests[0].data, mapLinkModule.mapLinks(provider, place).web)
+    assert.equal(requests[0].data, mapLinkModule.mapLinks(provider, { ...place, source: 'diaoyouji' }).web)
     assert.equal(requests[0].showToast, false)
     const copied = new URL(requests[0].data)
     assert.equal(copied.protocol, 'https:')

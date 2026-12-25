@@ -18,7 +18,11 @@ function module(name: string, deps: Record<string, any> = {}) {
   return exports
 }
 const coordinates = module('coordinates.ts')
-const { captureCapacitorGcj02 } = module('location.ts', { './coordinates': coordinates })
+const { captureCapacitorGcj02 } = module('location.ts', {
+  './coordinates': coordinates,
+  './location-error': module('location-error.ts'),
+  './runtime-failure': module('runtime-failure.ts')
+})
 function plugin(location = 'granted', coarseLocation = location) {
   const calls: any[] = []
   return {

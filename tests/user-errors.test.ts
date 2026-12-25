@@ -1,3 +1,5 @@
+import * as locationErrors from '../src/_mobile-core/location-error'
+import * as runtimeFailure from '../src/_mobile-core/runtime-failure'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -31,6 +33,12 @@ test('global error copy rejects arbitrary vendor, configuration and storage diag
   assert.equal(userErrors.serviceErrorMessage('constructor'), undefined)
 })
 
+test('untrusted text cannot impersonate a local range or override a known code', () => {
+  assert.equal(errorText({ message: '请填写 0–10000 之间的数字' }), userErrors.unknownErrorMessage)
+  assert.equal(errorText({ message: '请填写昵称', code: 'SESSION_CHANGED' }), userErrors.serviceErrorMessage('SESSION_CHANGED'))
+  assert.throws(() => optionalNumber('-1', 12.5), error => errorText(error) === '请填写 0–12.5 之间的数字')
+})
+
 test('local validation and business recovery messages survive the safe boundary', () => {
   for (const validate of [() => normalizePhone('123'), () => optionalNumber('-1', 10000)]) {
     assert.throws(validate, (error: unknown) => {
@@ -44,8 +52,10 @@ test('local validation and business recovery messages survive the safe boundary'
     '有照片尚未上传，请重试或移除后保存',
     '请先登录，原账号草稿会保留',
     '这条记录已有新版本，你的修改已保留',
-  ])
-    assert.equal(errorText(new Error(message)), message)
+  ]) {
+    assert.equal(errorText(new userErrors.UserFacingError(message)), message)
+    assert.equal(errorText(new Error(message)), userErrors.unknownErrorMessage)
+  }
   assert.equal(
     errorText(new Error('请填写 0–10000 secret 之间的数字')),
     userErrors.unknownErrorMessage
@@ -82,7 +92,7 @@ test('every auth response copy remains user-readable without upstream text', () 
   ]) {
     for (const status of [400, 401, 429, 503]) {
       const message = authErrorMessage(code, status)
-      assert.equal(errorText(Object.assign(new Error(message), { code, status })), message)
+      assert.equal(errorText(Object.assign(new userErrors.UserFacingError(message), { code, status })), message)
     }
   }
   assert.equal(
@@ -112,6 +122,7 @@ function moduleHarness(file: string, dependencies: Record<string, unknown>, glob
       setTimeout,
       clearTimeout,
       require(name: string) {
+        if (name === '@mobile-core/runtime-failure') return runtimeFailure
         assert.ok(name in dependencies, name)
         return dependencies[name]
       },
@@ -139,13 +150,16 @@ function browserMap(
         }
       },
       '@/domain/user-errors': userErrors,
+      '@mobile-core/location-error': locationErrors,
       '@/domain/weather': weatherDomain,
       './amap-service-host': { amapServiceHost },
       '../../supabase/functions/_shared/water-places': waterPlaces,
       '@/domain/rules': { validCoordinates },
       '@capacitor/core': { Capacitor: { isNativePlatform: () => false } },
-      '@mobile-core/location': {},
-      '@mobile-core/browser-sdk': moduleHarness('@mobile-core/browser-sdk.ts', {}, { document: options.document })
+      '@mobile-core/location': { LocationPermissionError: class extends Error {} },
+      '@mobile-core/amap-js': moduleHarness('@mobile-core/amap-js.ts', {
+        './browser-sdk': moduleHarness('@mobile-core/browser-sdk.ts', {}, { document: options.document })
+      })
     },
     {
       window: {

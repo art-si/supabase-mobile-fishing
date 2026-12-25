@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MobileGlassBadge from '@mobile-core/components/MobileGlassBadge.vue'
 import { searchScopes } from '@/services/dictionaries'
 import { computed, ref, watch } from 'vue'
 // #ifdef H5
@@ -248,6 +249,7 @@ function confirm() {
         <MobileSearch
           v-model="query"
           name="static-map-search"
+          liquid
           label="搜索高德地点"
           :placeholder="scope === 'water' ? '搜索水域名称' : '搜索地点或地标'"
           :maxlength="80"
@@ -270,7 +272,7 @@ function confirm() {
           </template>
         </MobileSearch>
         <MobileAction v-if="!selected && (items.length > 3 || hasMore)" class="secondary mobile-stack-item"
-          :aria-expanded="allResults" aria-controls="static-map-search-suggestions" @click="toggleResults"
+          glass-material="clear" :aria-expanded="allResults" aria-controls="static-map-search-suggestions" @click="toggleResults"
           >{{ allResults ? '收起结果' : '查看全部结果' }}</MobileAction>
       </view>
       <MobileLoadError
@@ -285,8 +287,7 @@ function confirm() {
       <view v-if="selected" class="panel stack mobile-stack-item">
         <text v-if="waterPick" class="caption">搜索地点：{{ selected.name }}</text>
         <view v-else class="stack stack--tight"
-          ><text class="badge">{{ pick ? '待回填的位置' : '选中地点' }}</text
-          ><text class="heading">{{ selected.name }}</text
+          ><MobileGlassBadge class="badge" compact :label="pick ? '待回填的位置' : '选中地点'" /><text class="heading">{{ selected.name }}</text
           ><text class="caption">{{ selected.address }}</text></view
         >
         <text v-if="waterTarget" class="mobile-stack-item" :class="waterPick ? 'heading' : 'name'" role="status">{{

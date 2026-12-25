@@ -18,11 +18,12 @@ import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import FishingPrivacyGate from './FishingPrivacyGate.vue'
 // #endif
 import { entryPrivacyReady } from '@/services/entry-privacy'
+import { compactTypeTokens, useDisplaySettings } from '@mobile-core/display-settings'
 import { useAppearanceStore } from '@/stores/appearance'
 import { useAuthStore } from '@/stores/auth'
 // #ifdef APP && VUE3-VAPOR
 import { useSystemInsets } from '@mobile-core/system-insets'
-import { resolveNativeStyleAliases } from '@mobile-core/native-style-tokens'
+import { nativeReadingStyle, resolveNativeStyleAliases } from '@mobile-core/native-style-tokens'
 const nativeInsets = useSystemInsets()
 const nativeAliases = {
   '--fishing-title-size': '--mobile-type-title',
@@ -36,11 +37,12 @@ const nativeAliases = {
   '--fishing-name-size': '--mobile-type-name',
   '--fishing-nav-size': '--mobile-type-nav',
   '--fishing-value-size': '--mobile-type-value',
-  '--mobile-header-title-size': '--fishing-title-size',
-  '--mobile-action-link-font-size': '--fishing-label-size',
-  '--mobile-header-padding-left': '--mobile-page-inset-left',
-  '--mobile-header-padding-right': '--mobile-page-inset-right',
-  '--mobile-workspace-inset': '--mobile-page-inset-left'
+  '--fishing-card-padding': '--mobile-workspace-card-padding',
+  '--fishing-card-radius': '--mobile-workspace-card-radius',
+  '--fishing-control-radius': '--mobile-control-radius',
+  '--fishing-target': '--mobile-target',
+  '--fishing-inset': '--mobile-reading-inset',
+  '--fishing-gap': '--mobile-reading-gap'
 }
 // #endif
 import { sessionNotice, sessionReady } from '@/services/session'
@@ -51,78 +53,35 @@ const colorScheme = computed(() => theme.dark ? 'dark' : 'light')
 useConfigProvider({ theme: colorScheme, themeVars: computed(() => theme.variables) })
 // #endif
 const auth = useAuthStore()
+const display = useDisplaySettings()
 const nativePageStyle = computed(() => {
-  // #ifdef APP && VUE3-VAPOR
+  const scale = display?.settings.scale
+  const type = scale ? compactTypeTokens(scale, true) : {}
   const { mist, paper, inset, ink, reed, lake, lakeRgb, lakeSoft, onLake, line, danger, float, floatSoft, discussionName } = theme.palette
-  const actionScale = Number.parseFloat(nativeInsets.value['--mobile-type-action'] || '15') / 15
-  // The input role is 16px at both widths. Preserve the system scale for
-  // fishing's title and body before resolving the native header and aliases.
-  const textScale = Number.parseFloat(nativeInsets.value['--mobile-type-input'] || '16') / 16
-  const scaled = (px: number) => Math.round(px * textScale * 100) / 100 + 'px'
-  const readingSizes = {
-    '--mobile-type-title': scaled(16),
-    '--mobile-type-subtitle': scaled(15),
-    '--mobile-type-heading': scaled(15),
-    '--mobile-type-body': scaled(14),
-    '--mobile-type-action': scaled(14),
-    '--mobile-type-nav': scaled(11)
+  const tokens = {
+    ...type,
+    '--mobile-workspace-accent': lake, '--mobile-workspace-accent-surface': lakeSoft,
+    '--mobile-workspace-canvas': mist, '--mobile-workspace-surface': paper,
+    '--mobile-workspace-ink': ink, '--mobile-workspace-muted': reed, '--mobile-workspace-line': line,
+    '--mobile-workspace-on-accent': onLake,
+    '--mobile-row-icon-fill': display?.settings.icons === '填充' ? lakeSoft : 'transparent'
   }
-  const cardPadding = '12px'
+  // #ifdef APP && VUE3-VAPOR
+  const style = nativeReadingStyle({ ...nativeInsets.value, ...type }, !!props.tabbed, {
+    canvas: mist, surface: paper, subtle: inset, ink, muted: reed, line,
+    accent: lake, accentRgb: lakeRgb, accentSurface: lakeSoft, onAccent: onLake,
+    warning: float, warningSurface: floatSoft, danger
+  })
   return {
-    ...readingSizes,
-    ...resolveNativeStyleAliases({ ...nativeInsets.value, ...readingSizes }, nativeAliases),
-    backgroundColor: mist, color: ink,
+    ...style, ...tokens,
+    ...resolveNativeStyleAliases({ ...nativeInsets.value, ...style, ...tokens }, nativeAliases),
     '--mist': mist, '--paper': paper, '--inset': inset, '--ink': ink, '--reed': reed,
     '--lake': lake, '--lake-rgb': lakeRgb, '--lake-soft': lakeSoft, '--on-lake': onLake,
     '--line': line, '--danger': danger, '--float': float, '--float-soft': floatSoft,
     '--discussion-name': discussionName,
-    '--tms-primary': lake, '--tms-primary-strong': lake, '--tms-primary-soft': lakeSoft,
-    '--tms-orange-strong': float, '--tms-orange-soft': floatSoft,
-    '--mobile-action-link-color': lake,
-    '--tms-bg': mist, '--tms-surface': paper, '--tms-surface-soft': inset, '--tms-surface-muted': inset,
-    '--tms-text': ink, '--tms-text-strong': ink, '--tms-muted': reed,
-    '--tms-line': line, '--tms-line-subtle': line, '--tms-red-strong': danger,
-    '--mobile-workspace-canvas': mist, '--mobile-workspace-surface': paper,
-    '--mobile-workspace-card-padding': cardPadding, '--mobile-workspace-card-radius': '24px',
-    '--mobile-skeleton-avatar-size': '36px', '--mobile-skeleton-header-gap': '10px',
-    '--mobile-skeleton-header-margin': '2px', '--mobile-skeleton-line-height': '10px',
-    '--mobile-skeleton-line-gap': '8px', '--mobile-skeleton-fill': inset,
-    '--mobile-workspace-ink': ink, '--mobile-workspace-muted': reed,
-    '--mobile-workspace-accent': lake, '--mobile-workspace-focus': lake, '--mobile-workspace-on-accent': onLake,
-    '--mobile-workspace-line': line,
-    '--mobile-workspace-danger': danger,
-    '--mobile-avatar-background': inset,
-    '--mobile-empty-description-width': `${Math.round(210 * actionScale)}px`,
-    '--fishing-card-padding': cardPadding, '--fishing-card-radius': '24px',
-    '--mobile-segmented-background': paper, '--mobile-segmented-selection': lakeSoft,
-    '--mobile-directory-active-fill': lakeSoft, '--mobile-workspace-accent-surface': lakeSoft,
-    '--mobile-segmented-radius': '24px', '--mobile-group-radius': '24px',
-    '--mobile-control-radius': '16px', '--fishing-control-radius': '16px',
-    '--mobile-action-primary-radius': '24px', '--mobile-list-border': 'transparent',
-    '--mobile-stack-gap': '12px', '--mobile-stack-gap-tight': '8px',
-    '--mobile-auth-title-size': scaled(18),
-    '--mobile-rail-max-width': '480px', '--mobile-rail-inset': '12px',
-    '--fishing-target': '44px', '--fishing-inset': '12px', '--fishing-gap': '10px',
-    '--mobile-header-content-height': '44px', '--mobile-header-accessory-size': '44px',
-    '--mobile-header-padding-top': (6 + Number.parseFloat(nativeInsets.value['--mobile-safe-top'] || '0')) + 'px',
-    '--mobile-header-padding-bottom': '4px',
-    '--mobile-header-title-size': scaled(props.tabbed ? 18 : 16),
-    '--mobile-segmented-touch-height': '44px',
-    '--mobile-header-background': mist,
-    '--mobile-header-foreground': ink, '--mobile-header-meta-color': reed,
-    '--mobile-header-accessory-background': props.tabbed ? lakeSoft : paper, '--mobile-header-accessory-color': lake,
-    '--mobile-header-icon-size': props.tabbed ? '20px' : '18px',
-    '--mobile-header-accessory-border': props.tabbed ? lakeSoft : line, '--mobile-header-pressed-background': lakeSoft,
-    '--mobile-field-background': inset, '--mobile-field-line': line,
-    '--tms-control-radius': '16px', '--mobile-field-focus-radius': '17px',
-    '--mobile-field-error': danger,
-    '--mobile-field-grouped-textarea-height': `${Math.max(102, Number.parseFloat(nativeInsets.value['--mobile-multiline-content-height'] || '100'))}px`,
-    '--tms-control-height': `${Math.max(props.narrow ? 48 : 44, Math.ceil(1.45 * 16 * textScale + 16))}px`,
-    '--mobile-select-options-top': '8px', '--mobile-select-option-border-width': '0px'
-    , '--mobile-sheet-close-size': '48px'
   }
   // #endif
-  return {}
+  return tokens
 })
 const props = defineProps<{
   title: string
@@ -146,6 +105,7 @@ defineEmits<{ action: [] }>()
 <template>
   <wd-config-provider :theme="colorScheme" :theme-vars="theme.variables">
     <MobileWorkspace
+      appearance-managed brand-display
       :native-style="nativePageStyle"
       :scroll-body-id="entryBlocked ? undefined : scrollBodyId"
       :container-class="[
@@ -155,7 +115,7 @@ defineEmits<{ action: [] }>()
         `fishing-skin-${theme.skin}`,
         narrow ? 'fishing-page--narrow' : '',
         edgeToBottom ? 'fishing-page--edge-to-bottom' : '',
-        tabbed && !entryBlocked ? 'fishing-page--tabbed' : ''
+        tabbed && !entryBlocked ? 'fishing-page--tabbed mobile-scene-feed' : ''
       ]"
     >
       <template #header>

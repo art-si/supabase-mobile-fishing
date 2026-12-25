@@ -20,6 +20,7 @@ import MobileMultiChoice from '@mobile-core/components/MobileMultiChoice.vue'
 import MobileComboField from '@mobile-core/components/MobileComboField.vue'
 import MobileDateTimeField from '@mobile-core/components/MobileDateTimeField.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+import MobileGlassAccordion from '@mobile-core/components/MobileGlassAccordion.vue'
 import { revealControl } from '@mobile-core/form-focus'
 import { WaterNotFound } from '@/platforms/water-location'
 import { locateSpot, describeSpotWater } from '@/platforms/spot-location'
@@ -56,6 +57,15 @@ const locating = ref(false),
   locationLabel = ref(''),
   locationError = ref(''),
   detailsOpen = ref(false)
+const detailsAccordion = ref<InstanceType<typeof MobileGlassAccordion>>()
+const detailsItems = [{
+  id: 'spot-details', title: '补充钓位信息（选填）',
+  subtitle: '到达说明、鱼情和现场照片', content: '',
+}]
+const detailsSelection = computed({
+  get: () => detailsOpen.value ? 'spot-details' : '',
+  set: (id: string) => { detailsOpen.value = id === 'spot-details' },
+})
 const exactPoint = computed(() => canSaveSpotPoint(draft.value, locationResolved.value))
 const prohibition = ref<SpotProhibition | null>(null)
 const prohibited = computed(() => prohibition.value?.blocked && !(editor.editing.value && draft.value.fishing_status === 'prohibited'))
@@ -377,7 +387,9 @@ async function submit() {
   }
   if (errors.value.media || errors.value.observed_on) {
     detailsOpen.value = true
-    void revealControl(errors.value.media ? 'spot-media-group' : 'spot-date-group')
+    const target = errors.value.media ? 'spot-media-group' : 'spot-date-group'
+    if (detailsAccordion.value) void detailsAccordion.value.revealField(target, errors.value.media ? '.mobile-media-uploader__retry' : '.mobile-picker-trigger')
+    else void revealControl(target)
     return
   }
   if (!auth.requireLogin()) return
@@ -445,7 +457,7 @@ async function submit() {
             errors.location || locationError
           }}</text>
           <MobileControlRow class="mobile-stack-item spot-entry__actions" :field-basis="130" :action-basis="110" :field-grow="1" :gap="8" stretch>
-            <MobileAction :class="exactPoint && !prohibited ? 'secondary mobile-secondary-action' : 'primary mobile-primary-action'" :disabled="busy" @click="select">{{
+            <MobileAction class="primary mobile-primary-action" tone="primary" :disabled="busy" @click="select">{{
               exactPoint ? '更换水域' : '水域地图选点'
             }}</MobileAction>
             <template #action><MobileAction
@@ -507,24 +519,9 @@ async function submit() {
             }}</text>
           </view>
         </view>
-        <view class="panel stack mobile-card-surface mobile-stack-item">
-          <MobileAction
-            class="spot-entry__disclosure"
-            :aria-expanded="detailsOpen"
-            aria-controls="spot-details"
-            @click="detailsOpen = !detailsOpen"
-          >
-            <view class="stack stack--tight"
-              ><text class="name">补充钓位信息（选填）</text
-              ><text class="caption mobile-stack-item--tight">到达说明、鱼情和现场照片</text></view
-            >
-            <MobileIcon
-              name="chevron"
-              :size="18"
-              :class="['spot-entry__chevron', { 'spot-entry__chevron--open': detailsOpen }]"
-            />
-          </MobileAction>
-          <view v-show="detailsOpen" id="spot-details" class="stack mobile-stack-item">
+        <MobileGlassAccordion ref="detailsAccordion" v-model="detailsSelection" :items="detailsItems"
+          class="mobile-stack-item" tiles keep-mounted>
+          <view class="stack">
             <MobileField
               no-bottom-space
               v-model="draft.access_note"
@@ -592,7 +589,7 @@ async function submit() {
               date-only
             /></view>
           </view>
-        </view>
+        </MobileGlassAccordion>
         <text v-if="error && !editor.conflict.value" class="error mobile-stack-item" role="alert">{{ error }}</text>
         <MobileAction
           class="primary mobile-primary-action mobile-stack-item"
@@ -645,7 +642,6 @@ async function submit() {
 /* #ifdef APP && VUE3-VAPOR */
 .spot-entry__address { margin-left: 12px; }
 .spot-entry__relocate-label { margin-left: 5px; }
-.spot-entry__chevron { margin-left: 12px; }
 /* #endif */
 .spot-entry__pin {
   display: flex;
@@ -664,14 +660,5 @@ async function submit() {
   /* #endif */
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.spot-entry__disclosure > .stack {
-  min-width: 0;
-}
-.spot-entry__chevron {
-  transform: rotate(90deg);
-}
-.spot-entry__chevron--open {
-  transform: rotate(-90deg);
 }
 </style>

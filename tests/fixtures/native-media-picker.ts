@@ -36,6 +36,8 @@ export function nativePicker(harmony = false) {
   const session = load('media-picker-session.ts')
   const picker = load('media-choose.ts', {
     './media-picker-session': session,
+    './media-signature': load('media-signature.ts'),
+    './runtime-failure': load('runtime-failure.ts'),
     './native-media-file': harmony ? load('native-media-file.ts') : undefined
   })
   return {

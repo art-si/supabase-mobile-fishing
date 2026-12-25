@@ -1,4 +1,4 @@
-import { authenticate, settings } from '../_shared/http.ts'
+import { authenticate, rpcErrorCode, settings } from '../_shared/http.ts'
 import { createMapHandler, MapError } from './handler.ts'
 import { lookupTileWater } from '../_shared/water-tiles.ts'
 
@@ -15,9 +15,9 @@ async function rpc(token: string, name: string, body: unknown) {
     signal: AbortSignal.timeout(5000)
   })
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}))
-    if (String(error.message).includes('RATE_LIMIT')) throw new MapError('MAP_QUOTA_EXCEEDED', 429)
-    if (String(error.message).includes('NOT_FOUND')) throw new MapError('NOT_FOUND', 404)
+    const code = await rpcErrorCode(response)
+    if (code === 'RATE_LIMIT') throw new MapError('MAP_QUOTA_EXCEEDED', 429)
+    if (code === 'NOT_FOUND') throw new MapError('NOT_FOUND', 404)
     throw new MapError('MAP_BACKEND_UNAVAILABLE', 503)
   }
   return response.json()

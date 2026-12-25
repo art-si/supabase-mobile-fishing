@@ -51,6 +51,7 @@ function runtime(pick = true) {
     '@mobile-core/action-keyboard': {},
     '@mobile-core/map-footer-layout': mapFooterLayout,
     '../action-keyboard': {},
+    '../display-settings': { useControlGlass: () => Vue.ref(false) },
     '../keyboard-layout': keyboardLayout,
     '../form-focus': { useNativeFieldAttributes: () => Vue.ref(), nativeFieldOf: () => undefined },
   }

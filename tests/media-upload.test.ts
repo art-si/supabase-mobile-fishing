@@ -1,10 +1,11 @@
+import * as runtimeFailure from '../src/_mobile-core/runtime-failure'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { ref, watch } from 'vue'
-import { serviceErrorMessage, userErrorText } from '../src/domain/user-errors'
+import { serviceErrorMessage, userErrorText, UserFacingError } from '../src/domain/user-errors'
 import type { UploadOptions } from '../src/_mobile-core/upload-progress'
 import { VideoPreparationError } from '../src/_mobile-core/video-prepare'
 import type { Media } from '../src/domain/models'
@@ -75,7 +76,7 @@ function harness(
     './http': { ApiError },
     '@/domain/rules': {},
     '@/stores/auth': {},
-    '@/domain/user-errors': { serviceErrorMessage },
+    '@/domain/user-errors': { serviceErrorMessage, UserFacingError },
     '@mobile-core/video-choose': { chooseVideoFile: async () => null },
     '@mobile-core/upload-progress': uploadProgress,
     '@/platforms/video-conversion': { convertBrowserVideo: async () => new Blob() },
@@ -114,6 +115,7 @@ function harness(
       exports,
       Error,
       require: (name: string) => {
+        if (name === '@mobile-core/runtime-failure') return runtimeFailure
         assert.ok(name in dependencies, name)
         return dependencies[name]
       },
@@ -254,6 +256,8 @@ test('photo errors distinguish size, format, auth, quota and service failures wi
   const m = harness()
   for (const [status, body, code] of [
     [413, { error: 'IMAGE_DIMENSIONS_TOO_LARGE' }, 'IMAGE_DIMENSIONS_TOO_LARGE'],
+    [413, { code: 'IMAGE_DIMENSIONS_TOO_LARGE', message: 'changed' }, 'IMAGE_DIMENSIONS_TOO_LARGE'],
+    [413, { code: 'INVALID_FILE', error: 'IMAGE_DIMENSIONS_TOO_LARGE' }, 'IMAGE_INPUT_TOO_LARGE'],
     [413, { error: 'INVALID_FILE' }, 'IMAGE_INPUT_TOO_LARGE'],
     [415, null, 'IMAGE_UNSUPPORTED'],
     [422, { error: 'private diagnostic' }, 'IMAGE_PREPARATION_FAILED'],

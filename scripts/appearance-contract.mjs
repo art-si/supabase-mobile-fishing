@@ -8,7 +8,10 @@ export async function appearanceContract({ page, go, visible, pass, overflow, sc
   ]
   await page.setViewportSize({ width: 440, height: 956 })
   await go('/pages/settings/index')
-  await visible('主题皮肤')
+  await page.getByRole('button', { name: '外观设置', exact: true }).click()
+  await visible('主题色')
+  await visible('配色风格')
+  assert.equal(await page.getByText('体验液态玻璃组件').count(), 0)
   assert.equal(
     await page.locator('#service-status').count(),
     0,
@@ -29,7 +32,7 @@ export async function appearanceContract({ page, go, visible, pass, overflow, sc
           const shell = document.querySelector(`.fishing-skin-${id}`)
           return (
             shell &&
-            getComputedStyle(shell.querySelector('.theme-picker__choice--selected')).borderTopColor ===
+            getComputedStyle(shell.querySelector('.theme-picker__choice[aria-pressed="true"] .theme-picker__swatch')).backgroundColor ===
               expected
           )
         },
@@ -40,7 +43,7 @@ export async function appearanceContract({ page, go, visible, pass, overflow, sc
   }
   pass('all 3 skins have distinct live light/dark palettes and announced selection')
   await page.reload()
-  await visible('主题皮肤')
+  await visible('主题色')
   assert.equal(
     await page.getByRole('button', { name: '莓果红', exact: true }).getAttribute('aria-pressed'),
     'true'
@@ -57,7 +60,7 @@ export async function appearanceContract({ page, go, visible, pass, overflow, sc
   )
   await page.getByRole('button', { name: '关闭选择', exact: true }).click()
   pass('skin survives reload/navigation and follows shared picker root portals')
-  await go('/pages/settings/index')
+  await go('/pages/settings/appearance')
   await page.evaluate(() => {
     const original = Storage.prototype.setItem
     window.__restoreAppearanceStorage = () => {
@@ -70,10 +73,10 @@ export async function appearanceContract({ page, go, visible, pass, overflow, sc
     }
   })
   await page.getByRole('button', { name: '日出橙', exact: true }).click()
-  await visible('皮肤已应用，但未保存。')
+  await visible('主题色已应用到当前页面，暂未保存。')
   await page.evaluate(() => window.__restoreAppearanceStorage())
   await page.getByRole('button', { name: '重试保存', exact: true }).click()
-  assert.equal(await page.getByText('皮肤已应用，但未保存。', { exact: true }).count(), 0)
+  assert.equal(await page.getByText('主题色已应用到当前页面，暂未保存。', { exact: true }).count(), 0)
   await page.reload()
   assert.equal(
     await page.getByRole('button', { name: '日出橙', exact: true }).getAttribute('aria-pressed'),
@@ -111,7 +114,9 @@ export async function appearanceContract({ page, go, visible, pass, overflow, sc
     await page.locator('uni-page').last().innerText(),
     /Supabase|公开\s*Key|接入状态|数据环境|原生 SDK|开发预览/
   )
+  await go('/pages/settings/index')
   await visible('联系与反馈')
+  await go('/pages/settings/appearance')
   pass('user settings contain no developer status or configuration diagnostics')
   await page.getByRole('button', { name: '湖畔青', exact: true }).click()
   await page.setViewportSize({ width: 375, height: 812 })

@@ -308,9 +308,17 @@ onBeforeUnmount(() => {
 }
 /* #endif */
 .zone-sheet {
+  /* #ifdef APP && VUE3-VAPOR */
+  padding: 12px var(--mobile-page-inset-right, 16px) 16px var(--mobile-page-inset-left, 16px);
+  /* #endif */
+  /* #ifndef APP && VUE3-VAPOR */
   padding: 12px max(16px, var(--mobile-safe-right, 0px)) 16px max(16px, var(--mobile-safe-left, 0px));
+  /* #endif */
   pointer-events: auto;
 }
+/* #ifdef H5 */
+.zone-sheet { padding-inline: var(--sheet-left, max(16px, var(--mobile-safe-left, 0px))) var(--sheet-right, max(16px, var(--mobile-safe-right, 0px))); }
+/* #endif */
 .zone-sheet__list {
   display: flex;
   flex-direction: column;

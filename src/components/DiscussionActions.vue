@@ -24,6 +24,17 @@ defineEmits<{ react: [kind: 'like' | 'bookmark']; comments: [] }>()
 .discussion-action__icon { display: flex; flex: 0 0 20px; width: 20px; height: 20px; align-items: center; justify-content: center; line-height: 1; }
 .discussion-action__label { color: var(--reed); font-size: var(--fishing-label-size, 14px); line-height: 1.35; }
 .discussion-action__label--active { color: var(--lake); font-weight: 600; }
+/* #ifdef H5 */
+@media (prefers-reduced-motion: no-preference) {
+  .discussion-action__icon {
+    transition: transform 180ms cubic-bezier(.2, .8, .3, 1.35);
+  }
+  .discussion-action:active:not([disabled]) .discussion-action__icon {
+    transform: scale(.88);
+    transition-duration: 70ms;
+  }
+}
+/* #endif */
 /* #ifdef APP && VUE3-VAPOR */
 .discussion-action { align-items: center; justify-content: center; flex: 1; min-width: 0; min-height: 48px; flex-direction: row; }
 .discussion-action__label { margin-left: 6px; }

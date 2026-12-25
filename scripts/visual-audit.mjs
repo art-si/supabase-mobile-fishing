@@ -174,7 +174,7 @@ async function captureRoutes({ page, go, overflow, screenshot }, profiles) {
 export async function visualAudit({ page, go, visible, overflow, screenshot, pass }) {
   await setView(page, viewports[0])
   for (const skin of ['湖畔青', '日出橙', '莓果红']) {
-    await go(settings)
+    await go('/pages/settings/appearance')
     await page.getByRole('button', { name: skin, exact: true }).click()
     for (const colorScheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme })

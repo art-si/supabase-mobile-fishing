@@ -1,3 +1,6 @@
+import { normalizeSmsCode } from '../src/domain/rules'
+import * as runtimeFailure from '../src/_mobile-core/runtime-failure'
+import * as errors from '../src/_mobile-core/supabase-errors'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -28,6 +31,8 @@ function loadService(file: string, dependencies: Record<string, unknown>, global
     exports,
     Error,
     require(name: string) {
+      if (name === '@mobile-core/runtime-failure') return runtimeFailure
+      if (name === '@mobile-core/supabase-errors') return errors
       if (name === '@mobile-core/json-request' && jsonTransport) return jsonTransport
       if (!(name in dependencies)) throw new Error(`Unexpected test dependency: ${name}`)
       return dependencies[name]
@@ -77,7 +82,7 @@ function authHarness(
     pinia: { defineStore: (_name: string, setup: () => unknown) => setup },
     '@/config': { config: flags },
     '@/services/http': { request, ApiError },
-    '@/domain/rules': { normalizePhone: () => 'normalized-phone-fixture' },
+    '@/domain/rules': { normalizeSmsCode, normalizePhone: () => 'normalized-phone-fixture' },
     '@/domain/auth-errors': authContract,
     '@/services/session': {
       session: { value: null },
@@ -88,8 +93,9 @@ function authHarness(
       saveSession(value: unknown) {
         saved.push(value)
       },
-      assertSession(started: number) {
+      assertSession(started: number, active?: () => boolean) {
         if (started !== scope.value) throw new ApiError('账号状态已变化', 409, 'SESSION_CHANGED')
+        if (active && !active()) throw new ApiError('已取消登录', 0, 'AUTH_CANCELLED')
       }
     }
   })
@@ -112,8 +118,21 @@ test('HTTP auth failures retain status/code/retry delay and never expose upstrea
   })
 })
 
+test('Auth responses never use diagnostic text as an error code', async () => {
+  for (const message of ['BLOCKED', 'session_not_found', 'JWT expired']) {
+    const service = httpHarness({ statusCode: 400, data: { code: 400, message } })
+    await assert.rejects(service.request('/auth/v1/token?grant_type=refresh_token'), { code: '' })
+  }
+})
+
 test('HTTP keeps existing business errors and handles malformed error bodies safely', async () => {
-  const business = httpHarness({ statusCode: 403, data: { message: 'BLOCKED' } })
+  for (const data of [{ message: 'BLOCKED' }, { code: 'P0001', message: 'BLOCKED' }, { code: 'not_found', details: 'BLOCKED' }]) {
+    const legacy = httpHarness({ statusCode: 400, data })
+    await assert.rejects(legacy.request('/rest/v1/rpc/fishing_write'), {
+      code: data.code ?? '', message: '服务暂时不可用，请稍后重试'
+    })
+  }
+  const business = httpHarness({ statusCode: 403, data: { code: 'BLOCKED', message: 'EDIT_CONFLICT' } })
   await assert.rejects(business.request('/rest/v1/rpc/fishing_write'), {
     code: 'BLOCKED',
     message: '暂时无法与这位钓友互动'

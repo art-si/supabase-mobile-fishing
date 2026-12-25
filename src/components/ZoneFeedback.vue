@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { optionLabel, zoneFeedbackOptions } from '@/services/dictionaries'
 import { ref, watch, onBeforeUnmount } from 'vue'
+import MobileGlassDisclosure from '@mobile-core/components/MobileGlassDisclosure.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
@@ -115,25 +116,19 @@ async function vote(choice: 'can_fish' | 'cannot_fish') {
         >你的反馈：{{ optionLabel('zoneFeedback', state.mine)
         }}{{ busy ? ' · 正在保存…' : ' · 已计入' }}</text
       >
-      <MobileAction
-        class="text-action"
-        :aria-expanded="expanded"
-        :disabled="busy"
-        @click="expanded = !expanded"
-        >{{ expanded ? '收起补充依据' : '补充依据（选填）' }}</MobileAction
-      >
-      <MobileField
-        v-if="expanded"
-        v-model="note"
-        :field="inSheet ? 'zone-sheet-feedback' : `zone-feedback-${zone.source}-${zone.id}`"
-        :adjust-position="!inSheet"
-        @keyboard="inSheet && emit('keyboard', expanded ? $event : 0)"
-        label="补充依据"
-        multiline
-        :maxlength="500"
-        :disabled="busy"
-        hint="可说明现场标牌、允许垂钓的具体范围或最新公告；随后点选上方反馈保存。"
-      />
+      <MobileGlassDisclosure v-model="expanded" title="补充依据（选填）" :disabled="busy">
+        <MobileField no-bottom-space
+          v-model="note"
+          :field="inSheet ? 'zone-sheet-feedback' : `zone-feedback-${zone.source}-${zone.id}`"
+          :adjust-position="!inSheet"
+          @keyboard="inSheet && emit('keyboard', expanded ? $event : 0)"
+          label="补充依据"
+          multiline
+          :maxlength="500"
+          :disabled="busy"
+          hint="可说明现场标牌、允许垂钓的具体范围或最新公告；随后点选上方反馈保存。"
+        />
+      </MobileGlassDisclosure>
       <text v-if="zone.source !== 'official'" class="caption"
         >解除后仍可在区域列表中查看和反馈；若至少 10 个账号中有 60%
         认为仍需禁钓，将恢复围栏。范围或依据更新后重新计票。</text

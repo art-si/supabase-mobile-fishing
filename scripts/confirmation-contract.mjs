@@ -35,7 +35,7 @@ export async function confirmationContract({ page, go, visible, pass, screenshot
       ['ocean', '日出橙'],
       ['stone', '莓果红']
     ]) {
-      await go('/pages/settings/index')
+      await go('/pages/settings/appearance')
       await page.getByRole('button', { name, exact: true }).click()
       await go('/pages/people/detail?id=22222222-2222-4222-8222-222222222222')
       const trigger = page.getByRole('button', { name: '拉黑这位钓友', exact: true })
@@ -84,7 +84,7 @@ export async function confirmationContract({ page, go, visible, pass, screenshot
   await copy.waitFor({ state: 'detached' })
   await visible('空军也值得记下')
   pass('log deletion respects cancellation and removes only the confirmed record')
-  await go('/pages/settings/index')
+  await go('/pages/settings/appearance')
   await page.getByRole('button', { name: '湖畔青', exact: true }).click()
   await page.emulateMedia({ colorScheme: 'light' })
 }
