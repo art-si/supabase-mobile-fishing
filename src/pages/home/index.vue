@@ -26,19 +26,11 @@ const auth = useAuthStore()
 import { provide, shallowRef } from 'vue'
 import CommentsSheet from '@/components/CommentsSheet.vue'
 import { entryPrivacyReady } from '@/services/entry-privacy'
+import { useNativeEntryOverlay } from '@mobile-core/use-native-entry-overlay'
 import { postCaption } from '@/domain/composition'
 import { feedCommentsKey, type FeedComments } from '@/services/feed-comments'
 
-// Android Vapor misses fixed layers added after the privacy gate closes.
-// Replace only the initial gated page and keep its requested tab.
-onMounted(() => {
-  if (entryPrivacyReady.value) return
-  watch(entryPrivacyReady, ready => {
-    if (ready && getCurrentPages().at(-1)?.route === 'pages/home/index') {
-      uni.redirectTo({ url: `/pages/home/index?tab=${active.value}` })
-    }
-  }, { once: true })
-})
+const overlayReady = useNativeEntryOverlay(entryPrivacyReady, () => `/pages/home/index?tab=${active.value}`)
 
 // A rebuilt Vapor list item is not a stable owner for a native fixed layer.
 const discussion = shallowRef<FeedComments>()
@@ -233,9 +225,9 @@ const sceneMotion = useSceneMotion(() => active.value, 'fade')
     </view>
     <!-- #ifdef APP-ANDROID && VUE3-VAPOR -->
     <template #overlay>
-      <FishingPrimaryNav v-if="!keyboardOpen" :active="active" @navigate="change" />
+      <FishingPrimaryNav v-if="overlayReady && !keyboardOpen" :active="active" @navigate="change" />
       <!-- Keep the host mounted before the first native overlay is inserted. -->
-      <CommentsSheet v-model="commentsOpen" native-hosted
+      <CommentsSheet v-if="overlayReady" v-model="commentsOpen" native-hosted
         :target="discussion ? 'post:' + discussion.post.id : ''" :private-post="discussion?.post.audience === 'private'"
         :title="discussion ? postCaption(discussion.post) : ''" :likes="discussion?.post.like_count"
         :author-id="discussion?.post.author.id" @count="discussion?.onCount($event)" />

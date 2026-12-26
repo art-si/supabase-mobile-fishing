@@ -1,5 +1,7 @@
 {
   "nativeGlass": true,
+  "nativePanelClass": "panel",
+  "nativeTypography": "noto-sc",
   "harmonyLocation": true,
   "harmonySystemText": true,
   "harmonyServices": true,

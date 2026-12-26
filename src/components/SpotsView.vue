@@ -428,8 +428,15 @@ defineExpose({ refresh, reachBottom, rememberCity })
       <MobileIcon name="search" :size="18" color="var(--reed)" />
       <text class="spots-search-label">按地名搜索</text>
     </MobileAction>
-    <MobileLoadingStatus v-if="!canSearch && entryLocationStatus === 'checking'" block label="正在获取当前位置…" />
-    <FishingEmptyState v-else-if="!canSearch" icon="location" :title="locationTitle" :description="locationDescription" :show-actions="!locationUnsupported">
+    <MobileLoadingStatus v-if="!canSearch && entryLocationStatus === 'checking'" class="mobile-stack-item--tight" block label="正在获取当前位置…" />
+    <FishingEmptyState
+      v-else-if="!canSearch"
+      class="mobile-stack-item--tight"
+      icon="location"
+      :title="locationTitle"
+      :description="locationDescription"
+      :show-actions="!locationUnsupported"
+    >
       <MobileAction v-if="!locationUnsupported" class="secondary" glass-material="clear" :disabled="locating" @click="relocate">
         <MobileIcon name="locate" :size="18" color="var(--lake)" />
         <text class="spots-locate-label" :class="{ 'spots-locate-label--busy': locating }">{{ locationAction }}</text>

@@ -31,7 +31,10 @@ test('only the native Harmony role=search surface receives the optional backgrou
   const { descriptor } = parse(platformSfc(component, harmony))
   assert.match(descriptor.scriptSetup?.content ?? '', /harmonySurfaceColor\?: string/)
   assert.match(descriptor.scriptSetup?.content ?? '', /const surface =\s*props\.harmonySurfaceColor \? \{ \.\.\.control, backgroundColor: props\.harmonySurfaceColor \} :\s*control/)
-  assert.match(descriptor.scriptSetup?.content ?? '', /const controlSurface = computed\(\(\) => joinedResults\.value\s*\? \{ \.\.\.nativeLayout\.value\?\.surface,[^}]*\}\s*:\s*nativeLayout\.value\?\.surface/)
+  const script = descriptor.scriptSetup?.content ?? ''
+  // A map with its own paper must never enter the transparent canvas path.
+  assert.match(script, /const insetSearch = computed\(\(\) => \{\s*if \([^)]*props\.floatingSuggestions \|\|\s*props\.harmonySurfaceColor \|\|[^)]*\) return/)
+  assert.match(script, /const controlSurface = computed\(\(\) => joinedResults\.value\s*\? \{ \.\.\.nativeLayout\.value\?\.surface,[^}]*\}\s*:\s*insetPainted\.value \? \{ \.\.\.nativeLayout\.value\?\.surface, backgroundColor: "transparent", boxShadow: "none" \}\s*:\s*nativeLayout\.value\?\.surface\)/)
   assert.match(descriptor.template?.content ?? '', /:style="controlSurface"[^>]*role="search"/)
   assert.match(descriptor.template?.content ?? '', /<MobileGlassRim[^>]*\bsearch\b/)
   for (const platform of [weixin, android, { H5: true, VUE3_VAPOR: true }]) {

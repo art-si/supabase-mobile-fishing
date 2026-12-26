@@ -719,7 +719,7 @@ function copyMaterial() {
       <view v-else-if="tab==='publish' && !available" class="stack mobile-stack-item report-guide">
         <view class="panel stack">
           <view class="report-choice">
-            <view class="fishing-menu__icon"><MobileIcon name="organization" :size="19" tone="accent" /></view>
+            <view class="fishing-menu__icon"><MobileIcon name="organization" :size="19" /></view>
             <view class="report-choice__copy">
               <text class="heading">向主管部门举报</text>
               <text class="muted">按事发地查询，无需登录。</text>
@@ -745,7 +745,7 @@ function copyMaterial() {
         </MobileGlassDisclosure>
         <view class="panel stack mobile-stack-item">
           <view class="report-choice">
-            <view class="fishing-menu__icon"><MobileIcon name="lock" :size="19" tone="accent" /></view>
+            <view class="fishing-menu__icon"><MobileIcon name="lock" :size="19" /></view>
             <view class="report-choice__copy">
               <text class="heading">整理私密材料</text>
               <text class="muted">图片、视频和现场记录仅自己可见，不会自动提交。</text>
@@ -764,7 +764,16 @@ function copyMaterial() {
       :destructive="false"
       @confirm="copyMaterial"
     />
+    <!-- #ifdef APP-ANDROID && VUE3-VAPOR -->
+    <!-- Keep the dock on the workspace overlay just as on the home route.
+         The form and its dialogs can replace their native descendants. -->
+    <template #overlay>
+      <FishingPrimaryNav v-if="tabbed && !keyboardOpen" active="reports" @navigate="returnToHomeTab" />
+    </template>
+    <!-- #endif -->
+    <!-- #ifndef APP-ANDROID && VUE3-VAPOR -->
     <FishingPrimaryNav v-if="tabbed && !keyboardOpen" active="reports" @navigate="returnToHomeTab" />
+    <!-- #endif -->
   </FishingShell>
 </template>
 

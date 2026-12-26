@@ -215,12 +215,16 @@ defineExpose({ refresh, restoreSettingsFocus })
   /* #ifdef APP-HARMONY */
   overflow: visible;
   /* #endif */
+  /* #ifndef APP && VUE3-VAPOR */
   --mobile-action-card-gap: var(--fishing-gap);
   --mobile-action-card-inset: var(--fishing-card-padding);
+  /* #endif */
 }
 .mine-profile {
   --mobile-workspace-accent-soft: var(--paper);
+  /* #ifndef APP && VUE3-VAPOR */
   min-height: 76px;
+  /* #endif */
 }
 .mine-shortcuts.panel {
   display: flex;
@@ -319,11 +323,8 @@ flex-shrink: 1;
   /* #endif */
 }
 /* #ifdef APP && VUE3-VAPOR */
-/* Vapor adds the two 12px card insets outside its content minimum. */
-.mine-view { --mobile-action-card-inset: 12px; }
-.mine-profile { min-height: 52px; }
 .mine-profile__initial { color: var(--lake); font-size: var(--mobile-type-subtitle, 15px); font-weight: 650; }
-.mine-profile__layout { width: 100%; min-height: 52px; justify-content: center; }
+.mine-profile__layout { width: 100%; justify-content: center; }
 .mine-profile__identity { flex: none; width: 100%; }
 .mine-shortcut { justify-content: center; align-items: center; }
 .mine-record-action__label { margin-left: 8px; color: var(--on-lake); font-size: var(--fishing-action-size, 14px); font-weight: 650; line-height: 1.45; }
