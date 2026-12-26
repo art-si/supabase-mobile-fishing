@@ -71,6 +71,13 @@ const pendingReads = new Set<() => void>()
 // WeChat markers have no draggable option. Let the native movable-view track
 // the finger, then ask MapContext to convert the pin tip to GCJ-02 once on release.
 type ScreenPoint = { x: number; y: number }
+// The pin tip sits above the bottom padding of the draggable area.
+const pinTip = { x: 24, y: 48 }
+const pinBottomPadding = 8
+function isScreenPoint(point: unknown): point is ScreenPoint {
+  return !!point && typeof point === 'object' && 'x' in point && 'y' in point &&
+    Number.isFinite(point.x) && Number.isFinite(point.y)
+}
 const pinPosition = shallowRef<ScreenPoint>(), pinDragging = ref(false)
 let pinRevision = 0, pinOffset: ScreenPoint | undefined, pinOrigin: ScreenPoint | undefined
 let observedRegion: Region | undefined
@@ -79,15 +86,16 @@ async function syncPin() {
   if (pinDragging.value) return
   const version = ++pinRevision, map = nativeContext(), selected = props.selected
   pinPosition.value = undefined
-  if (!props.active || disposed || userGesture || !validLocation(selected ?? undefined)) return
+  if (!props.active || disposed || userGesture || !selected || !validLocation(selected)) return
   // DevTools exposes projection methods but never calls their callbacks. Bounds
   // come from the actual native surface and also preserve fractional pinch zoom.
-  const point = observedRegion ? mapScreenPoint(selected!,observedRegion,props.size) : map?.toScreenLocation ? await read<ScreenPoint>((success, fail) => map.toScreenLocation!({
-    longitude: selected!.longitude, latitude: selected!.latitude, success: success as any, fail
+  const point = observedRegion ? mapScreenPoint(selected, observedRegion, props.size) : map?.toScreenLocation ? await read<unknown>((success, fail) => map.toScreenLocation!({
+    longitude: selected.longitude, latitude: selected.latitude, success, fail
   })) : undefined
   if (version !== pinRevision || disposed || userGesture || pinDragging.value || !props.active) return
-  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y) || point.x < 24 || point.x > props.size.width - 24 || point.y < 48 || point.y > props.size.height - 8) return
-  pinPosition.value = { x: point.x - 24, y: point.y - 48 }
+  if (!isScreenPoint(point) || point.x < pinTip.x || point.x > props.size.width - pinTip.x ||
+    point.y < pinTip.y || point.y > props.size.height - pinBottomPadding) return
+  pinPosition.value = { x: point.x - pinTip.x, y: point.y - pinTip.y }
 }
 function startPinDrag() {
   if (!pinPosition.value || !props.active || props.operationPending || disposed) return
@@ -97,7 +105,7 @@ function startPinDrag() {
 function movePin(event: { detail?: ScreenPoint & { source?: string } }) {
   const point = event.detail
   if (!pinDragging.value || !point || !['touch', 'touch-out-of-bounds'].includes(point.source ?? '')) return
-  if (Number.isFinite(point.x) && Number.isFinite(point.y)) pinOffset = { x: point.x, y: point.y }
+  if (isScreenPoint(point)) pinOffset = { x: point.x, y: point.y }
 }
 async function endPinDrag(cancelled = false) {
   if (!pinDragging.value) return
@@ -107,7 +115,7 @@ async function endPinDrag(cancelled = false) {
   if (cancelled || !moved || (!observedRegion && !map?.fromScreenLocation)) {
     pinDragging.value = false; emit('pinDrag', false); void syncPin(); return
   }
-  const tip={x:offset.x+24,y:offset.y+48}
+  const tip = { x: offset.x + pinTip.x, y: offset.y + pinTip.y }
   const point = observedRegion ? mapCoordinate(tip,observedRegion,props.size) : await read<Location>((success, fail) => map!.fromScreenLocation!({ ...tip, success, fail }))
   if (version !== pinRevision || disposed || !props.active) return
   pinDragging.value = false; emit('pinDrag', false)

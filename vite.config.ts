@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { FISHING_SKINS, SKIN_STORAGE_KEY } from './src/domain/appearance.ts'
 import { amapProxy } from './scripts/amap-proxy.ts'
+import { buildBundledWaterIndex } from './scripts/bundled-water-index.ts'
 import project from './src/project.json'
 
 const applicationRoot = import.meta.dirname
@@ -146,6 +147,11 @@ export default defineConfig(async ({ mode, isPreview }) => {
     ...mobileConfig,
     define: {
       ...mobileConfig.define,
+      ...(process.env.UNI_PLATFORM === 'mp-weixin' ? {
+        __FISHING_WATER_INDEX__: JSON.stringify(
+          buildBundledWaterIndex(resolve(applicationRoot, 'src/static/web/water-index'))
+        )
+      } : {}),
       __FISHING_SUPABASE_URL__: JSON.stringify((env.VITE_SUPABASE_URL || project.supabaseUrl).replace(/\/$/, ''))
     },
     // Pin/prebundle both runtime packages: Uni's dev optimizer externalizes the nested import.

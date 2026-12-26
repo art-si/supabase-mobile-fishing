@@ -1,18 +1,13 @@
-// Shared by all location entry points, using the same licensed files as H5.
-// Static module dependencies are
-// included by WeChat preview/upload; raw JSON files are not runtime assets.
-import manifest from '@/static/web/water-index/manifest.json'
-import southWest from '@/static/web/water-index/20261120T142112Z/456_121.json'
-import northWest from '@/static/web/water-index/20261120T142112Z/456_122.json'
-import southEast from '@/static/web/water-index/20261120T142112Z/457_121.json'
-import northEast from '@/static/web/water-index/20261120T142112Z/457_122.json'
-
-const tiles: Record<string, unknown> = {
-  '456_121': southWest, '456_122': northWest, '457_121': southEast, '457_122': northEast
+// WeChat cannot read raw package JSON. The build embeds the same licensed index as H5.
+declare const __FISHING_WATER_INDEX__: {
+  manifest: unknown
+  surfaces: unknown[]
+  tiles: Record<string, number[]>
 }
+const { manifest, surfaces, tiles } = __FISHING_WATER_INDEX__
+
 export function readBundledWaterIndex(path: string): unknown {
   if (path === 'manifest.json') return manifest
-  const prefix = `${manifest.version}/`
-  if (!path.startsWith(prefix) || !path.endsWith('.json')) return
-  return tiles[path.slice(prefix.length, -5)]
+  const indices = tiles[path]
+  if (Array.isArray(indices)) return indices.map(i => surfaces[i])
 }

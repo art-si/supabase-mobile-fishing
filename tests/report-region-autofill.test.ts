@@ -30,9 +30,17 @@ function harness(options: { saved?: object; locate?: () => Promise<typeof locate
   let accountReset: () => void = () => {}, requests = 0
   const describeCalls:[number,number][]=[]
   if (options.saved) storage.set(`dyj.live.draft.${ownerId}.water-report`, options.saved)
+  const mobileFieldFocusReporter = Symbol('focus')
   const modules: Record<string, unknown> = {
+    '@mobile-core/field-context': { mobileFieldFocusReporter },
     '@mobile-core/visible-viewport': { useEditingViewport: () => vue.ref(false) },
-    vue:{...vue,onMounted:(fn:()=>void)=>mounts.push(fn)},
+    vue: {
+      ...vue, onMounted: (fn: () => void) => mounts.push(fn),
+      provide(key: symbol, callback: unknown) {
+        assert.equal(key, mobileFieldFocusReporter)
+        assert.equal(typeof callback, 'function')
+      },
+    },
     '@dcloudio/uni-app': Object.fromEntries(['onLoad', 'onShow', 'onHide', 'onUnload', 'onReachBottom'].map(name => [name, (callback: () => void) => { (hooks[name] ||= []).push(callback) }])),
     '@/domain/water-report': water,
     '@/platforms/entry-location': { readEntryPermission: async () => options.permission ?? 'granted' },

@@ -154,6 +154,7 @@ function appHarness(api: Record<string, any>, privacyReady = ref(true)) {
     },
     '@/stores/auth': { useAuthStore: () => ({ hydrate: api.hydrateSession }) },
     '@/services/session': {
+      sessionScope: api.sessionScope ?? ref(0),
       watchExternalSessions() {},
       resumeSession() {
         const resumed = api.resumeSession()
@@ -207,6 +208,13 @@ function appHarness(api: Record<string, any>, privacyReady = ref(true)) {
     appearanceRefreshes: () => appearanceRefreshes
   }
 }
+test('switching accounts invalidates the previous location synchronously', () => {
+  const { api } = harness()
+  const app = appHarness(api)
+  api.sessionScope.value++
+  assert.equal(app.locationSuspensions(), 1)
+})
+
 test('native startup waits for consent before session restoration, refresh or location', async () => {
   const approved = ref(false), calls: string[] = []
   const app = appHarness({ hydrateSession: async () => { calls.push('hydrate') }, resumeSession: async () => { calls.push('resume') } }, approved)

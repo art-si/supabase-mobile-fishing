@@ -23,7 +23,8 @@ function runtime() {
   let page: any = { route: 'pages/post/compose' }
   const uni = { chooseMedia: (options: any) => native.push(options), onAppHide: (fn: () => void) => hideListeners.add(fn), offAppHide: (fn: () => void) => hideListeners.delete(fn) }
   const root = resolve(resolveMobileProRoot(), 'packages/mobile-core/src')
-  function load(name: string): any {
+  function load(specifier: string): any {
+    const name = specifier.replace(/\.ts$/, '')
     if (modules.has(name)) return modules.get(name)
     const exports: any = {}; modules.set(name, exports)
     const source = nativeSource(readFileSync(resolve(root, `${name}.ts`), 'utf8'))
