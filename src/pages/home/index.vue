@@ -197,7 +197,7 @@ onShow(() => {
   // #endif
 })
 usePageActivity(appForeground, refresh, () => {})
-const sceneMotion = useSceneMotion(() => active.value, 'fade')
+const sceneMotion = useSceneMotion(() => active.value)
 </script>
 <template>
   <FishingShell
@@ -208,7 +208,7 @@ const sceneMotion = useSceneMotion(() => active.value, 'fade')
       uni.navigateTo({ url: active === 'spots' ? '/pages/spot/create' : '/pages/post/compose' })
     "
   >
-    <view :style="sceneMotion" class="fishing-content mobile-scene-fade">
+    <view :style="sceneMotion" class="fishing-content mobile-tab-body">
       <!-- #ifdef APP && VUE3-VAPOR -->
       <!-- Keep each tab's query/data instance, but recreate native descendants
            after returning from a hidden tab. Hidden Vapor lists can retain

@@ -52,7 +52,7 @@ const links = [
   },
   {
     label: '我的记录',
-    icon: 'photo',
+    icon: 'journal-text',
     url: '/pages/mine/library?type=posts'
   },
   {
@@ -164,7 +164,7 @@ defineExpose({ refresh, restoreSettingsFocus })
     </MobileAction>
     <MobileAction v-if="auth.signedIn && needsPassword" class="panel list-row mine-menu__entry mobile-stack-item"
       aria-label="设置登录密码" :style="menuRowStyle(true)" @click="open('/pages/account/password?mode=set')">
-      <view class="fishing-menu__icon"><MobileIcon name="shield" :size="18" :color="appearance.palette.lake" /></view>
+      <MobileIcon name="key" :size="22" :color="appearance.palette.lake" />
       <view class="grow stack stack--tight mine-menu__copy">
         <text class="menu-label">设置登录密码</text>
         <text class="caption">下次可用钓友号或手机号和密码登录</text>
@@ -183,27 +183,30 @@ defineExpose({ refresh, restoreSettingsFocus })
       <MobileIcon name="add" :size="18" :color="appearance.palette.onLake" />
       <text class="mine-record-action__label">记录鱼情</text>
     </MobileAction>
-    <view class="panel fishing-menu mobile-stack-item">
-      <MobileAction class="list-row mine-inbox" aria-label="通知" :style="menuRowStyle(false)" @click="open('/pages/notifications/index', false)">
-        <view class="fishing-menu__icon"><MobileIcon name="notice" :size="18" :color="appearance.palette.lake" /></view>
+    <view class="panel fishing-menu fishing-menu--inset mobile-stack-item">
+      <MobileAction class="list-row mine-inbox" aria-label="通知" :style="menuRowStyle(true)" @click="open('/pages/notifications/index', false)">
+        <MobileIcon name="notice" :size="22" :color="appearance.palette.lake" />
         <text class="grow menu-label mine-menu__copy">通知</text>
         <MobileIcon name="chevron" :size="14" :color="appearance.palette.reed" />
       </MobileAction>
-      <MobileAction class="list-row mine-map" aria-label="水域地图" :style="menuRowStyle(false)" @click="open('/pages/map/index', false)">
-        <view class="fishing-menu__icon"><MobileIcon name="location-fill" :size="18" :color="appearance.palette.lake" /></view>
+      <view class="fishing-menu__divider" aria-hidden="true" />
+      <MobileAction class="list-row mine-map" aria-label="水域地图" :style="menuRowStyle(true)" @click="open('/pages/map/index', false)">
+        <MobileIcon name="globe" :size="22" :color="appearance.palette.lake" />
         <text class="grow menu-label mine-menu__copy">水域地图</text>
         <MobileIcon name="chevron" :size="14" :color="appearance.palette.reed" />
       </MobileAction>
-      <MobileAction class="list-row mine-menu__entry" :style="menuRowStyle(false)" @click="open('/pages/content-report/index')">
-        <view class="fishing-menu__icon"><MobileIcon name="shield" :size="18" :color="appearance.palette.lake" /></view>
+      <view class="fishing-menu__divider" aria-hidden="true" />
+      <MobileAction class="list-row mine-menu__entry" :style="menuRowStyle(true)" @click="open('/pages/content-report/index')">
+        <MobileIcon name="shield" :size="22" :color="appearance.palette.lake" />
         <view class="grow stack stack--tight mine-menu__copy mine-menu__copy--with-caption">
           <text class="menu-label">我的社区举报</text>
           <text class="caption mine-menu__caption">查看社区内容与钓位纠错进度</text>
         </view>
         <MobileIcon name="chevron" :size="14" :color="appearance.palette.reed" />
       </MobileAction>
+      <view class="fishing-menu__divider" aria-hidden="true" />
       <MobileAction ref="settingsAction" class="list-row mine-settings" :style="menuRowStyle(true)" @click="open('/pages/settings/index', false)">
-        <view class="fishing-menu__icon"><MobileIcon name="settings" :size="18" :color="appearance.palette.lake" /></view>
+        <MobileIcon name="settings" :size="22" :color="appearance.palette.lake" />
         <text class="grow menu-label mine-menu__copy">设置与隐私</text>
         <MobileIcon name="chevron" :size="14" :color="appearance.palette.reed" />
       </MobileAction>

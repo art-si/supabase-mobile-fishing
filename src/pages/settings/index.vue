@@ -8,6 +8,7 @@ import FishMark from '@/components/FishMark.vue'
 import ReportEmailContactSheet from '@/components/ReportEmailContactSheet.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
+import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
@@ -112,63 +113,63 @@ async function deleteAccount() {
 <template>
   <FishingShell title="设置与隐私" back
     ><view class="fishing-content stack">
-      <view class="panel fishing-menu">
+      <view class="panel fishing-menu fishing-menu--inset">
         <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" aria-label="外观设置"
           @click="uni.navigateTo({ url: '/pages/settings/appearance' })">
-          <view class="fishing-menu__icon"><MobileIcon name="settings" :size="18" :color="appearance.palette.lake" /></view>
+          <MobileIcon name="sliders2" :size="22" :color="appearance.palette.lake" />
           <view class="settings-nav-copy"><text class="menu-label">外观设置</text><text class="caption settings-nav-caption">显示模式、主题色和液态玻璃</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
         </MobileAction>
       </view>
-      <view v-if="auth.signedIn" class="panel fishing-menu mobile-stack-item">
-        <MobileAction class="list-row settings-row" :style="settingsRowStyle()" @click="uni.navigateTo({ url: '/pages/account/security' })">
-          <view class="fishing-menu__icon"><MobileIcon name="lock" :size="18" :color="appearance.palette.lake" /></view>
+      <view v-if="auth.signedIn" class="panel fishing-menu fishing-menu--inset mobile-stack-item">
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/account/security' })">
+          <MobileIcon name="lock" :size="22" :color="appearance.palette.lake" />
           <view class="settings-nav-copy"><text class="menu-label">账号与安全</text><text class="caption settings-nav-caption">手机号、登录邮箱和密码</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
         </MobileAction>
-        <MobileAction class="list-row settings-row" :style="settingsRowStyle()" @click="uni.navigateTo({ url: '/pages/notifications/index?settings=1' })">
-          <view class="fishing-menu__icon"><MobileIcon name="notice" :size="18" :color="appearance.palette.lake" /></view>
+        <view class="fishing-menu__divider" aria-hidden="true" />
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/notifications/index?settings=1' })">
+          <MobileIcon name="notice" :size="22" :color="appearance.palette.lake" />
           <view class="settings-nav-copy"><text class="menu-label">通知设置</text><text class="caption settings-nav-caption">点赞、评论与回复</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
         </MobileAction>
-        <MobileAction class="list-row settings-row" :style="settingsRowStyle(!canReview)" @click="emailContactOpen = true">
-          <view class="fishing-menu__icon"><MobileIcon name="message" :size="18" :color="appearance.palette.lake" /></view>
+        <view class="fishing-menu__divider" aria-hidden="true" />
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="emailContactOpen = true">
+          <MobileIcon name="person-card" :size="22" :color="appearance.palette.lake" />
           <view class="settings-nav-copy"><text class="menu-label">我的邮箱资料</text><text class="caption settings-nav-caption">官方渠道邮件联系</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
         </MobileAction>
+        <view v-if="canReview" class="fishing-menu__divider" aria-hidden="true" />
         <MobileAction v-if="canReview" class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/moderation/index' })">
-          <view class="fishing-menu__icon"><MobileIcon name="shield" :size="18" :color="appearance.palette.lake" /></view>
+          <MobileIcon name="shield" :size="22" :color="appearance.palette.lake" />
           <view class="settings-nav-copy"><text class="menu-label">内容审核</text><text class="caption settings-nav-caption">待审内容</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
         </MobileAction>
       </view>
       <text v-if="emailContactNotice" class="notice" role="status">{{ emailContactNotice }}</text>
-      <view class="stack settings-privacy mobile-stack-item"
-        ><text class="heading">位置隐私</text
-        ><text class="muted settings-privacy-copy"
-          >新建动态和钓位默认公开，保存前可调整谁可以看。钓位展示精确位置，出钓日志仅自己可见。</text
-        ></view
-      >
-      <view class="panel fishing-menu mobile-stack-item"
-        ><MobileAction
-          class="list-row settings-row"
-          :style="settingsRowStyle()"
-          @click="uni.navigateTo({ url: '/pages/settings/legal?type=privacy' })"
-          ><view class="fishing-menu__icon"><MobileIcon name="shield" :size="18" :color="appearance.palette.lake" /></view><text class="grow menu-label settings-nav-label">隐私说明</text
-          ><MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" /></MobileAction
-        ><MobileAction
-          class="list-row settings-row"
-          :style="settingsRowStyle()"
-          @click="uni.navigateTo({ url: '/pages/settings/legal?type=terms' })"
-          ><view class="fishing-menu__icon"><MobileIcon name="document" :size="18" :color="appearance.palette.lake" /></view><text class="grow menu-label settings-nav-label">用户协议</text
-          ><MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" /></MobileAction
-        ><MobileAction
-          class="list-row settings-row"
-          :style="settingsRowStyle(true)"
-          @click="uni.navigateTo({ url: '/pages/contact/index' })"
-          ><view class="fishing-menu__icon"><MobileIcon name="message" :size="18" :color="appearance.palette.lake" /></view><text class="grow menu-label settings-nav-label">联系与反馈</text
-          ><MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" /></MobileAction
-      ></view>
+      <view class="settings-privacy mobile-stack-item">
+        <MobileSectionHeading title="位置隐私" icon="location" />
+        <text class="muted settings-privacy-copy">新建动态和钓位默认公开，保存前可调整谁可以看。钓位展示精确位置，出钓日志仅自己可见。</text>
+      </view>
+      <view class="panel fishing-menu fishing-menu--inset mobile-stack-item">
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/settings/legal?type=privacy' })">
+          <MobileIcon name="shield-lock" :size="22" :color="appearance.palette.lake" />
+          <text class="grow menu-label settings-nav-label">隐私说明</text>
+          <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
+        </MobileAction>
+        <view class="fishing-menu__divider" aria-hidden="true" />
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/settings/legal?type=terms' })">
+          <MobileIcon name="document" :size="22" :color="appearance.palette.lake" />
+          <text class="grow menu-label settings-nav-label">用户协议</text>
+          <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
+        </MobileAction>
+        <view class="fishing-menu__divider" aria-hidden="true" />
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/contact/index' })">
+          <MobileIcon name="message" :size="22" :color="appearance.palette.lake" />
+          <text class="grow menu-label settings-nav-label">联系与反馈</text>
+          <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
+        </MobileAction>
+      </view>
       <template v-if="auth.signedIn"
         ><MobileAction class="secondary mobile-stack-item" :disabled="busy" @click="logoutOpen = true">退出登录</MobileAction
         ><MobileAction
@@ -238,14 +239,15 @@ async function deleteAccount() {
   /* #endif */
 }
 .settings-privacy {
-  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 8px;
   /* #ifndef APP && VUE3-VAPOR */
   gap: 4px;
   /* #endif */
 }
 /* #ifdef APP && VUE3-VAPOR */
 .settings-nav-caption { margin-top: 2px; }
-.settings-privacy-copy { margin-top: 4px; }
 .settings-brand { flex-direction: row; }
 .settings-brand-label { margin-left: 8px; }
 .settings-nav-copy, .settings-nav-label { margin-left: 12px; margin-right: 12px; min-width: 0; }

@@ -399,10 +399,22 @@ $list-row-border: 1px;
   .fishing-menu {
     padding: 4px var(--fishing-card-padding, 14px);
   }
+  .fishing-menu--inset {
+    padding: 2px 16px;
+  }
+  .fishing-menu__divider {
+    // Start at the text column, after the 22px icon and the 12px row gap.
+    margin-left: 34px;
+    height: 1px;
+    background-color: var(--line);
+  }
   /* #ifndef APP && VUE3-VAPOR */
   .fishing-menu .list-row {
     min-height: 56px;
     padding: 10px 0;
+  }
+  .fishing-menu--inset .list-row {
+    border-bottom-width: 0;
   }
   /* #endif */
   .mobile-action.panel.list-row {

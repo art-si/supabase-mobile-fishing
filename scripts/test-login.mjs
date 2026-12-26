@@ -1055,6 +1055,10 @@ try {
         await page.waitForURL('**/pages/settings/legal?type=' + type)
         const visible = page.locator('uni-page').last()
         await visible.getByRole('heading', { level: 2 }).first().waitFor()
+        const sections = visible.locator('.mobile-document__section')
+        const numbers = await visible.locator('.mobile-document__index').allTextContents()
+        assert.deepEqual(numbers, Array.from({ length: await sections.count() }, (_, i) => String(i + 1)))
+        assert.equal(await visible.locator('.legal-reading.panel, .legal-reading[data-glass-host], .legal-reading canvas').count(), 0)
         const text = await visible.innerText()
         assert.doesNotMatch(text, /运营者：|版本日期|869123771/)
         assert.equal(
@@ -1124,6 +1128,17 @@ try {
           '24px'
         )
         await shot(page, 'legal-' + type + '-dark-large-320')
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        await page.waitForFunction(() => window.scrollY > 0 && window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1)
+        const back = visible.getByRole('button', { name: '返回上一页', exact: true })
+        assert.ok(await back.evaluate((button) => {
+          const rect = button.getBoundingClientRect()
+          const target = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+          return rect.top >= 0 && rect.bottom <= innerHeight && button.contains(target)
+        }), 'The return button must remain reachable at the end of the document')
+        const headerFill = await visible.locator('.top-bar').evaluate(el => getComputedStyle(el).backgroundColor)
+        assert.notEqual(headerFill, 'rgba(0, 0, 0, 0)', 'Text must not show through the pinned title')
+        assert.equal(await back.locator('canvas').count(), 0, 'The pinned back button must use the lightweight glass surface')
         await textStyle.evaluate((el) => el.remove())
         await page.emulateMedia({ colorScheme: 'light' })
         assert.equal(await visible.getByRole('button', { name: /^复制运营者/ }).count(), 0)

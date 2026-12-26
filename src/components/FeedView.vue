@@ -230,7 +230,8 @@ defineExpose({ refresh, reachBottom })
       dismiss-on-submit
       @search="search"
     />
-    <MobileSegmented class="mobile-stack-item" v-model="filter" label="鱼情筛选" :options="options" single-row />
+    <MobileSegmented class="mobile-stack-item" v-model="filter" label="鱼情筛选" :options="options"
+      single-row surface="hybrid" keyboard-activation="automatic" />
     <FishingCityPicker v-if="filter === 'city'" class="mobile-stack-item" :model-value="city" field="feed-city" label="切换同城城市" placeholder="选择城市" compact guest-location :hint="cityHint" @update:model-value="chooseCity" />
     <MobileLoadError v-if="error && !searchPending" class="mobile-stack-item"
       :title="submitted ? '搜索暂未完成' : '鱼情暂未加载'" :message="error" @retry="load" />

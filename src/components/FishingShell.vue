@@ -97,6 +97,7 @@ const props = defineProps<{
   withoutPrivacy?: boolean
   hideSessionNotice?: boolean
   scrollBodyId?: string
+  stickyHeader?: boolean
 }>()
 const privacyBlocked = computed(() => !entryPrivacyReady.value && !props.withoutPrivacy)
 const entryBlocked = privacyBlocked
@@ -123,6 +124,7 @@ defineEmits<{ action: [] }>()
           :title="entryBlocked ? '钓友集' : title"
           :subtitle="entryBlocked ? undefined : subtitle"
           :show-back="!entryBlocked && back"
+          :sticky="stickyHeader"
           :guard-system-back="!!back && !!confirmBack"
           capsule="always"
           back-fallback="/pages/home/index"

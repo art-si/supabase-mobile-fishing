@@ -6,16 +6,18 @@
   "pages": [
     { "path": "pages/home/index", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/login/index" },
-    { "path": "pages/account/security" },
-    { "path": "pages/account/email" },
-    { "path": "pages/account/connections" },
-    { "path": "pages/account/password" },
-    { "path": "pages/account/phone" },
     { "path": "pages/settings/index" },
     { "path": "pages/settings/appearance" },
     { "path": "pages/settings/legal" }
   ],
   "subPackages": [
+    {
+      "root": "pages/account",
+      "pages": [
+        { "path": "security" }, { "path": "email" }, { "path": "connections" },
+        { "path": "password" }, { "path": "phone" }
+      ]
+    },
     { "root": "pages/contact", "pages": [{ "path": "index" }] },
     {
       "root": "pages/post",

@@ -63,11 +63,12 @@ onLoad((options) => {
 </script>
 
 <template>
-  <FishingShell :title="title" back without-session-wait without-privacy>
+  <FishingShell :title="title" back sticky-header scroll-body-id="fishing-legal-body" without-session-wait without-privacy>
     <view class="fishing-content stack legal-page">
       <MobileAction v-if="pageType === 'contact'" class="secondary" @click="openContact">打开联系与反馈</MobileAction>
-      <view v-else class="panel legal-reading" :style="readingStyle">
-        <MobileDocument :sections="sections" :updated-label="pageType === 'privacy' ? privacyNotice.updatedLabel : undefined" @open-reference="openReference" />
+      <view v-else class="legal-reading" :style="readingStyle">
+        <MobileDocument numbered intro-icon="shield-lock" :sections="sections"
+          :updated-label="pageType === 'privacy' ? privacyNotice.updatedLabel : undefined" @open-reference="openReference" />
       </view>
       <text v-if="feedback" class="legal-feedback mobile-stack-item" role="status" aria-live="polite">{{ feedback }}</text>
       <text v-if="failedReference" class="legal-feedback mobile-stack-item" selectable>{{ failedReference }}</text>
@@ -85,6 +86,8 @@ onLoad((options) => {
 
 .legal-page {
   max-width: 760px;
+  align-self: center;
+  width: 100%;
 }
 /* #ifdef MP-WEIXIN */
 .legal-reading {

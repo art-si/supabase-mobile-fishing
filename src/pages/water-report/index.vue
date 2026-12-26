@@ -4,6 +4,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload, onReachBottom } from '@dcloudio/uni-app'
 import FishingShell from '@/components/FishingShell.vue'
 import FishingPrimaryNav from '@/components/FishingPrimaryNav.vue'
+import { useSceneMotion } from '@mobile-core/native-motion'
 // #ifdef H5
 import { provide } from 'vue'
 import { mobileFieldFocusReporter } from '@mobile-core/field-context'
@@ -144,6 +145,7 @@ const coordinatesText = computed(() => {
 const observedDate=computed({get:()=>draft.value.observed_local.slice(0,10),set:value=>{draft.value.observed_local=value+' '+observedTime.value}})
 const observedTime=computed({get:()=>draft.value.observed_local.slice(11,16),set:value=>{draft.value.observed_local=observedDate.value+' '+value}})
 const tabbed = ref(false)
+const sceneMotion = useSceneMotion(() => tabbed.value ? 'reports' : '')
 const keyboardOpen = ref(false)
 // #ifdef H5
 const fieldFocused = ref(false)
@@ -542,7 +544,7 @@ function copyMaterial() {
 </script>
 <template>
   <FishingShell :title="tabbed ? '举报' : '线索上报'" :tabbed="tabbed" :back="!tabbed">
-    <view class="fishing-content stack">
+    <view class="fishing-content stack" :class="{ 'mobile-tab-body': tabbed }" :style="sceneMotion">
       <MobileSegmented :model-value="tab" :options="tabs" label="线索上报页面" :disabled="busy || recordsBusy || uploader?.uploading || uploader?.choosing" @update:model-value="selectTab" />
       <view v-if="tab === 'publish'" class="mobile-stack-item" role="note" aria-label="现场安全提醒">
         <MobileGlassAccordion v-model="safetyPanel" :items="safetyDisclosure" tiles />
@@ -569,9 +571,9 @@ function copyMaterial() {
           </template>
         </MobileActionPair>
         <view class="panel stack mobile-stack-item">
-          <view class="row">
-            <view class="fishing-menu__icon"><MobileIcon name="organization" :size="19" tone="accent" /></view>
-            <text class="heading grow">到官方渠道完成上报</text>
+          <view class="report-choice">
+            <MobileIcon name="organization" :size="22" tone="accent" />
+            <text class="heading report-choice__title" role="heading" aria-level="2">到官方渠道完成上报</text>
           </view>
           <text class="body mobile-stack-item">材料已存入「我的上报记录」。选择机构后，请在电话中说明情况，或按官方入口要求提交材料。</text>
           <MobileAction id="report-choose-agency" class="primary mobile-stack-item" aria-haspopup="dialog" @click="agencyPickerOpen = true">选择举报机构</MobileAction>
@@ -584,7 +586,10 @@ function copyMaterial() {
           :source="waterCaseSource(report)" class="mobile-stack-item" @reload="loadReport" />
         <!-- #endif -->
         <view class="panel stack mobile-stack-item">
-          <text class="heading">上报材料</text>
+          <view class="report-choice">
+            <MobileIcon name="document" :size="22" />
+            <text class="heading report-choice__title" role="heading" aria-level="2">上报材料</text>
+          </view>
           <text class="name mobile-stack-item">{{
             optionLabel('waterReportCategory', report!.category)
           }}</text>
@@ -627,9 +632,12 @@ function copyMaterial() {
           <MobileAction class="text-action" :disabled="busy || uploader?.uploading || uploader?.choosing" @click="cancelEdit">返回记录，保留编辑草稿</MobileAction>
         </view>
         <view class="panel stack mobile-stack-item">
-          <view v-if="!editing" class="stack stack--tight">
-            <text class="heading">整理私密材料</text>
-            <text class="muted mobile-stack-item--tight">仅自己可见。保存不会向主管部门提交。</text>
+          <view v-if="!editing" class="report-choice">
+            <MobileIcon name="lock" :size="22" />
+            <view class="report-choice__copy">
+              <text class="heading" role="heading" aria-level="2">整理私密材料</text>
+              <text class="muted">仅自己可见。保存不会向主管部门提交。</text>
+            </view>
           </view>
           <view id="report-kind-group" :class="{ 'mobile-stack-item': !editing }">
             <MobileField no-bottom-space field="report-kind" label="疑似问题" :error="errors.category" required>
@@ -719,9 +727,9 @@ function copyMaterial() {
       <view v-else-if="tab==='publish' && !available" class="stack mobile-stack-item report-guide">
         <view class="panel stack">
           <view class="report-choice">
-            <view class="fishing-menu__icon"><MobileIcon name="organization" :size="19" /></view>
+            <MobileIcon name="organization" :size="22" />
             <view class="report-choice__copy">
-              <text class="heading">向主管部门举报</text>
+              <text class="heading" role="heading" aria-level="2">向主管部门举报</text>
               <text class="muted">按事发地查询，无需登录。</text>
             </view>
           </view>
@@ -745,9 +753,9 @@ function copyMaterial() {
         </MobileGlassDisclosure>
         <view class="panel stack mobile-stack-item">
           <view class="report-choice">
-            <view class="fishing-menu__icon"><MobileIcon name="lock" :size="19" /></view>
+            <MobileIcon name="lock" :size="22" />
             <view class="report-choice__copy">
-              <text class="heading">整理私密材料</text>
+              <text class="heading" role="heading" aria-level="2">整理私密材料</text>
               <text class="muted">图片、视频和现场记录仅自己可见，不会自动提交。</text>
             </view>
           </view>
@@ -785,13 +793,17 @@ function copyMaterial() {
   display: flex;
   flex-direction: row;
   align-items: flex-start;
+  color: var(--reed);
+}
+.report-choice__title,
+.report-choice__copy {
+  margin-left: 12px;
+  flex: 1;
+  min-width: 0;
 }
 .report-choice__copy {
   display: flex;
   flex-direction: column;
-  margin-left: 12px;
-  flex: 1;
-  min-width: 0;
 }
 .report-choice__copy .muted { margin-top: 4px; }
 .report-notice {
