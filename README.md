@@ -25,7 +25,7 @@ pnpm dev:h5
 
 ## 构建与验证
 
-Android 导出统一经 `pnpm build:x:app-android` 执行。独立安装锁定的 Pro `ad93656b` 只会复制高德插件，缺少 Android Key 注入能力，脚本会在编译前停止。联调时将 `MOBILE_PRO_ROOT` 指向已支持 Android 高德 Key 注入和构建回执的 Pro 主仓。在 Pro 的 `modules/` 下开发时，默认使用该主仓。导出脚本直接校验本次构建返回的插件和渲染信息，不复用旧回执。
+Android 导出统一经 `pnpm build:x:app-android` 执行。独立安装使用锁定版本的 Pro。在 Pro 的 `modules/` 下开发时，默认使用该主仓，也可通过 `MOBILE_PRO_ROOT` 指定联调版本。导出脚本直接校验本次构建返回的插件和渲染信息，不复用旧回执。
 
 Android 和鸿蒙需配置 `HBUILDERX_ROOT` 和官方 `uni-map-amap` 1.5.1 插件目录 `MOBILE_AMAP_PLUGIN_DIR`。通过构建进程环境传入本应用对应平台的 `AMAP_ANDROID_API_KEY` 或 `AMAP_HARMONY_API_KEY`，不要使用 `VITE_` 前缀或提交到仓库。Android 的 Key 绑定 `com.diaoyouji.fishing` 和签名证书 SHA-1，签名或包名变化时需要重新核对。离线宿主要合并导出工程中的高德插件清单并引入插件的原生依赖。
 

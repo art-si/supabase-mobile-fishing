@@ -1,5 +1,7 @@
 packages:
   - .
+registries:
+  '@thegw': https://registry.npmjs.org/
 allowBuilds:
   '@parcel/watcher': true
   esbuild: true

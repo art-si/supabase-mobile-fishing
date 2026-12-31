@@ -38,6 +38,7 @@ for (const prepared of [true, undefined]) {
       '@/api/account/account-security': { accountPasswordConfigured: async () => { calls.push('password'); return true } },
       '@/composables/requests/useResource': { useResource(load: typeof reload) { reload = load; return { load, data: ref(null) } } },
       '@mobile-core/system-insets': { systemInsetsKey: Symbol(), useSystemInsets: () => ref({}) },
+      '@mobile-core/native-style-tokens': { nativeMenuRowStyle: () => ({}), nativeInsetRowStyle: () => ({}) },
       '@mobile-core/display-settings': { useDisplaySettings: () => ({ settings: { scale: 100 } }) }
     }
     const state: { signedIn?: { value: boolean } } = {}
