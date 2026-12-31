@@ -213,6 +213,7 @@ test('package audit rejects shoreline assets even when the package is under budg
 test('package audit rejects main-to-subpackage and sibling-subpackage dependencies', () => {
   for (const [path, content] of [
     ['pages/home/index.js', 'require("../map/index.js")'],
+    ['pages/home/index.js', 'const child = () => "../map/index.js"'],
     ['pages/notifications/index.wxss', '@import "../map/index.wxss";'],
     ['pages/notifications/index.wxml', '<include src="../map/index.wxml"/>'],
     ['pages/notifications/index.json', '{"usingComponents":{"map":"../map/index"}}']

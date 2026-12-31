@@ -1,5 +1,5 @@
 import { posix } from 'node:path'
-import { packageOwner, pageManifest } from './miniapp-package.mjs'
+import { lazyComponentPath, packageOwner, pageManifest } from './miniapp-package.mjs'
 
 const artifact = /\.(?:js|json|wxml|wxss|css)$/
 const stem = (path) => path.replace(artifact, '')
@@ -8,14 +8,12 @@ const absolute = (path, ref) => posix.resolve('/', posix.dirname(path), ref).sli
 // Uni emits both require("../lib.js") and lazy component factories () => "../Widget.js".
 // Keep their targets in sync with usingComponents, without rewriting arbitrary text.
 function visitReferences(path, code, visit) {
-  if (path.endsWith('.js'))
-    return code.replace(
-      /(\brequire\s*\(\s*|=>\s*)(['"])((?:\.{1,2}\/|\/)[^'"]+)\2/g,
-      (match, prefix, quote, ref) =>
-        prefix.startsWith('=>') && !ref.endsWith('.js')
-          ? match
-          : prefix + quote + visit(ref) + quote
-    )
+  if (path.endsWith('.js')) {
+    const replace = (_, prefix, quote, ref) => prefix + quote + visit(ref) + quote
+    return code
+      .replace(/(\brequire\s*\(\s*)(['"])((?:\.{1,2}\/|\/)[^'"]+)\2/g, replace)
+      .replace(lazyComponentPath, replace)
+  }
   if (path.endsWith('.json')) {
     const config = JSON.parse(code)
     let changed = false

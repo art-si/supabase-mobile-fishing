@@ -9,6 +9,8 @@ import { posix, resolve } from 'node:path'
 // Official 2026-11-24 preview measured main at 1,912,974 B (< 2 MiB).
 export const PACKAGE_BUDGET = 1800 * 1024
 export const TOTAL_BUDGET = 10 * 1024 * 1024
+// In addition to require(), Uni emits lazy component paths in the compiled JS.
+export const lazyComponentPath = /(=>\s*)(['"])((?:\.{1,2}\/|\/)[^'"]+\.js)\2/g
 
 function safePath(value) {
   if (
@@ -137,6 +139,7 @@ export function auditMiniapp(files, sourceManifest, options = {}) {
         )
         checkReference(path, match[2], ['', '.js', '/index.js'], isAnchor)
       }
+      for (const match of code.matchAll(lazyComponentPath)) checkReference(path, match[3])
     } else if (path.endsWith('.wxss')) {
       for (const match of bytes.toString().matchAll(/@import\s+(['"])([^'"]+)\1/g))
         checkReference(path, match[2])
