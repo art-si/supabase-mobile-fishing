@@ -48,7 +48,7 @@ export async function appearanceContract({ page, go, visible, pass, overflow, sc
     await page.getByRole('button', { name: '莓果红', exact: true }).getAttribute('aria-pressed'),
     'true'
   )
-  await go('/pages/post/compose')
+  await go('/pages/post/Compose')
   await page.getByRole('button', { name: '分享范围', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '分享范围', exact: true })
   await dialog.waitFor({ state: 'visible' })
@@ -60,7 +60,7 @@ export async function appearanceContract({ page, go, visible, pass, overflow, sc
   )
   await page.getByRole('button', { name: '关闭选择', exact: true }).click()
   pass('skin survives reload/navigation and follows shared picker root portals')
-  await go('/pages/settings/appearance')
+  await go('/pages/settings/Appearance')
   await page.evaluate(() => {
     const original = Storage.prototype.setItem
     window.__restoreAppearanceStorage = () => {
@@ -116,7 +116,7 @@ export async function appearanceContract({ page, go, visible, pass, overflow, sc
   )
   await go('/pages/settings/index')
   await visible('联系与反馈')
-  await go('/pages/settings/appearance')
+  await go('/pages/settings/Appearance')
   pass('user settings contain no developer status or configuration diagnostics')
   await page.getByRole('button', { name: '湖畔青', exact: true }).click()
   await page.setViewportSize({ width: 375, height: 812 })

@@ -1,6 +1,6 @@
 import { computed } from 'vue'
 import { defineStore } from 'pinia'
-import { config } from '@/config'
+import { config } from '@/config/index'
 import {
   session,
   hydrateSession,
@@ -9,10 +9,10 @@ import {
   sessionScope,
   sessionNotice,
   assertSession
-} from '@/services/session'
-import { request, ApiError } from '@/services/http'
-import { normalizePhone, normalizeSmsCode } from '@/domain/rules'
-import { authSessionFromResponse, smsLoginUnavailable } from '@/domain/auth-errors'
+} from '@/api/account/session'
+import { request, ApiError } from '@/api/http'
+import { normalizePhone, normalizeSmsCode } from '@/utils/shared/rules'
+import { authSessionFromResponse, smsLoginUnavailable } from '@/utils/account/auth-errors'
 export const useAuthStore = defineStore('fishing-auth', () => {
   const userId = computed(() => session.value?.user.id || '')
   const signedIn = computed(() => Boolean(userId.value))

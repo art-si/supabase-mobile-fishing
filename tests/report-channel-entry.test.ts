@@ -1,7 +1,7 @@
 import {test}from'node:test'
 import assert from'node:assert/strict'
-import{REPORT_CHANNELS,matchingReportChannels}from'../src/domain/report-channels'
-import{reportAgencyOptions,reportChannelEntry,reportChannelType,reportEntryHelp}from'../src/domain/report-channel-entry'
+import{REPORT_CHANNELS,matchingReportChannels}from'../src/utils/reports/report-channels'
+import{reportAgencyOptions,reportChannelEntry,reportChannelType,reportEntryHelp}from'../src/utils/reports/report-channel-entry'
 test('official mini programs remain distinct from public accounts and match the actual jurisdiction',()=>{
  const now=Date.parse('2026-11-20T12:00:00+08:00')
  const mini=REPORT_CHANNELS.find(c=>c.id==='jiangsu-wechat')!,account=REPORT_CHANNELS.find(c=>c.id==='national-wechat')!

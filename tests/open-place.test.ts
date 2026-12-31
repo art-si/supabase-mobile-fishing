@@ -1,4 +1,4 @@
-import { mapSource } from '../src/domain/map'
+import { mapSource } from '../src/utils/map/map'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -29,14 +29,14 @@ interface ClipboardRequest {
 function harness() {
   const requests: ClipboardRequest[] = []
   const exports: Record<string, any> = {}
-  const source = nativeSource(readFileSync(new URL('../src/platforms/open-place.ts', import.meta.url), 'utf8'))
+  const source = nativeSource(readFileSync(new URL('../src/utils/platform/map/open-place.ts', import.meta.url), 'utf8'))
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText
   runInNewContext(compiled, {
     exports,
     require(name: string) {
-      if (name === '@/domain/map') return { mapSource }
+      if (name === '@/utils/map/map') return { mapSource }
       assert.equal(name, '@mobile-core/map-links')
       return mapLinkModule
     },

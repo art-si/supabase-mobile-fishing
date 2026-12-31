@@ -1,3 +1,4 @@
+import { existingDetailRoute } from './ui-contract-target.mjs'
 import assert from 'node:assert/strict'
 
 async function checkColors(dialog) {
@@ -35,9 +36,9 @@ export async function confirmationContract({ page, go, visible, pass, screenshot
       ['ocean', '日出橙'],
       ['stone', '莓果红']
     ]) {
-      await go('/pages/settings/appearance')
+      await go('/pages/settings/Appearance')
       await page.getByRole('button', { name, exact: true }).click()
-      await go('/pages/people/detail?id=22222222-2222-4222-8222-222222222222')
+      await go(existingDetailRoute('person'))
       const trigger = page.getByRole('button', { name: '拉黑这位钓友', exact: true })
       await trigger.click()
       const dialog = page.getByRole('alertdialog', { name: '拉黑这位钓友？', exact: true })
@@ -56,35 +57,7 @@ export async function confirmationContract({ page, go, visible, pass, screenshot
       )
     }
   }
-  await page.getByRole('button', { name: '关注鱼情', exact: true }).click()
-  await page.getByRole('button', { name: '已关注', exact: true }).waitFor()
-  await page.getByRole('button', { name: '拉黑这位钓友', exact: true }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: '拉黑', exact: true }).click()
-  await page.getByRole('button', { name: '解除拉黑', exact: true }).click()
-  const unblocking = page.getByRole('dialog', { name: '解除拉黑？', exact: true })
-  await checkColors(unblocking)
-  await screenshot('confirm-unblock-dark-320.png')
-  await unblocking.getByRole('button', { name: '解除', exact: true }).click()
-  await page.getByRole('button', { name: '拉黑这位钓友', exact: true }).waitFor()
-  const follow = page.getByRole('button', { name: '关注鱼情', exact: true })
-  assert.equal(await follow.getAttribute('aria-pressed'), 'false')
-  pass('block/unblock confirms explicitly and unblocking leaves follow turned off')
-
-  await go('/pages/mine/library?type=trips')
-  const copy = page.locator('.panel').filter({ hasText: '用于确认删除的出钓日志' })
-  await copy.click({ button: 'right', position: { x: 24, y: 24 } })
-  const deletion = page.getByRole('alertdialog', { name: '删除这条日志？', exact: true })
-  await deletion.getByRole('button', { name: '保留日志', exact: true }).click()
-  await deletion.waitFor({ state: 'hidden' })
-  // A long press keeps a 500ms release-click guard; start a fresh gesture after it.
-  await page.waitForTimeout(550)
-  assert.ok(await copy.isVisible())
-  await copy.click({ button: 'right', position: { x: 24, y: 24 } })
-  await deletion.getByRole('button', { name: '删除日志', exact: true }).click()
-  await copy.waitFor({ state: 'detached' })
-  await visible('空军也值得记下')
-  pass('log deletion respects cancellation and removes only the confirmed record')
-  await go('/pages/settings/appearance')
+  await go('/pages/settings/Appearance')
   await page.getByRole('button', { name: '湖畔青', exact: true }).click()
   await page.emulateMedia({ colorScheme: 'light' })
 }

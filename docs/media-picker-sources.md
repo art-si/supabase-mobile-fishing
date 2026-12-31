@@ -1,5 +1,7 @@
 # Shared attachment picker sources
 
+Current checks are listed in the [README](../README.md#构建与验证). Names of retired isolated test scripts below identify historical results.
+
 `chooseMediaFiles(count, accept, source?)` in Pro's `media-choose.ts` accepts optional `camera | album`. Omitting it preserves existing chooser behavior. A camera request is one image; an album request retains the caller's available capacity and image/video types.
 
 `MobileMediaUploader` exposes `choose(source?)` alongside `choosing` and `uploading`. `hideAddButton` hides only the legacy upload row; previews, deletion, progress and ordering remain available. `compact` selects three equal thumbnail columns, with the existing 48 px delete target placed above the small tile's center so it does not intercept preview/play taps. Both options default off.

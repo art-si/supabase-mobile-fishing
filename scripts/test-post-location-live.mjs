@@ -33,7 +33,7 @@ page.on('pageerror', (error) =>
   failures.push(error.message.replace(/https?:\/\/\S+/g, '[URL omitted]'))
 )
 try {
-  await page.goto(`${base}/#/pages/map/search?pick=1&context=post&requestId=public-smoke`, {
+  await page.goto(`${base}/#/pages/map/Search?pick=1&context=post&requestId=public-smoke`, {
     waitUntil: 'domcontentloaded'
   })
   const field = page.locator('input[aria-label="搜索所在位置"]')
@@ -45,7 +45,7 @@ try {
   assert.equal(await page.getByText('请先登录，原账号草稿会保留').count(), 0)
   await page.screenshot({ path: resolve(output, 'real-search-375.png') })
   const result = await page.evaluate(async () => {
-    const { reverseAreaName, searchPlacePage } = await import('/src/platforms/amap.ts')
+    const { reverseAreaName, searchPlacePage } = await import('/src/utils/platform/map/amap.ts')
     const landmark = [120.7043, 31.3171] // Public Jinji Lake, not a user's location.
     const area = await reverseAreaName(landmark)
     const nearby = await searchPlacePage('', '', 1, landmark)

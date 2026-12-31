@@ -24,17 +24,13 @@ try {
     const context = await browser.newContext({
       viewport: { width: 375, height: 812 },
       locale: 'zh-CN',
-      permissions: ['geolocation'],
-      geolocation: { longitude: 120.12, latitude: 31.12, accuracy: 100 },
       reducedMotion: 'reduce',
       colorScheme: 'light'
     })
     const errors = [],
       missing = [],
       blocked = new Set()
-    // Fixed browser test coordinates unlock the existing location gate. This is
-    // static/UI acceptance, not real GPS. No fabricated data, login, SMS, map
-    // response or remote writes; hosted API checks are separate.
+    // Static asset acceptance runs with external services blocked.
     await context.route('**/*', (route) => {
       const url = new URL(route.request().url())
       if (url.origin === origin || !url.protocol.startsWith('http')) return route.continue()
@@ -81,7 +77,7 @@ try {
       assert.equal((await fetch(site + 'pages/settings/index')).status, 404)
       assert.equal((await fetch(site + '.env.local')).status, 404)
       if (base !== '/')
-        assert.equal((await fetch(origin + '/static/brand/favicon.png')).status, 404)
+        assert.equal((await fetch(origin + '/static/web/brand/favicon.png')).status, 404)
       checks.push(
         `all ${files.length - 1} public assets served; missing files return 404 without SPA fallback`
       )
@@ -90,7 +86,7 @@ try {
       await capture('home-375')
       await go('/pages/settings/index')
       await page.getByRole('button', { name: '隐私说明', exact: true }).click()
-      await page.waitForURL((url) => url.hash.includes('/pages/settings/legal'))
+      await page.waitForURL((url) => url.hash.includes('/pages/settings/Legal'))
       await page.reload({ waitUntil: 'networkidle' })
       await page.locator('.fishing-page').waitFor()
       assert.equal(new URL(page.url()).pathname, base)
@@ -175,7 +171,7 @@ try {
     JSON.stringify(
       {
         scope:
-          'Compiled docs, plain static HTTP, fixed browser geolocation; no remote service, real GPS or native-device acceptance',
+          'Compiled docs, plain static HTTP, external services blocked; no account or native-device acceptance',
         results
       },
       null,

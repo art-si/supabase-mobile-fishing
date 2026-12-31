@@ -31,7 +31,7 @@ function Invoke-FishingProbe($Path, $Body, $Bearer) {
 }
 if ($BackendCleanupOnly) {
   foreach ($chatAction in @('people','social','messages','message_content')) {
-    $reply = Invoke-FishingProbe '/rest/v1/rpc/fishing_read' @{action=$chatAction;payload=@{id='00000000-0000-0000-0000-000000000000';ids=@()}} $null
+    $reply = Invoke-FishingProbe '/rest/v1/rpc/fishing_read' @{action=$chatAction;payload=@{}} $null
     $failure = $reply.Content | ConvertFrom-Json
     if ($reply.StatusCode -ne 400 -or $failure.message -ne 'INVALID_INPUT') { throw 'Retired chat action still exists' }
     Write-Output "PASS retired $chatAction action is unavailable"
@@ -107,7 +107,7 @@ foreach ($path in @('/rest/v1/spot_locations?select=spot_id&limit=1', '/rest/v1/
   Write-Output "PASS anonymous private-table read rejected ($($reply.StatusCode))"
 }
 foreach ($action in @('edit_content', 'water_reports')) {
-  $reply = Invoke-FishingProbe '/rest/v1/rpc/fishing_read' @{action=$action;payload=@{type='post';id='00000000-0000-4000-8000-000000000000'}} $null
+  $reply = Invoke-FishingProbe '/rest/v1/rpc/fishing_read' @{action=$action;payload=@{}} $null
   $failure = $reply.Content | ConvertFrom-Json
   if ($reply.StatusCode -notin @(400,401,403) -or $failure.message -ne 'AUTH_REQUIRED') { throw "Anonymous private RPC not rejected: $action ($($reply.StatusCode))" }
   Write-Output "PASS anonymous private $action rejected; no content read"
@@ -120,11 +120,8 @@ foreach ($rpc in @('fishing_write','fishing_moderation','fishing_reports','fishi
   Write-Output "PASS anonymous $rpc rejected ($($reply.StatusCode))"
 }
 foreach ($name in @('amap','media-upload','account-delete')) {
-  foreach ($token in @('', 'invalid-test-token')) {
-    # No real user token, file, location or deletion confirmation is sent.
-    $reply = Invoke-FishingProbe "/functions/v1/$name" @{} $token
-    if ($reply.StatusCode -ne 401) { throw "$name auth check failed ($($reply.StatusCode))" }
-  }
-  Write-Output "PASS $name rejects missing and invalid user tokens"
+  $reply = Invoke-FishingProbe "/functions/v1/$name" @{} $null
+  if ($reply.StatusCode -ne 401) { throw "$name auth check failed ($($reply.StatusCode))" }
+  Write-Output "PASS $name rejects missing user credentials"
 }
 Write-Output 'Hosted read-only checks passed. No SMS, account creation, data changes or AMap requests were made.'

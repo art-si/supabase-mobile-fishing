@@ -1,4 +1,5 @@
-// Real AMap and public backend reads. Only browser GPS is a fixed test location.
+import { allowDeviceLocation, savePublicMapScreenshot } from './ui-contract-target.mjs'
+// Real AMap and public backend reads. Browser location comes from the current host when available.
 // --local serves docs at its real localhost origin and repository path; it never
 // substitutes SDK, tiles, map responses, authentication or business data.
 import assert from 'node:assert/strict'
@@ -18,8 +19,7 @@ const proxy = new URL('/_AMapService', site).href
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: server ? [`--host-resolver-rules=MAP localhost:5178 127.0.0.1:${server.address().port}`] : [] })
 const context = await browser.newContext({
   viewport: { width: 375, height: 812 }, locale: 'zh-CN', colorScheme: 'light',
-  reducedMotion: 'reduce', permissions: ['geolocation'],
-  geolocation: { longitude: 120.69, latitude: 31.31, accuracy: 20 }
+  reducedMotion: 'reduce'
 })
 await context.addInitScript(() => {
   let provider
@@ -56,6 +56,7 @@ await context.route(/\/fishing_(?:write|zones_write|moderation)(?:\?|$)/, route 
   writes.push(new URL(route.request().url()).pathname)
   return route.abort()
 })
+await allowDeviceLocation(context, site)
 const page = await context.newPage()
 page.on('dialog',async dialog=>{errors.push(`Unexpected native ${dialog.type()}: ${dialog.message().slice(0,120)}`);await dialog.dismiss()})
 page.setDefaultTimeout(45000)
@@ -79,7 +80,7 @@ async function ready() {
 async function capture(name) {
   await page.evaluate(async () => { await document.fonts.ready })
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name}: overflow`)
-  await page.screenshot({ path: resolve(output, `${name}.png`) })
+  await savePublicMapScreenshot(page, { path: resolve(output, `${name}.png`) })
 }
 let searchCount = 0
 let gestureState
@@ -209,9 +210,9 @@ try {
   passed = true
   console.log(JSON.stringify({ passed: true, source: local ? 'local-docs-at-repository-path' : 'github-pages', searchCount, proxy, output }))
 } catch (error) {
-  await page.screenshot({ path: resolve(output, 'failed.png') }).catch(() => {})
+  await savePublicMapScreenshot(page, { path: resolve(output, 'failed.png') }).catch(() => {})
   console.error(String(error.message).replace(/https?:\/\/\S+/g, '[URL]').slice(0, 700))
-  console.log(JSON.stringify({ messages: (await page.locator('body').innerText()).slice(0, 500), gestureState, state: await page.evaluate(() => ({map:!!window.__pagesMap, zoom:window.__pagesMap?.getZoom(),lng:window.__pagesMap?.getCenter()?.getLng(), complete:window.__pagesMapComplete, layers:document.querySelectorAll('.amap-layer').length, canvases:document.querySelectorAll('.amap-container canvas').length})), errors, failed }))
+  console.error('地图检查未完成。')
   process.exitCode = 1
 } finally {
   writeFileSync(resolve(output, 'result.json'), JSON.stringify({ passed, local, searchCount, delayedCompletionRecovered, responses, errors, writes, failed }, null, 2))

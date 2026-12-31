@@ -4,7 +4,7 @@
 
 ## 实现与权限
 
-- `src/services/live-updates.ts` 管理连接与重新鉴权，`src/domain/live-updates.ts` 合并事件、隔离账号并关闭失效订阅。
+- `src/utils/events/live-updates.ts` 管理连接与重新鉴权，`src/utils/content/live-updates.ts` 合并事件、隔离账号并关闭失效订阅。
 - 只订阅 `fishing:user:<当前账号 UUID>` 的私有 Broadcast 频道。客户端没有广播发送或 Presence 权限。
 - 评论、点赞、处理结果和拉黑会触发刷新。每次业务读取仍校验当前 RLS 与内容权限。
 - 退到后台时关闭实时连接并暂停页面刷新；恢复后只刷新当前页面。切换账号后拒绝旧连接和迟到回包。

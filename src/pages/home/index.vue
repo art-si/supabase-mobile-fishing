@@ -1,19 +1,35 @@
 <script setup lang="ts">
 import { showMobileNotice } from '@mobile-core/mobile-notice'
-import { useSceneMotion } from '@mobile-core/native-motion'
+import { tabNavigationFailed, useTabPanels } from '@mobile-core/native-motion'
 import { computed, ref, nextTick, onMounted, watch } from 'vue'
 import { onHide, onLoad, onPageScroll, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
-import FishingShell from '@/components/FishingShell.vue'
-import FishingPrimaryNav from '@/components/FishingPrimaryNav.vue'
-import FeedView from '@/components/FeedView.vue'
-import SpotsView from '@/components/SpotsView.vue'
-import MineView from '@/components/MineView.vue'
-import { appForeground } from '@/services/app-activity'
-import { homeTabs, reportEnter, reportsRoute, takeHomeTab } from '@/services/primary-navigation'
+import FishingShell from '@/components/layout/FishingShell/index.vue'
+import FishingPrimaryNav from '@/components/layout/FishingPrimaryNav/index.vue'
+import FeedView from '@/components/posts/FeedView/index.vue'
+import SpotsView from '@/components/spots/SpotsView/index.vue'
+import MineView from '@/components/account/MineView/index.vue'
+import { appForeground } from '@/stores/entry/app-activity'
+import { homeTabs, reportEnter, reportsRoute, takeHomeTab } from '@/utils/navigation/primary-navigation'
 import { useAuthStore } from '@/stores/auth'
 import { usePageActivity } from '@mobile-core/page-activity'
-import { useListRefresh } from '@/composables/useListRefresh'
-type Tab = (typeof homeTabs)[number]
+import { useListRefresh } from '@/composables/lists/useListRefresh'
+// #ifdef APP && VUE3-VAPOR
+import { onBackPress } from '@dcloudio/uni-app'
+import { entryPrivacyReady } from '@/stores/entry/entry-privacy'
+import { usePageCovers } from '@mobile-core/overlay-identity'
+import WaterReportPanel from '../../components/reports/WaterReportPanel/index.vue'
+const reports = ref<InstanceType<typeof WaterReportPanel>>()
+const shown = ref(true)
+const covers = usePageCovers()
+let returnTab: (typeof homeTabs)[number] = 'feed'
+// #endif
+const panelsInHome = [
+  ...homeTabs,
+  // #ifdef APP && VUE3-VAPOR
+  'reports',
+  // #endif
+] as const
+type Tab = (typeof panelsInHome)[number]
 const active = ref<Tab>('feed')
 const keyboardOpen = ref(false)
 function searchKeyboard(tab: Tab, height: number) {
@@ -24,11 +40,10 @@ const visited = ref<Partial<Record<Tab, boolean>>>({ feed: true })
 const auth = useAuthStore()
 // #ifdef APP-ANDROID && VUE3-VAPOR
 import { provide, shallowRef } from 'vue'
-import CommentsSheet from '@/components/CommentsSheet.vue'
-import { entryPrivacyReady } from '@/services/entry-privacy'
+import CommentsSheet from '@/components/discussion/CommentsSheet/index.vue'
 import { useNativeEntryOverlay } from '@mobile-core/use-native-entry-overlay'
-import { postCaption } from '@/domain/composition'
-import { feedCommentsKey, type FeedComments } from '@/services/feed-comments'
+import { postCaption } from '@/utils/content/composition'
+import { feedCommentsKey, type FeedComments } from '@/utils/events/feed-comments'
 
 const overlayReady = useNativeEntryOverlay(entryPrivacyReady, () => `/pages/home/index?tab=${active.value}`)
 
@@ -47,6 +62,9 @@ watch([active, () => auth.context], () => {
 const titles: Record<Tab, string> = {
   feed: '钓友集',
   spots: '找钓位',
+  // #ifdef APP && VUE3-VAPOR
+  reports: '举报',
+  // #endif
   mine: '我的'
 }
 const title = computed(() => titles[active.value])
@@ -65,6 +83,9 @@ onReachBottom(() => {
   if (restoring) return
   if (active.value === 'feed') feed.value?.reachBottom()
   if (active.value === 'spots') spots.value?.reachBottom()
+  // #ifdef APP && VUE3-VAPOR
+  if (active.value === 'reports') reports.value?.reachBottom()
+  // #endif
 })
 watch(
   () => auth.context,
@@ -79,27 +100,40 @@ function rememberPosition() {
   positions[active.value] = scrollTop
 }
 
+// #ifndef APP && VUE3-VAPOR
 function openReports() {
   if (reportsOpen) return
   rememberPosition()
   reportsOpen = true
+  const cancelTurn = tabNavigationFailed('reports')
   uni.navigateTo({
     url: reportsRoute,
     ...reportEnter,
     fail: () => {
+      cancelTurn()
       reportsOpen = false
       showMobileNotice({ title: '暂时无法打开举报页面，请重试', icon: 'none' })
     }
   })
 }
+// #endif
 
 async function change(tab: string, remember = true) {
+  // #ifndef APP && VUE3-VAPOR
   if (tab === 'reports' || tab === 'messages') {
     openReports()
     return
   }
-  const target = homeTabs.find((item) => item === tab)
+  // #endif
+  const target = panelsInHome.find((item) => item === tab)
   if (!target || target === active.value) return
+  // #ifdef APP && VUE3-VAPOR
+  if (target === 'reports' && active.value !== 'reports') {
+    returnTab = active.value
+    // A fast reversal still has a live form. A fresh visit starts at its top.
+    if (!panels.value.reports.leaving) positions.reports = 0
+  }
+  // #endif
   if (remember) rememberPosition()
   visited.value[target] = true
   keyboardOpen.value = false
@@ -115,6 +149,10 @@ async function change(tab: string, remember = true) {
 }
 
 async function restorePosition(target: Tab) {
+  // #ifdef APP && VUE3-VAPOR
+  // A zero-distance scroll still forces a native layout during the first frame.
+  if (!restoring && scrollTop === 0 && !positions[target]) return
+  // #endif
   const current = ++switchVersion
   restoring = true
   await nextTick()
@@ -172,12 +210,29 @@ function syncRouteTab(event: HashChangeEvent) {
 onMounted(() => window.addEventListener('hashchange', syncRouteTab))
 onUnload(() => window.removeEventListener('hashchange', syncRouteTab))
 // #endif
+// #ifdef APP && VUE3-VAPOR
+onShow(() => { shown.value = true })
+onHide(() => { shown.value = false })
+onBackPress(options => {
+  if (active.value !== 'reports' || covers.value || options?.from === 'navigateBack') return false
+  void change(returnTab)
+  return true
+})
+// #endif
 function refresh() {
+  // #ifdef APP && VUE3-VAPOR
+  if (active.value === 'reports') return reports.value?.canRefresh() ? reports.value.refresh() : undefined
+  // #endif
   return ({ feed: feed.value, spots: spots.value, mine: mine.value })[
     active.value
   ]?.refresh()
 }
-useListRefresh(refresh, () => !restoring)
+useListRefresh(refresh, () => {
+  // #ifdef APP && VUE3-VAPOR
+  if (active.value === 'reports') return !restoring && !!reports.value?.canRefresh()
+  // #endif
+  return !restoring
+})
 onLoad((options) => {
   if (options?.tab === 'reports' || options?.tab === 'messages') {
     uni.redirectTo({ url: reportsRoute })
@@ -197,7 +252,18 @@ onShow(() => {
   // #endif
 })
 usePageActivity(appForeground, refresh, () => {})
-const sceneMotion = useSceneMotion(() => active.value)
+const panels = useTabPanels(() => active.value, panelsInHome, {
+  header: true, panelHost: 'home-panels', scroll: key => positions[key] ?? 0,
+  // #ifdef APP && VUE3-VAPOR
+  remount: ['reports'],
+  prepare: () => entryPrivacyReady.value && shown.value && !keyboardOpen.value && !covers.value,
+  // #endif
+})
+// Non-prepared Vapor lists still release hidden descendants.
+let retainContent = true
+// #ifdef APP && VUE3-VAPOR
+retainContent = false
+// #endif
 </script>
 <template>
   <FishingShell
@@ -205,22 +271,34 @@ const sceneMotion = useSceneMotion(() => active.value)
     tabbed
     :action="active === 'feed' ? '记录鱼情' : active === 'spots' ? '新增钓位' : undefined"
     @action="
-      uni.navigateTo({ url: active === 'spots' ? '/pages/spot/create' : '/pages/post/compose' })
+      uni.navigateTo({ url: active === 'spots' ? '/pages/spot/Create' : '/pages/post/Compose' })
     "
   >
-    <view :style="sceneMotion" class="fishing-content mobile-tab-body">
-      <!-- #ifdef APP && VUE3-VAPOR -->
-      <!-- Keep each tab's query/data instance, but recreate native descendants
-           after returning from a hidden tab. Hidden Vapor lists can retain
-           measured children without painting updated cards. -->
-      <FeedView v-if="visited.feed" ref="feed" :panel-visible="active === 'feed'" @keyboard="searchKeyboard('feed', $event)" />
-      <SpotsView v-if="visited.spots" ref="spots" :panel-visible="active === 'spots'" @keyboard="searchKeyboard('spots', $event)" />
-      <MineView v-if="visited.mine" ref="mine" :panel-visible="active === 'mine'" />
+    <view class="fishing-content mobile-tab-body">
+      <!-- #ifndef H5 -->
+      <!-- Hidden prepared panels own layout only. Start business work on first display. -->
+      <view id="home-panels" :flatten="false" style="position: relative; overflow: visible">
       <!-- #endif -->
-      <!-- #ifndef APP && VUE3-VAPOR -->
-      <view v-if="visited.feed" v-show="active === 'feed'"><FeedView ref="feed" @keyboard="searchKeyboard('feed', $event)" /></view>
-      <view v-if="visited.spots" v-show="active === 'spots'"><SpotsView ref="spots" @keyboard="searchKeyboard('spots', $event)" /></view>
-      <view v-if="visited.mine" v-show="active === 'mine'"><MineView ref="mine" /></view>
+      <view v-if="visited.feed || panels.feed.id || panels.feed.prepared" v-show="panels.feed.visible || panels.feed.prepared"
+        class="home-panel" :id="panels.feed.id" :flatten="false" :style="panels.feed.style" :aria-hidden="active !== 'feed'">
+        <FeedView v-if="visited.feed || panels.feed.prepared" ref="feed" :prepared="panels.feed.prepared" :panel-visible="retainContent || panels.feed.visible" @keyboard="searchKeyboard('feed', $event)" />
+      </view>
+      <view v-if="visited.spots || panels.spots.id || panels.spots.prepared" v-show="panels.spots.visible || panels.spots.prepared"
+        class="home-panel" :id="panels.spots.id" :flatten="false" :style="panels.spots.style" :aria-hidden="active !== 'spots'">
+        <SpotsView v-if="visited.spots || panels.spots.prepared" ref="spots" :prepared="panels.spots.prepared" :panel-visible="retainContent || panels.spots.visible" @keyboard="searchKeyboard('spots', $event)" />
+      </view>
+      <!-- #ifdef APP && VUE3-VAPOR -->
+      <view v-if="panels.reports.visible || panels.reports.id || panels.reports.prepared" v-show="panels.reports.visible || panels.reports.prepared"
+        class="home-panel" :id="panels.reports.id" :flatten="false" :style="panels.reports.style" :aria-hidden="active !== 'reports'">
+        <WaterReportPanel v-if="panels.reports.visible || panels.reports.prepared" ref="reports" :shown="shown && active === 'reports'" @keyboard="searchKeyboard('reports', $event)" />
+      </view>
+      <!-- #endif -->
+      <view v-if="visited.mine || panels.mine.id || panels.mine.prepared" v-show="panels.mine.visible || panels.mine.prepared"
+        class="home-panel" :id="panels.mine.id" :flatten="false" :style="panels.mine.style" :aria-hidden="active !== 'mine'">
+        <MineView v-if="visited.mine || panels.mine.prepared" ref="mine" :prepared="panels.mine.prepared" :panel-visible="retainContent || panels.mine.visible" />
+      </view>
+      <!-- #ifndef H5 -->
+      </view>
       <!-- #endif -->
     </view>
     <!-- #ifdef APP-ANDROID && VUE3-VAPOR -->
@@ -238,3 +316,8 @@ const sceneMotion = useSceneMotion(() => active.value)
     <!-- #endif -->
   </FishingShell>
 </template>
+<style scoped>
+/* #ifdef APP-HARMONY && VUE3-VAPOR */
+.home-panel { overflow: visible; }
+/* #endif */
+</style>

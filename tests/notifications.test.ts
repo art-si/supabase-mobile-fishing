@@ -6,7 +6,7 @@ import {
   notificationUrl,
   refreshNotifications,
   type InboxNotification
-} from '../src/domain/notifications'
+} from '../src/utils/account/notifications'
 const item: InboxNotification = {
   id: '10',
   kind: 'comment',
@@ -30,7 +30,7 @@ test('unread count is bounded for display, bigint IDs never use lossy numeric co
   assert.equal(hasNewNotification('invalid', '1'), false)
 })
 test('notification destinations are closed allowlist, not arbitrary URLs or privileged review pages', () => {
-  assert.match(notificationUrl(item)!, /^\/pages\/post\/detail\?id=/)
+  assert.match(notificationUrl(item)!, /^\/pages\/post\/Detail\?id=/)
   assert.equal(notificationUrl({ ...item, available: false }), null)
   assert.equal(notificationUrl({ ...item, target: null }), null)
   assert.equal(notificationUrl({ ...item, target: { type: 'post', id: 'id&admin=1' } }), null)
@@ -40,7 +40,7 @@ test('notification destinations are closed allowlist, not arbitrary URLs or priv
   )
   assert.equal(
     notificationUrl({ ...item, target: { type: 'zones', id: item.target!.id } }),
-    '/pages/map/marks'
+    '/pages/map/Marks'
   )
 })
 test('refresh replaces private snapshots, removes deleted rows, preserves reading order without inserting new events', () => {

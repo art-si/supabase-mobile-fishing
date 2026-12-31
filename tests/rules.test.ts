@@ -12,7 +12,7 @@ import {
   validDate,
   audienceOptions,
   draftAudience
-} from '../src/domain/rules'
+} from '../src/utils/shared/rules'
 test('sharing offers current audiences and restores unknown draft scopes privately', () => {
   assert.deepEqual(audienceOptions.map(option => option.id), ['public', 'private'])
   assert.equal(draftAudience('public'), 'public')
@@ -40,7 +40,7 @@ test('location privacy applies to all returned fields and navigation', () => {
   const original = {
     ...freshSpot(),
     precision: 'area' as const,
-    author: { id: 'angler', nickname: '', city: '', bio: '', method: '', handle: '' },
+    author: { id: '', nickname: '', city: '', bio: '', method: '', handle: '' },
     saved: false,
     created_at: '2026-01-01',
     longitude: 120.523456,

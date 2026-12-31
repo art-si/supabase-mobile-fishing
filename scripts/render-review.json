@@ -1,0 +1,37 @@
+{
+  "name": "fishing",
+  "title": "钓友集",
+  "routes": [
+    {
+      "label": "钓友圈",
+      "path": "/pages/home/index"
+    },
+    {
+      "label": "找钓位"
+    },
+    {
+      "label": "举报",
+      "path": "/pages/water-report/index?tabbed=1"
+    },
+    {
+      "label": "我的"
+    }
+  ],
+  "packages": {
+    "android": "local.review.vapor.fishingqa",
+    "harmony": "com.diaoyouji.fishing.renderqa"
+  },
+  "buildInputs": [
+    "src",
+    "scripts",
+    "assets",
+    "x",
+    "supabase/functions/_shared",
+    "harmony-configs",
+    "vite.config.ts",
+    "tsconfig.json",
+    "index.html",
+    "package.json",
+    "mobile-x.json"
+  ]
+}

@@ -22,7 +22,7 @@
 ## 数据与远端
 
 - 城市 393 项、区县 3478 项，来自固定的 `@vant/area-data@2.2.0`（2025 年版名称）。这是选择建议，不声明覆盖每次最新行政调整。
-- `node scripts/update-region-options.mjs` 离线重建；旧的 city/district 生成入口转调该脚本。区县仅存 `[id,name,cityId]`，省市名称复用城市表，生成器逐项验证展开结果。MIT 许可保存在 `src/domain/data/area-data.LICENSE.txt`。
+- `node scripts/update-region-options.mjs` 离线重建；旧的 city/district 生成入口转调该脚本。区县仅存 `[id,name,cityId]`，省市名称复用城市表，生成器逐项验证展开结果。MIT 许可保存在 `src/assets/data/area-data.LICENSE.txt`。
 - 头像使用已消除原图元信息的图片上传；私有候选不能被访客签名。`update_profile.avatar_id` 省略时保留，显式 null 恢复默认。只能关联自己的未绑定图片，不能把视频或正文／钓位／消息／线索附件作为头像。
 - 远端迁移 `20261120102300_fishing_profile_avatar` 及 `20261120102600_fishing_avatar_visibility` 已回读。替换后旧图不能再取得新签名，已有短期签名仍可能在到期前使用；旧图由现有删除队列清理。拉黑关系同时约束新的头像签名。
 

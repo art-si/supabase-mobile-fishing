@@ -1,51 +1,66 @@
+// Validate complete emulator evidence from the Vapor QA build. This reader never
+// discovers devices, installs a package or establishes a WebView connection.
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
-import { _android } from 'playwright'
-import { routeLayoutAudit } from './visual-audit.mjs'
-import { allowPublicReads } from './live-h5.mjs'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 
-const serial = process.env.ANDROID_SERIAL
-assert.ok(/^emulator-\d+$/.test(serial || ''), 'Select an isolated QA emulator with ANDROID_SERIAL')
-const device = (await _android.devices()).find(candidate => candidate.serial() === serial)
-assert.ok(device, 'Selected emulator is not connected')
-const output = resolve(process.env.UI_OUTPUT_DIR || 'artifacts/android-routes')
-await mkdir(output, { recursive: true })
-try {
-  const page = await (await device.webView({ pkg: 'com.diaoyouji.fishing.uiqa' })).page()
-  const exceptions = []
-  page.on('pageerror', error => exceptions.push(error.message))
-  await allowPublicReads(page.context(), 'https://localhost')
-  const go = route => page.goto(`https://localhost/#${route}`)
-  await go('/pages/home/index')
-  await page.locator('.fishing-page').waitFor()
-  const environment = await page.evaluate(() => ({
-    platform: window.Capacitor.getPlatform(), native: window.Capacitor.isNativePlatform(),
-    dark: matchMedia('(prefers-color-scheme: dark)').matches, width: innerWidth, height: innerHeight,
-    dpr: devicePixelRatio, userAgent: navigator.userAgent
-  }))
-  assert.equal(environment.native && environment.platform, 'android')
-  const nightMode = (await device.shell('cmd uimode night')).toString().trim()
-  const fontScale = (await device.shell('settings get system font_scale')).toString().trim()
-  const api = (await device.shell('getprop ro.build.version.sdk')).toString().trim()
-  if (/\b(?:yes|no)\b/i.test(nightMode)) assert.equal(environment.dark, /\byes\b/i.test(nightMode), 'WebView follows Android night mode')
-  const report = await routeLayoutAudit({ page, go,
-    overflow: async label => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), label),
-    screenshot: file => device.screenshot({ path: resolve(output, file) })
-  }, [[environment.dark ? 'android-dark' : 'android-light']])
-  await go('/pages/login/index')
-  const field = page.locator('input:visible').first()
-  await field.click()
-  let keyboard = false
-  for (let attempt = 0; attempt < 12 && !keyboard; attempt++) {
-    keyboard = /mInputShown=true/.test((await device.shell('dumpsys input_method')).toString())
-    if (!keyboard) await new Promise(done => setTimeout(done, 250))
+const read = file => JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+const path = process.argv[2]
+assert.ok(path, '请传入 Android Vapor 模拟器的 report.json。')
+const report = read(path)
+const digest = /^[a-f0-9]{64}$/i
+const { device, plan, results } = report
+assert.equal(report.platform, 'android-vapor-avd')
+assert.ok(device?.emulator && /^emulator-\d+$/.test(device.serial))
+assert.equal(device.transport, 'Android Emulator')
+assert.equal(device.pkg, 'com.diaoyouji.fishing.parity.walkqa')
+assert.ok(digest.test(device.sha256) && digest.test(report.recipeHash))
+assert.ok(report.finished && !report.issues?.length, '未完成的验收批次')
+assert.ok(Array.isArray(plan) && Array.isArray(results) && plan.length > 0)
+const pages = read(resolve(import.meta.dirname, '../src/pages.json'))
+const expected = new Set(pages.pages.map(page => page.path))
+for (const module of pages.subPackages ?? pages.subpackages ?? []) {
+  for (const page of module.pages) expected.add(module.root + '/' + page.path)
+}
+assert.equal(report.registered, expected.size)
+const rows = new Map(results.map(row => [row.id, row]))
+assert.equal(rows.size, results.length)
+assert.equal(new Set(plan.map(row => row.id)).size, plan.length)
+let keyboard = false
+for (const entry of plan) {
+  const item = rows.get(entry.id)
+  assert.ok(item?.captured && !item.errors?.length, '缺少有效终图 ' + entry.id)
+  assert.equal(item.requested, entry.requested)
+  assert.equal(item.fixture, entry.fixture)
+  assert.equal(item.action, entry.action)
+  assert.equal(!!item.dark, !!entry.dark)
+  assert.equal(item.file, entry.id + '.png')
+  assert.equal(item.sha256, device.sha256)
+  assert.equal(item.session, device.session)
+  assert.equal(item.recipeHash, report.recipeHash)
+  assert.ok(item.vapor && item.vapor.offset != null, '缺少原生控件位置 ' + entry.id)
+  const files = [item.file, ...(item.taps || []).flatMap(tap => [tap.before, tap.after]),
+    ...(item.scroll?.samples || []).map(step => step.file)]
+  for (const name of files) {
+    assert.match(name, /^(?:traces\/)?[\w-]+\.png$/)
+    const file = resolve(dirname(path), name)
+    const frame = read(file.replace(/\.png$/, '.json'))
+    assert.equal(frame.file, name)
+    assert.equal(frame.session, device.session)
+    assert.equal(frame.sha256, device.sha256)
+    assert.equal(frame.recipeHash, report.recipeHash)
+    const sha = createHash('sha256').update(readFileSync(file)).digest('hex')
+    assert.equal(frame.pngSHA256, sha)
+    if (name === item.file) assert.equal(sha, item.pngSHA256)
+    if (frame.imeShown) keyboard = true
   }
-  assert.ok(keyboard, 'Android IME is actually shown')
-  assert.ok(await field.evaluate(input => document.activeElement === input && input.getBoundingClientRect().bottom <= (visualViewport?.height ?? innerHeight) + (visualViewport?.offsetTop ?? 0) + 1), 'focused login field stays above IME')
-  await device.screenshot({ path: resolve(output, 'native-keyboard.png') })
-  await device.shell('input keyevent 4')
-  assert.deepEqual(exceptions, [])
-  await writeFile(resolve(output, 'routes.json'), JSON.stringify({ ...report, environment, nightMode, fontScale, api, keyboard, exceptions }, null, 2))
-  console.log(`PASS ${report.results.length} Android WebView route captures and native IME (${nightMode}, font scale ${fontScale})`)
-} finally { await device.close() }
+  if (entry.group === 'pages') {
+    const route = entry.route.split('?')[0].replace(/^\//, '')
+    if (item.state?.route?.replace(/^\//, '') === route) expected.delete(route)
+  }
+}
+assert.deepEqual([...expected], [], '缺少真实到达的注册页')
+assert.ok(keyboard, '需要包含真实软键盘的模拟器截图记录')
+console.log(JSON.stringify({ renderer: 'Vapor', emulator: device.serial, routes: report.registered,
+  cases: plan.length, keyboard, visualAcceptance: 'requires-review' }))

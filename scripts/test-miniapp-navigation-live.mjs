@@ -28,7 +28,7 @@ try {
       }
       visit(getCurrentPages().at(-1)?.$vm)
       const read = (name, selector) => new Promise(done => {
-        const vm = all.find(item => item.$options?.__name === name)
+        const vm = all.find(item => (item.$options?.name || item.$options?.__name) === name)
         if (!vm) return done(null)
         const timer = setTimeout(() => done(null), 2500)
         wx.createSelectorQuery().in(vm.$scope).selectAll(selector).boundingClientRect().exec(items => {
@@ -65,17 +65,15 @@ try {
   }
   const fish = measured.icons[0]
   for (const layer of measured.layers) {
-    assert.ok(Math.abs(layer.width - 24) < 1 && Math.abs(layer.height - 24) < 1)
+    assert.ok(Math.abs(layer.width - 28) < 1 && Math.abs(layer.height - 28) < 1)
     assert.ok(Math.abs(layer.left + layer.right - fish.left - fish.right) < 2)
     assert.ok(Math.abs(layer.top + layer.bottom - fish.top - fish.bottom) < 2)
   }
   assert.equal(measured.accessory?.length, 1)
   assert.ok(measured.accessory[0].width >= 44 && measured.accessory[0].height >= 44)
-  await client.screenshot({ path: resolve(output, 'feed.png') })
-  console.log('PASS real WeChat tab geometry and header touch target; screenshot requires visual review')
-} catch (error) {
-  await client.screenshot({ path: resolve(output, 'failure.png') }).catch(() => {})
-  throw error
+  console.log('PASS real WeChat tab geometry and header touch target')
+} catch {
+  throw new Error("小程序导航布局检查未通过")
 } finally {
   clearTimeout(watchdog)
   await client.disconnect()

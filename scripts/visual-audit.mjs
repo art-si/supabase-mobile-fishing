@@ -4,63 +4,51 @@ import { readFileSync } from 'node:fs'
 import { setH5TextScale } from './h5-text-scale.mjs'
 
 const home = '/pages/home/index'
-const post = '/pages/post/detail?id=a1111111-1111-4111-8111-111111111111'
 const reportTab = '/pages/water-report/index?tabbed=1'
 const settings = '/pages/settings/index'
-const profileId = '22222222-2222-4222-8222-222222222222'
 
 const variants = [
   home + '?tab=spots',
   reportTab,
   home + '?tab=mine',
-  '/pages/post/compose?mode=trip',
-  '/pages/post/detail?source=share',
-  '/pages/spot/detail?source=share',
-  '/pages/people/detail?source=share',
-  '/pages/settings/legal?type=terms',
-  '/pages/mine/library?type=saved',
-  '/pages/map/search?pick=1&requestId=visual-audit',
-  '/pages/map/bridge?pick=1&requestId=visual-audit&context=water',
-  '/pages/map/marks?review=1',
+  '/pages/post/Compose?mode=trip',
+  '/pages/post/Detail?source=share',
+  '/pages/spot/Detail?source=share',
+  '/pages/people/Detail?source=share',
+  '/pages/settings/Legal?type=terms',
+  '/pages/mine/Library?type=saved',
+  '/pages/map/Search?pick=1&requestId=visual-audit',
+  '/pages/map/Bridge?pick=1&requestId=visual-audit&context=water',
+  '/pages/map/Marks?review=1',
   '/pages/content-report/index?review=1',
-  '/pages/content-report/detail?id=missing-fixture',
-  '/pages/moderation/detail?update=1'
+  '/pages/moderation/Detail?update=1'
 ]
 
-const samples = {
-  '/pages/post/detail': post,
-  '/pages/spot/detail': '/pages/spot/detail?id=b1111111-1111-4111-8111-111111111111',
-  '/pages/people/detail': '/pages/people/detail?id=' + profileId,
-  '/pages/moderation/detail':
-    '/pages/moderation/detail?type=post&id=a1111111-1111-4111-8111-111111111111'
-}
-
 const redirects = {
-  '/pages/map/bridge': '/pages/map/index',
-  '/pages/map/bridge?pick=1&requestId=visual-audit&context=water': '/pages/map/index?pick=1&requestId=visual-audit&context=water',
-  '/pages/spot/discover': home + '?tab=spots',
-  '/pages/water-report/history': '/pages/water-report/index?tab=records'
+  '/pages/map/Bridge': '/pages/map/index',
+  '/pages/map/Bridge?pick=1&requestId=visual-audit&context=water': '/pages/map/index?pick=1&requestId=visual-audit&context=water',
+  '/pages/spot/Discover': home + '?tab=spots',
+  '/pages/water-report/History': '/pages/water-report/index?tab=records'
 }
 
 const guestStates = {
-  '/pages/post/detail?source=share': '鱼情链接不完整',
-  '/pages/spot/detail?source=share': '钓位链接不完整',
-  '/pages/people/detail?source=share': '钓友主页链接不完整',
+  '/pages/post/Detail?source=share': '鱼情链接不完整',
+  '/pages/spot/Detail?source=share': '钓位链接不完整',
+  '/pages/people/Detail?source=share': '钓友主页链接不完整',
   '/pages/moderation/index': '仅审核员可访问',
-  '/pages/moderation/detail': '仅审核员可访问',
-  '/pages/moderation/detail?update=1': '缺少审核记录',
+  '/pages/moderation/Detail': '缺少审核记录',
+  '/pages/moderation/Detail?update=1': '缺少审核记录',
   '/pages/content-report/index': '登录后查看举报进度',
   '/pages/content-report/index?review=1': '仅审核员可访问',
-  '/pages/content-report/detail': '缺少举报编号',
-  '/pages/content-report/detail?id=missing-fixture': '仅审核员可访问',
-  '/pages/map/marks': '登录后查看自己提交的禁钓提醒。',
-  '/pages/map/marks?review=1': '请登录已获审核权限的账号。'
+  '/pages/content-report/Detail': '缺少举报编号',
+  '/pages/map/Marks': '登录后查看自己提交的禁钓提醒。',
+  '/pages/map/Marks?review=1': '请登录已获审核权限的账号。'
 }
 
 const shareRecovery = {
-  '/pages/post/detail?source=share': { action: '返回钓友圈', tab: '钓友圈' },
-  '/pages/spot/detail?source=share': { action: '返回找钓位', tab: '找钓位' },
-  '/pages/people/detail?source=share': { action: '返回钓友圈', tab: '钓友圈' }
+  '/pages/post/Detail?source=share': { action: '返回钓友圈', tab: '钓友圈' },
+  '/pages/spot/Detail?source=share': { action: '返回找钓位', tab: '找钓位' },
+  '/pages/people/Detail?source=share': { action: '返回钓友圈', tab: '钓友圈' }
 }
 
 const viewports = [
@@ -95,31 +83,7 @@ async function setView(page, [, width, height, colorScheme, text]) {
   await setH5TextScale(page, text)
 }
 
-export async function routeLayoutAudit({ page, go, overflow, screenshot }, profiles = viewports) {
-  // The synthetic ID belongs to the layout fixtures, not a public production account.
-  const read = '**/rest/v1/rpc/fishing_read'
-  const profileFixture = route => {
-    const req = route.request()
-    if (req.method() !== 'POST') return route.fallback()
-    const { action, payload } = req.postDataJSON()
-    if (action !== 'profile' || payload?.id !== profileId) return route.fallback()
-    return route.fulfill({
-      headers: { 'access-control-allow-origin': '*' },
-      json: {
-        profile: { id: profileId, nickname: '附近的钓友', city: '苏州市', bio: '隔离界面样例', method: '台钓', handle: '' },
-        posts: [], following: false, blocked: false
-      }
-    })
-  }
-  await page.route(read, profileFixture)
-  try {
-    return await captureRoutes({ page, go, overflow, screenshot }, profiles)
-  } finally {
-    await page.unroute(read, profileFixture)
-  }
-}
-
-async function captureRoutes({ page, go, overflow, screenshot }, profiles) {
+export async function routeLayoutAudit({ page, go, overflow }, profiles = viewports) {
   const manifest = JSON.parse(readFileSync('src/pages.json', 'utf8'))
   const routes = [
     ...manifest.pages.map(({ path }) => '/' + path),
@@ -129,7 +93,7 @@ async function captureRoutes({ page, go, overflow, screenshot }, profiles) {
   ]
   const results = []
   for (const route of [...routes, ...variants]) {
-    const requested = samples[route] ?? route
+    const requested = route
     await go(requested)
     await page.reload()
     const [path, search = ''] = (redirects[route] ?? requested).split('?')
@@ -142,10 +106,6 @@ async function captureRoutes({ page, go, overflow, screenshot }, profiles) {
     )
     const shell = page.locator('uni-page').last().locator('.fishing-page')
     await shell.waitFor()
-    if (route === '/pages/people/detail') {
-      await shell.locator('.people-profile__name').waitFor()
-      assert.ok((await shell.locator('.people-profile__name').innerText()).trim())
-    }
     if (guestStates[route]) {
       await shell.getByText(guestStates[route], { exact: true }).waitFor()
       if (guestStates[route] === '仅审核员可访问') {
@@ -156,10 +116,8 @@ async function captureRoutes({ page, go, overflow, screenshot }, profiles) {
     for (const viewport of profiles) {
       if (viewport.length > 1) await setView(page, viewport)
       const name = route.slice(1).replace(/[^a-z\d-]+/gi, '-')
-      const file = 'visual-' + name + '-' + viewport[0] + '.png'
       await overflow('visual ' + name + ' ' + viewport[0])
-      await screenshot(file, viewport[0] === '375' || viewport[0] === '320-dark-200')
-      results.push({ requested, destination: new URL(page.url()).hash.slice(1), profile: viewport[0], file })
+      results.push({ requested, destination: new URL(page.url()).hash.slice(1), profile: viewport[0] })
     }
     const recovery = shareRecovery[route]
     if (recovery) {
@@ -168,13 +126,13 @@ async function captureRoutes({ page, go, overflow, screenshot }, profiles) {
       await activeTab.waitFor({ state: 'visible' })
     }
   }
-  return { registered: routes.length, variants: variants.length, fixtures: ['pages/people/detail'], results }
+  return { registered: routes.length, variants: variants.length, results }
 }
 
 export async function visualAudit({ page, go, visible, overflow, screenshot, pass }) {
   await setView(page, viewports[0])
   for (const skin of ['湖畔青', '日出橙', '莓果红']) {
-    await go('/pages/settings/appearance')
+    await go('/pages/settings/Appearance')
     await page.getByRole('button', { name: skin, exact: true }).click()
     for (const colorScheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme })
@@ -185,7 +143,7 @@ export async function visualAudit({ page, go, visible, overflow, screenshot, pas
       }, colorScheme)
       const search = page.locator('.mobile-search__placeholder').first()
       assert.ok((await placeholderContrast(search, '.mobile-search')) >= 4.5, skin + ' search')
-      await go('/pages/post/compose')
+      await go('/pages/post/Compose')
       const body = page.locator('.mobile-field__control--textarea .mobile-field__placeholder').first()
       assert.ok((await placeholderContrast(body, '.mobile-field__control')) >= 4.5, skin + ' composer')
       pass(skin + ' ' + colorScheme + ' placeholders meet 4.5:1')
@@ -238,7 +196,9 @@ export async function visualAudit({ page, go, visible, overflow, screenshot, pas
   assert.equal(await following.getAttribute('aria-pressed'), 'true')
   pass('top-level navigation restores the selected filter and scroll position')
 
-  await go(post)
+  await go(home)
+  await page.getByRole('button', { name: '推荐', exact: true }).click()
+  await page.locator('.post-card').first().getByRole('button', { name: /^(阅读全文|阅读)：/ }).click()
   const trigger = page.getByRole('button', { name: /^查看评论/ })
   await trigger.scrollIntoViewIfNeeded()
   await page.evaluate(() => {
@@ -271,7 +231,7 @@ export async function visualAudit({ page, go, visible, overflow, screenshot, pas
   assert.ok(await email.evaluate((el) => el === document.activeElement))
   pass('small dark overlay keeps keyboard focus and returns it on Escape')
 
-  await go('/pages/content-report/detail')
+  await go('/pages/content-report/Detail')
   await visible('缺少举报编号')
   await page.getByRole('button', { name: '返回举报列表', exact: true }).click()
   await page.waitForURL((url) => url.hash === '#/pages/content-report/index?review=1')

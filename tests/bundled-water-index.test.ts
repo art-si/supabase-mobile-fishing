@@ -10,7 +10,7 @@ test('the offline WeChat index preserves every licensed tile and every coordinat
   const bundle = buildBundledWaterIndex(directory)
   Object.assign(globalThis, { __FISHING_WATER_INDEX__: bundle })
   t.after(() => { Reflect.deleteProperty(globalThis, '__FISHING_WATER_INDEX__') })
-  const { readBundledWaterIndex } = await import('../src/services/bundled-water-index.ts')
+  const { readBundledWaterIndex } = await import('../src/api/map/bundled-water-index.ts')
   const manifest = JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8'))
   assert.deepEqual(readBundledWaterIndex('manifest.json'), manifest)
 

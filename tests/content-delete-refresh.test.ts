@@ -16,23 +16,23 @@ function controller(resolveContentMedia = async (_items: { id: string }[]) => {}
     withDefaults: (props: object, defaults: object) => ({ ...defaults, ...props }),
     uni: { getStorageSync: () => '' }
   })
-  execute(readFileSync(new URL('../src/composables/useResource.ts', import.meta.url), 'utf8'), resource, {
+  execute(readFileSync(new URL('../src/composables/requests/useResource.ts', import.meta.url), 'utf8'), resource, {
     vue, '@mobile-core/latest-request': { createLatestRequest },
-    '@/domain/rules': { errorText: () => '隔离读取错误' }, '@/services/session': { sessionScope }, '@/services/http': { ApiError: class extends Error {} }
+    '@/utils/shared/rules': { errorText: () => '隔离读取错误' }, '@/api/account/session': { sessionScope }, '@/api/http': { ApiError: class extends Error {} }
   })
-  const source = readFileSync(new URL('../src/components/FeedView.vue', import.meta.url), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]
+  const source = readFileSync(new URL('../src/components/posts/FeedView/index.vue', import.meta.url), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]
   scope.run(() => execute(source+'\nexports.api={data,loading,query,submitted,filter,search};', exported, {
     '@mobile-core/mobile-notice': { showMobileNotice() {} },
-    '@/services/dictionaries': { feedFilters: vue.ref([]) },
+    '@/api/content/dictionaries': { feedFilters: vue.ref([]) },
     vue, '@dcloudio/uni-app': { onHide: (fn: () => void) => { hooks.hide = fn }, onShow: (fn: () => void) => { hooks.show = fn } },
-    '@/domain/cities': { cityOption: () => undefined, cityOptions: [] }, '@/platforms/city-location': { canLocateCity: false },
-    '@/domain/rules': { errorText: () => '隔离读取错误' }, '@/composables/useResource': resource,
-    '@/composables/useMutation': { useMutation: () => ({ busy: vue.ref(false), error: vue.ref(''), run: (fn: () => Promise<void>) => fn() }) },
+    '@/utils/map/regions/cities': { cityOption: () => undefined, cityOptions: [] }, '@/utils/platform/map/city-location': { canLocateCity: false },
+    '@/utils/shared/rules': { errorText: () => '隔离读取错误' }, '@/composables/requests/useResource': resource,
+    '@/composables/requests/useMutation': { useMutation: () => ({ busy: vue.ref(false), error: vue.ref(''), run: (fn: () => Promise<void>) => fn() }) },
     '@/composables/useLoginAction': { useLoginAction: () => ({ requireLogin: () => true }) },
     '@/stores/auth': { useAuthStore: () => ({ userId: 'owner', context: 1, signedIn: true }) },
-    '@/services/content-deletion': { onContentDeleted: (fn: typeof deleted) => { deleted = fn } },
-    '@/services/media': { resolveContentMedia },
-    '@/services/repository': { read: (action: string, payload: unknown) => new Promise(resolve => calls.push({ action, payload, resolve })), write: () => { throw new Error('Unexpected fixture write') } }
+    '@/utils/events/content-deletion': { onContentDeleted: (fn: typeof deleted) => { deleted = fn } },
+    '@/api/content/media': { resolveContentMedia },
+    '@/api/content/repository': { read: (action: string, payload: unknown) => new Promise(resolve => calls.push({ action, payload, resolve })), write: () => { throw new Error('Unexpected fixture write') } }
   }))
   const drain = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); await vue.nextTick() }
   return { api: exported.api, calls, drain, deleted: (type: string, id: string) => deleted({ type, id }), hide: () => hooks.hide(), stop: () => scope.stop() }

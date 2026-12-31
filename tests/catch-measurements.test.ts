@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { catchNumber, changeWeightUnit } from '../src/domain/catch-measurements'
-import { freshDraft, validateDraft } from '../src/domain/rules'
-import { editAttempt, editFields, postEditDraft } from '../src/domain/content-edit'
-import { catchRecordsFromDraft, freshCatch, validateCatches } from '../src/domain/trip-catches'
-import type { Post } from '../src/domain/models'
+import { catchNumber, changeWeightUnit } from '../src/utils/content/catch-measurements'
+import { freshDraft, validateDraft } from '../src/utils/shared/rules'
+import { editAttempt, editFields, postEditDraft } from '../src/utils/content/content-edit'
+import { catchRecordsFromDraft, freshCatch, validateCatches } from '../src/utils/content/trip-catches'
+import type { Post } from '../src/utils/shared/models'
 
 test('kg and jin preserve a quantity, unknowns and small decimals through repeated switches', () => {
   for (const input of ['', '0', '.3', '10000', '1e-8', '0.0005']) {

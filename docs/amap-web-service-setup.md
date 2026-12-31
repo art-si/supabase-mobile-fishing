@@ -31,13 +31,8 @@ pwsh -NoProfile -File scripts/configure-amap-web-service.ps1 -Apply
 - `h5-amap` **27 项真实远端检查**通过，批次 `7ffdc427-c6fb-45cd-8f6b-0f70a46855cb`。临时普通用户经真实 Supabase 会话调用真实高德服务；覆盖匿名拒绝、输入联想、公开地点与坐标、区县编码、静态图片实际解码、缩放、天气与观测时间。浏览器无未捕获异常；检查 320／375／440px、横屏、宽屏及 320px 深色大字，截图保存在该批次目录。
 - 当前和两次定位问题的失败批次共 9 个临时用户已清理。MCP 按精确用户 ID 回读用户、会话、刷新令牌、资料、限流记录及媒体对象，六项计数均为 0；没有写入公开帖子、采集真实用户位置或发送短信。
 - `node scripts/check-amap-bundle.mjs` 检查当前 789 个构建文件，两种服务端凭据均未进入产物。脚本同时检查 JS 安全码和本机已提供的 Web 服务 Key，不打印其值。
-- `scripts/test-amap-secret-setup.ps1` 的 11 项离线检查通过，包含空输入、项目约束、单一配置、摘要不匹配、临时文件清理，以及进程参数和输出不含 Key。它在 `artifacts/amap-secret-setup/` 的独立目录使用假 Key 和替身 CLI，不读取用户 Key、不接触远端。
+- `scripts/test-amap-secret-setup.ps1` 在隔离目录运行实际安装脚本，校验项目绑定和缺失、空值、格式错误及超长输入，不提交远端设置。
 
-真实联调命令（使用既有临时账号与清理机制）：
-
-```powershell
-$env:FISHING_H5_URL='http://127.0.0.1:5178'
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-amap
-```
+当前可以在 H5 预览上运行 `node scripts/test-amap-live.mjs` 核验真实地图。
 
 这验证了真实云端服务及 H5 中的静态地图页面，不代表微信请求域名、微信真机或原生签名包已通过验收。本轮未修改数据库结构、短信或 Auth 配置。

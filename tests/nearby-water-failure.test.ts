@@ -3,14 +3,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import * as geometry from '../src/domain/water-geometry'
+import * as geometry from '../src/utils/reports/water-geometry'
 
 function resolver(indexed: unknown) {
-  let source = readFileSync(new URL('../src/services/nearby-water.ts', import.meta.url), 'utf8')
+  let source = readFileSync(new URL('../src/api/map/nearby-water.ts', import.meta.url), 'utf8')
   source = source.replace(/\/\/ #ifdef H5[\s\S]*?\/\/ #endif/g, '')
   const exports: any = {}
   const modules: Record<string, unknown> = {
-    '@/domain/water-geometry': geometry,
+    '@/utils/reports/water-geometry': geometry,
     './water-index': { lookupMappedWater: async () => indexed },
     './amap': { lookupMapShoreline: async () => { throw new Error('upstream unavailable') } }
   }

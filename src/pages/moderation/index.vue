@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { nativeMenuRowStyle } from '@mobile-core/native-style-tokens'
-import { optionLabel } from '@/services/dictionaries'
-import FishingShell from '@/components/FishingShell.vue'
+import { optionLabel } from '@/api/content/dictionaries'
+import FishingShell from '@/components/layout/FishingShell/index.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
-import FishingEmptyState from '@/components/FishingEmptyState.vue'
-import ReviewLogin from '@/components/ReviewLogin.vue'
+import FishingEmptyState from '@/components/layout/FishingEmptyState/index.vue'
+import ReviewLogin from '@/components/account/ReviewLogin/index.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
-import { moderation } from '@/services/moderation'
-import { relativeTime } from '@/domain/rules'
-import type { ReviewQueue, ReviewSummary, ReviewCursor } from '@/domain/moderation'
-import { reportTypeLabels } from '@/domain/content-reports'
-import { useReviewQueue } from '@/composables/useReviewQueue'
+import { moderation } from '@/api/content/moderation'
+import { relativeTime } from '@/utils/shared/rules'
+import type { ReviewQueue, ReviewSummary, ReviewCursor } from '@/utils/content/moderation'
+import { reportTypeLabels } from '@/utils/content/content-reports'
+import { useReviewQueue } from '@/composables/review/useReviewQueue'
 
 const { auth, items, next, loading, loadingMore, error, moreError, load, requestMore } =
   useReviewQueue<ReviewSummary, ReviewCursor>(
@@ -28,14 +28,14 @@ const { auth, items, next, loading, loadingMore, error, moreError, load, request
       <template v-else>
         <view class="panel fishing-menu">
           <MobileAction class="list-row" :style="nativeMenuRowStyle()" @click="uni.navigateTo({ url: '/pages/content-report/index?review=1' })">
-            <view class="fishing-menu__icon"><MobileIcon name="shield" :size="18" tone="accent" /></view>
-            <text class="menu-label grow mobile-inline-item--tight">社区举报与纠错</text>
-            <MobileIcon name="chevron" :size="16" tone="muted" />
+            <view class="fishing-menu__icon"><MobileIcon name="shield" :size="18" /></view>
+            <text class="menu-label grow mobile-inline-item--tight moderation-link">社区举报与纠错</text>
+            <MobileIcon name="chevron" :size="16" />
           </MobileAction>
-          <MobileAction class="list-row list-row--last" :style="nativeMenuRowStyle(true)" @click="uni.navigateTo({ url: '/pages/map/marks?review=1' })">
-            <view class="fishing-menu__icon"><MobileIcon name="location" :size="18" tone="accent" /></view>
-            <text class="menu-label grow mobile-inline-item--tight">禁钓提醒审核</text>
-            <MobileIcon name="chevron" :size="16" tone="muted" />
+          <MobileAction class="list-row list-row--last" :style="nativeMenuRowStyle(true)" @click="uni.navigateTo({ url: '/pages/map/Marks?review=1' })">
+            <view class="fishing-menu__icon"><MobileIcon name="location" :size="18" /></view>
+            <text class="menu-label grow mobile-inline-item--tight moderation-link">禁钓提醒审核</text>
+            <MobileIcon name="chevron" :size="16" />
           </MobileAction>
         </view>
         <view class="section-head mobile-stack-item"
@@ -54,11 +54,11 @@ const { auth, items, next, loading, loadingMore, error, moreError, load, request
             :aria-label="`审核${item.is_update ? '修改' : ''}：${item.title}`"
             @click="
               uni.navigateTo({
-                url: `/pages/moderation/detail?type=${item.type}&id=${item.id}${item.is_update ? '&update=1' : ''}`
+                url: `/pages/moderation/Detail?type=${item.type}&id=${item.id}${item.is_update ? '&update=1' : ''}`
               })
             "
           >
-            <view class="stack stack--tight grow">
+            <view class="stack stack--tight grow moderation-copy">
               <text class="caption"
                 >{{ reportTypeLabels[item.type] }} ·
                 {{ optionLabel('audience', item.audience) }}{{ item.is_update ? ' · 修改' : '' }}</text
@@ -79,7 +79,7 @@ const { auth, items, next, loading, loadingMore, error, moreError, load, request
           title="当前没有待审内容"
           description="社区举报与纠错可从上方入口处理。"
         />
-        <MobileListFooter :loading="loadingMore" :error="moreError"
+        <MobileListFooter class="moderation-footer" :loading="loadingMore" :error="moreError"
           auto-load :auto-load-key="next ? JSON.stringify(next) : ''"
           :can-load-more="!!next && !loading && !error" :finished="!next && !loading && !error"
           :count="items.length" loading-label="正在加载更多待审内容…"
@@ -89,3 +89,10 @@ const { auth, items, next, loading, loadingMore, error, moreError, load, request
     </view>
   </FishingShell>
 </template>
+<style scoped>
+/* #ifdef APP-HARMONY */
+.moderation-link { margin-left: 12px; }
+.moderation-link, .moderation-copy { margin-right: 12px; }
+.moderation-footer { margin-top: var(--mobile-stack-gap, 12px); }
+/* #endif */
+</style>

@@ -48,16 +48,10 @@
 pnpm typecheck
 pnpm exec tsx --test --test-concurrency=1 tests/*.test.ts
 pnpm test:db
-# 本地PostgreSQL + 拦截上传/签名；不写远端，不是图片处理或托管存储验收
-node scripts/test-comments.mjs --composition
-# 正式H5需先构建并启动5181预览
-$env:FISHING_H5_URL='http://127.0.0.1:5181'
-node scripts/test-comments.mjs --composition
-# 真实上传/存储/业务：仅确认项目、合成图片、临时普通账号、仅自己可见
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-composition
+
 ```
 
-真实脚本会撤销测试会话、逐个删除该批次拥有的对象和账号；随后需要MCP回读并按精确账号ID清理遗留限流行。不创建公开样例、联系管理处、发送短信或给真实账号授予权限。
+现有账号可按 [真实账号只读验收](setup.md#真实账号只读验收) 验证本人资料读取。
 
 此历史增量未改变发布状态机。后续已另行实现「旧版保留、待审新版本通过后替换」，独立模型与验收见[共享内容修改审核](content-revisions.md)，不归入本次照片顺序与最低输入修正的证据。
 

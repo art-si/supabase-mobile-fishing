@@ -1,3 +1,4 @@
+import { allowDeviceLocation, savePublicMapScreenshot } from './ui-contract-target.mjs'
 // Real AMap + real water geometry and public Supabase reads. No accounts or remote writes.
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
@@ -6,8 +7,7 @@ import { setH5TextScale } from './h5-text-scale.mjs'
 const base=process.env.FISHING_H5_URL||'http://127.0.0.1:5178',out='artifacts/spot-water-map-live'
 await mkdir(out,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true})
-const context=await browser.newContext({viewport:{width:375,height:812},locale:'zh-CN',reducedMotion:'reduce',
-  geolocation:{longitude:114.1885,latitude:30.5128,accuracy:20},permissions:['geolocation']})
+const context=await browser.newContext({viewport:{width:375,height:812},locale:'zh-CN',reducedMotion:'reduce'})
 await context.addInitScript(()=>{
   let provider
   Object.defineProperty(window,'AMap',{configurable:true,get(){
@@ -24,6 +24,7 @@ await context.route('**/*',route=>{
     writes.push(u.pathname);return route.abort()
   }return route.continue()
 })
+await allowDeviceLocation(context, base)
 const page=await context.newPage();page.setDefaultTimeout(40000)
 page.on('pageerror',error=>errors.push(error.message.replace(/https?:\/\/\S+/g,'[URL]')))
 page.on('response',response=>{
@@ -41,7 +42,7 @@ try{
     await page.waitForTimeout(600)
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
     await confirm.focus()
-    await page.screenshot({path:`${out}/water-${name}.png`})
+    await savePublicMapScreenshot(page, {path:`${out}/water-${name}.png`})
   }
   await page.setViewportSize({width:375,height:812});await page.emulateMedia({colorScheme:'light'});await setH5TextScale(page,16)
   await confirm.click()
@@ -58,13 +59,13 @@ try{
   const official=JSON.parse(await readFile('data/official-zones/verified.json','utf8')).records.find(row=>row.id==='moa-eighth-16-core-water-1')
   await page.evaluate(point=>window.readOnlyMap.setZoomAndCenter(13,[point.longitude,point.latitude]),official)
   const fence=page.getByRole('button',{name:/查看禁钓区域：琵琶湖/}).first();await fence.waitFor()
-  await page.waitForTimeout(1000);await page.screenshot({path:out+'/official-boundary-375.png'})
+  await page.waitForTimeout(1000);await savePublicMapScreenshot(page, {path:out+'/official-boundary-375.png'})
   await fence.click()
   await page.getByRole('dialog',{name:'禁钓提醒',exact:true}).waitFor()
   await page.getByText('官方公告',{exact:true}).waitFor()
-  await page.screenshot({path:out+'/official-detail-375.png'})
+  await savePublicMapScreenshot(page, {path:out+'/official-detail-375.png'})
   assert.deepEqual(writes,[]);assert.deepEqual(errors,[])
-  await writeFile(out+'/result.json',JSON.stringify({passed:true,mode:'real-map-real-public-reads-injected-device-location',selection,statuses,writes,errors},null,2))
+  await writeFile(out+'/result.json',JSON.stringify({passed:true,mode:'real-map-real-public-reads',selectionChecked:!!selection,statuses,writes,errors},null,2))
   console.log('PASS real water selection and GCJ-02 handoff, six layouts/focus, and deployed official prohibition on the real map')
-}catch(error){await page.screenshot({path:out+'/failed.png'});throw error}
+}catch(error){await savePublicMapScreenshot(page, {path:out+'/failed.png'});throw error}
 finally{await context.close();await browser.close()}

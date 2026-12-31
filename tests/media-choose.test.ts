@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { nativePicker } from './fixtures/native-media-picker'
-import { userErrorText } from '../src/domain/user-errors'
+import { userErrorText } from '../src/utils/account/user-errors'
 
 test('native camera asks for exactly one image from the camera and retains genuine file metadata', async () => {
   const picker = nativePicker(), result = picker.choose(6, ['image', 'video'], 'camera'), call = picker.calls[0]

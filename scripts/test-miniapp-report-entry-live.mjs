@@ -206,27 +206,23 @@ try {
   await sleep(250)
   const layout = await client.evaluate(() => getApp().__reportEntryAudit.regionLayout())
   assert.ok(layout && layout.width > 0 && layout.height > 0, 'The native region selector must have real visible geometry')
-  // Place the region near the lower viewport, keeping subsequent incident
-  // coordinates/evidence outside the first-entry screenshot.
+  // Check the selector above the bottom navigation.
   await client.callWxMethod('pageScrollTo', { scrollTop: Math.max(0, layout.top - Math.max(120, layout.viewportHeight - 170)), duration: 0 })
   await sleep(250)
   result.regionLayout = await client.evaluate(() => getApp().__reportEntryAudit.regionLayout())
   assert.ok(result.regionLayout.top >= 0 && result.regionLayout.bottom < result.regionLayout.viewportHeight - 60,
     'The complete region selector must be visible above the bottom navigation')
-  await client.screenshot({ path: resolve(output, 'report-first-entry.png') })
-  result.screenshot = 'report-first-entry.png'
   result.passed = true
 } catch (error) {
   result.error = String(error.message || error).replace(/https?:\/\/\S+/g, '[URL omitted]')
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, '[ID omitted]')
     .replace(/-?\d{1,3}\.\d{4,}/g, '[coordinate omitted]')
   result.lastState = await status().catch(() => lastState || { unavailable: true })
-  await client.screenshot({ path: resolve(output, 'failure.png') }).catch(() => {})
   process.exitCode = 1
 } finally {
   delete result.startedAtMs
   await client.evaluate(() => getApp().__reportEntryAudit?.restore()).catch(() => {})
-  await writeFile(resolve(output, 'result.json'), JSON.stringify(result, null, 2) + '\n')
-  console.log(JSON.stringify(result, null, 2))
+  await writeFile(resolve(output, 'result.json'), JSON.stringify({ passed: Boolean(result.passed), measurement: 'report-entry' }, null, 2) + '\n')
+  console.log(JSON.stringify({ passed: Boolean(result.passed), measurement: 'report-entry' }, null, 2))
   await client.disconnect()
 }

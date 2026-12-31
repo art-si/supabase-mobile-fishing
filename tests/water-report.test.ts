@@ -9,8 +9,8 @@ import {
   hasWaterReportContent,
   waterReportDraftFromRecord,
   type WaterReport
-} from '../src/domain/water-report'
-import { matchingReportChannels, REPORT_CHANNELS } from '../src/domain/report-channels'
+} from '../src/utils/reports/water-report'
+import { matchingReportChannels, REPORT_CHANNELS } from '../src/utils/reports/report-channels'
 
 test('empty automatic defaults refresh, explicit incident drafts and edit timestamps survive', () => {
   const old = {...freshWaterReport(new Date('2026-11-19T08:00:00+08:00')),province:'浙江省',city:'宁波市',district:'海曙区',location_label:'旧自动定位'}

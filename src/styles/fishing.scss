@@ -6,13 +6,6 @@ $list-row-minimum: 72px;
 $list-row-padding: 14px;
 $list-row-border: 1px;
 
-// Vapor uses explicit spacing on each child instead of flex gap.
-@mixin web-gap($size) {
-  /* #ifndef APP && VUE3-VAPOR */
-  gap: $size;
-  /* #endif */
-}
-
 @mixin components() {
   /* #ifndef APP && VUE3-VAPOR */
   .fishing-page .mobile-confirm__submit.mobile-confirm__submit--normal,
@@ -60,7 +53,7 @@ $list-row-border: 1px;
     box-sizing: border-box;
     grid-template-columns: minmax(0, 1fr);
     padding: var(--fishing-page-top) var(--fishing-page-end) 24px var(--fishing-page-start);
-    @include web-gap(20px);
+    @include native-layout.gap(20px);
     /* #ifdef APP && VUE3-VAPOR */
     display: flex;
     flex-direction: column;
@@ -95,11 +88,11 @@ $list-row-border: 1px;
   .stack {
     display: flex;
     flex-direction: column;
-    @include web-gap(var(--fishing-inset));
+    @include native-layout.gap(var(--fishing-inset));
     min-width: 0;
   }
   .stack--tight {
-    @include web-gap(var(--fishing-gap-small));
+    @include native-layout.gap(var(--fishing-gap-small));
   }
   .fishing-person-loading {
     --mobile-control-radius: 18px;
@@ -116,7 +109,7 @@ $list-row-border: 1px;
   .row {
     display: flex;
     align-items: center;
-    @include web-gap(var(--fishing-gap));
+    @include native-layout.gap(var(--fishing-gap));
     min-width: 0;
   }
   .row--between {
@@ -214,7 +207,7 @@ $list-row-border: 1px;
     display: flex;
     align-items: center;
     justify-content: center;
-    @include web-gap(8px);
+    @include native-layout.gap(8px);
     white-space: normal;
     overflow-wrap: anywhere;
   }
@@ -255,7 +248,7 @@ $list-row-border: 1px;
     display: flex;
     align-items: center;
     justify-content: center;
-    @include web-gap(8px);
+    @include native-layout.gap(8px);
     min-height: var(--tms-control-height);
     min-width: var(--fishing-target);
     padding: 8px;
@@ -273,6 +266,14 @@ $list-row-border: 1px;
   /* #ifndef APP && VUE3-VAPOR */
   .mobile-action-group .mobile-action.text-action {
     font-size: var(--fishing-action-size);
+  }
+  /* #endif */
+  /* #ifdef H5 */
+  // Keep the host button's disabled fill off plain actions and inset rows.
+  .mobile-action.text-action[aria-disabled="true"]:not([data-material]),
+  .mobile-action.list-row[aria-disabled="true"]:not(.panel, [data-material]) {
+    background-color: transparent;
+    color: var(--reed);
   }
   /* #endif */
   @each $tone in primary, secondary, danger {
@@ -303,7 +304,7 @@ $list-row-border: 1px;
   .notice {
     display: flex;
     align-items: flex-start;
-    @include web-gap(8px);
+    @include native-layout.gap(8px);
     padding: 12px 14px;
     color: var(--reed);
     background: var(--inset);
@@ -355,7 +356,7 @@ $list-row-border: 1px;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    @include web-gap(8px 12px);
+    @include native-layout.gap(8px 12px);
     min-width: 0;
   }
   .media-count {
@@ -371,7 +372,7 @@ $list-row-border: 1px;
   .list-row {
     display: flex;
     align-items: center;
-    @include web-gap(12px);
+    @include native-layout.gap(12px);
     min-height: $list-row-minimum;
     width: 100%;
     padding: $list-row-padding 0;
@@ -508,6 +509,11 @@ $list-row-border: 1px;
     border-left-width: 0;
     border-radius: 10px;
   }
+  /* #ifdef APP-HARMONY */
+  // Each native FishFacts row already contributes 4px on either side.
+  .post-card__facts { padding: 4px 12px; }
+  .post-card__facts--compact { padding: 0 12px; }
+  /* #endif */
   /* #endif */
   .fish-facts__main {
     color: var(--ink);
@@ -516,7 +522,7 @@ $list-row-border: 1px;
   .fish-facts__species {
     display: flex;
     align-items: center;
-    @include web-gap(8px);
+    @include native-layout.gap(8px);
     min-width: 0;
     /* #ifndef APP && VUE3-VAPOR */
 max-width: 100%;
@@ -539,7 +545,7 @@ flex-shrink: 1;
   .post-card {
     display: flex;
     flex-direction: column;
-    @include web-gap(10px);
+    @include native-layout.gap(10px);
   }
   /* #ifndef APP && VUE3-VAPOR */
   .fishing-page--tabbed .top-bar .top-bar__icon--trailing.mobile-action {
@@ -551,7 +557,11 @@ flex-shrink: 1;
   .fishing-page .fishing-spots .mobile-search {
     --mobile-search-height: max(44px, 2.625rem);
   }
-  .fishing-page .mobile-segmented:not(.spots-filters) { padding: 2px; }
+  .fishing-page .fishing-feed .mobile-search--frost,
+  .fishing-page .fishing-spots .mobile-search--frost {
+    --mobile-search-height: max(48px, 2.625rem);
+  }
+  .fishing-page .mobile-segmented:not(.spots-filters):not([data-surface="hybrid"]) { padding: 2px; }
   .fishing-page .mobile-segmented .mobile-action.mobile-segmented__option {
     box-shadow: none;
   }
@@ -608,7 +618,7 @@ flex-shrink: 1;
     flex-direction: column;
     align-items: stretch;
     justify-content: center;
-    @include web-gap(8px);
+    @include native-layout.gap(8px);
     width: 100%;
     text-align: left;
     padding: 0;
@@ -616,7 +626,7 @@ flex-shrink: 1;
   .report-records__content.mobile-action {
     display: flex;
     flex-direction: column;
-    @include web-gap(6px);
+    @include native-layout.gap(6px);
     width: 100%;
     padding: 0;
     text-align: left;
@@ -627,13 +637,19 @@ flex-shrink: 1;
   }
   .content-delete__action.mobile-action { color: var(--danger); }
   .discussion-likes__row.mobile-action {
+    $row-minimum: 60px;
+    $row-padding: 10px;
+    $divider: 1px;
     display: flex;
     flex-direction: row;
     align-items: center;
     width: 100%;
-    min-height: 60px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--line);
+    min-height: $row-minimum;
+    /* #ifdef APP && VUE3-VAPOR */
+    min-height: native-layout.inset-minimum($row-minimum, 2 * $row-padding, $divider);
+    /* #endif */
+    padding: $row-padding 0;
+    border-bottom: $divider solid var(--line);
     color: var(--discussion-name);
     text-align: start;
     overflow-wrap: anywhere;
@@ -641,7 +657,7 @@ flex-shrink: 1;
   .fishing-place-link.mobile-action {
     display: flex;
     align-items: center;
-    @include web-gap(6px);
+    @include native-layout.gap(6px);
     width: 100%;
     min-height: 48px;
     /* #ifndef APP && VUE3-VAPOR */
@@ -682,7 +698,7 @@ flex-shrink: 1;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    @include web-gap(var(--fishing-gap-small));
+    @include native-layout.gap(var(--fishing-gap-small));
     padding: var(--fishing-gap);
     white-space: normal;
     text-align: start;
@@ -704,7 +720,7 @@ flex-shrink: 1;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    @include web-gap(12px);
+    @include native-layout.gap(12px);
     width: 100%;
     min-height: 48px;
     margin: 0;
@@ -734,6 +750,14 @@ flex-shrink: 1;
     background: var(--lake-soft);
     font-weight: 600;
   }
+  /* #ifdef H5 */
+  // Keep the two equal slots when the moving glass indicator is suspended.
+  .mobile-glass-controls:not(.mobile-glass-off) .login-method-row:not(.mobile-segmented--enabled) {
+    gap: 0;
+    border-radius: 999px;
+    box-shadow: var(--lens-rim);
+  }
+  /* #endif */
   /* #ifndef APP */
   .login-password-options .mobile-action.login-forgot {
     min-height: var(--fishing-target);
@@ -757,7 +781,7 @@ flex-shrink: 1;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    @include web-gap(12px);
+    @include native-layout.gap(12px);
     width: 100%;
     min-height: 48px;
     padding: 0;
@@ -802,7 +826,13 @@ flex-shrink: 1;
     min-height: 48px;
     background: var(--inset);
     border-radius: 24px;
+    /* #ifndef APP-HARMONY */
     padding: 8px 16px;
+    /* #endif */
+    /* #ifdef APP-HARMONY */
+    // The 48px minimum already includes room for the single-line draft.
+    padding: 0 16px;
+    /* #endif */
     font-size: var(--fishing-text-size);
   }
   .discussion-option.mobile-action, .discussion-expand.mobile-action {
@@ -840,9 +870,7 @@ flex-shrink: 1;
     /* #endif */
     border-top: 1px solid var(--line);
     padding-top: 0;
-    /* #ifndef APP && VUE3-VAPOR */
-    gap: 8px;
-    /* #endif */
+    @include native-layout.gap(8px);
   }
   /* #ifndef APP && VUE3-VAPOR */
   .post-actions .mobile-action {
@@ -899,7 +927,7 @@ flex-shrink: 1;
   .record-masthead {
     display: flex;
     justify-content: space-between;
-    @include web-gap(20px);
+    @include native-layout.gap(20px);
     align-items: center;
     padding: 4px 0 8px;
   }

@@ -3,6 +3,8 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { resolve, sep, extname } from 'node:path'
 import { spawn } from 'node:child_process'
+const scripts=process.argv.slice(2)
+if (!scripts.length) throw new Error('请指定要在当前构建运行的验收脚本。')
 const root=resolve(process.env.PROFILE_BUILD_DIR||'dist/test/profile')
 const server=createServer(async(req,res)=>{try{
   const path=new URL(req.url,'http://localhost').pathname,file=resolve(root,'.'+(path==='/'?'/index.html':decodeURIComponent(path)))
@@ -13,7 +15,7 @@ const server=createServer(async(req,res)=>{try{
 }catch{res.writeHead(404);res.end()}})
 await new Promise(done=>server.listen(0,'0.0.0.0',done))
 try{
-  for(const script of process.argv.slice(2).length?process.argv.slice(2):['scripts/test-profile-avatar.mjs','scripts/test-city-profile-ui.mjs']){
+  for(const script of scripts){
     const code=await new Promise((done,reject)=>{
       const child=spawn(process.execPath,[script],{stdio:'inherit',env:{...process.env,FISHING_H5_URL:`http://127.0.0.1:${server.address().port}`}})
       child.on('error',reject);child.on('exit',done)

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { editAttempt, editFields, editRoute, postEditDraft } from '../src/domain/content-edit'
-import { freshDraft, freshSpot } from '../src/domain/rules'
-import type { Post, Trip } from '../src/domain/models'
+import { editAttempt, editFields, editRoute, postEditDraft } from '../src/utils/content/content-edit'
+import { freshDraft, freshSpot } from '../src/utils/shared/rules'
+import type { Post, Trip } from '../src/utils/shared/models'
 
 test('author command retries keep a request ID, but edited input gets a fresh request ID', () => {
   const draft = freshDraft()
@@ -68,6 +68,6 @@ test('editing a log preserves identity, date, photo metadata, unknown and zero c
   assert.equal(post.media.length, 1)
 })
 test('edit links reuse existing editors and safely encode identifiers', () => {
-  assert.equal(editRoute('trip', 'a'), '/pages/post/compose?mode=trip&edit=a')
-  assert.equal(editRoute('spot', 'a&b'), '/pages/spot/create?id=a%26b')
+  assert.equal(editRoute('trip', 'a'), '/pages/post/Compose?mode=trip&edit=a')
+  assert.equal(editRoute('spot', 'a&b'), '/pages/spot/Create?id=a%26b')
 })

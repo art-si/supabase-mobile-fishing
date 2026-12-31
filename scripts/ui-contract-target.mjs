@@ -9,10 +9,25 @@ export function assertLocalConfig(code) {
 export async function loginLocalH5(page, base) {
   assert.equal(new URL(base).hostname, '127.0.0.1')
   const { FISHING_UI_ACCOUNT: account, FISHING_UI_PASSWORD: password } = process.env
-  assert.ok(account && password, 'Set FISHING_UI_ACCOUNT and FISHING_UI_PASSWORD for a disposable local QA account')
+  assert.ok(account && password, 'Set FISHING_UI_ACCOUNT and FISHING_UI_PASSWORD for an existing authorized account on this backend')
   await page.context().route('**/*', route => {
-    const url = new URL(route.request().url())
-    return (url.origin === base || url.origin === sandbox) ? route.continue() : route.abort()
+    const request = route.request(), url = new URL(request.url())
+    if (url.origin === base) return route.continue()
+    if (url.origin !== sandbox) return route.abort()
+    const method = request.method()
+    if (method === 'OPTIONS') return route.continue()
+    if (['GET', 'HEAD'].includes(method) && !url.pathname.startsWith('/rest/v1/rpc/')) return route.continue()
+    if (method !== 'POST') return route.abort()
+    if (url.pathname === '/functions/v1/account-login' || (url.pathname === '/auth/v1/token' &&
+      ['password', 'refresh_token'].includes(url.searchParams.get('grant_type')))) return route.continue()
+    if (url.pathname.startsWith('/storage/v1/object/sign/fishing-media')) return route.continue()
+    const rpc = url.pathname.replace('/rest/v1/rpc/', '')
+    if (['fishing_read', 'fishing_comments_enabled', 'fishing_comment_access', 'fishing_dictionaries',
+      'fishing_list_spot_leads', 'fishing_map_spots', 'fishing_password_configured', 'fishing_zones_read'].includes(rpc)) return route.continue()
+    const action = request.postDataJSON()?.action
+    if (rpc === 'fishing_spot_community' && ['summary', 'comments'].includes(action)) return route.continue()
+    if (rpc === 'fishing_notifications' && ['list', 'unread'].includes(action)) return route.continue()
+    return route.abort()
   })
   await page.goto(`${base}/#/pages/login/index`)
   const heading = page.getByRole('heading', { name: /^(手机号登录|密码登录)$/ })
@@ -38,4 +53,28 @@ export async function requireLocalWechat(client, compiled) {
     return /^http:\/\/(?:127\.0\.0\.1|localhost):54321\/auth\/v1$/.test(JSON.parse(String.fromCharCode(...data)).iss)
   })
   assert.ok(localSession, 'Sign in on the local QA mini program first; hosted accounts are not permitted here')
+}
+
+export function existingDetailRoute(kind) {
+  const config = {
+    post: ['FISHING_UI_POST_ID', '/pages/post/Detail'],
+    spot: ['FISHING_UI_SPOT_ID', '/pages/spot/Detail'],
+    person: ['FISHING_UI_PERSON_ID', '/pages/people/Detail'],
+  }[kind]
+  if (!config) throw new Error('未知记录类型')
+  const [key, route] = config
+  const id = process.env[key]?.trim()
+  assert.match(id || '', /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i, '请用 ' + key + ' 指定真实后端中当前账号可查看的记录 ID。')
+  return route + '?id=' + encodeURIComponent(id)
+}
+
+export async function allowDeviceLocation(context, appUrl) {
+  if (process.env.FISHING_ALLOW_DEVICE_LOCATION === '1') {
+    await context.grantPermissions(['geolocation'], { origin: new URL(appUrl).origin })
+  }
+}
+
+// Geographic detail is visible in the map when the operator enables location.
+export async function savePublicMapScreenshot(page, options) {
+  if (process.env.FISHING_ALLOW_DEVICE_LOCATION !== '1') await page.screenshot(options)
 }

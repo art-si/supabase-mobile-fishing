@@ -1,16 +1,16 @@
 import { ref } from 'vue'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { draftFromTrip, today } from '../src/domain/rules'
+import { draftFromTrip, today } from '../src/utils/shared/rules'
 import {
   prepareTripDraft,
   takeTripDraft,
   discardTripDraft,
   clearTripDraft
-} from '../src/services/draft-handoff'
-import type { Trip } from '../src/domain/models'
-import type { CompositionPhoto } from '../src/domain/composition'
-import { clearDraftUploadLogin, leaveDraftForUploadLogin, returnDraftUploads, useDraftUploadLogin } from '../src/services/draft-upload-login'
+} from '../src/stores/drafts/draft-handoff'
+import type { Trip } from '../src/utils/shared/models'
+import type { CompositionPhoto } from '../src/utils/content/composition'
+import { clearDraftUploadLogin, leaveDraftForUploadLogin, returnDraftUploads, useDraftUploadLogin } from '../src/stores/drafts/draft-upload-login'
 
 test('upload login restores the same local file in order only to the owner and original draft', () => {
   let releases = 0

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
-import { clearLoginReturn, rememberLoginReturn, takeLoginReturn, type LoginReturnState } from '../src/services/login-return-state'
+import { clearLoginReturn, rememberLoginReturn, takeLoginReturn, type LoginReturnState } from '../src/stores/login/login-return-state'
 const fixture: LoginReturnState = { phone: '13800000000', code: '010203', agreed: false, remember: false, passwordMode: false, credentialsSelected: true, sentTo: '+8613800000000', until: 500000, verifyUntil: 600000 }
 function browser(t: TestContext) {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'window')

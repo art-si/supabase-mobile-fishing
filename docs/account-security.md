@@ -41,7 +41,7 @@
 
 当前 H5 开发服务已分别在 `0.0.0.0:5178`、`0.0.0.0:5180` 重启。两个端口的独立浏览器都真实读到新项目 feed 的 HTTP 200，数据和媒体请求未出现旧项目域名；截图已回看，见 `artifacts/password-first/live-home-5180.png`，请求证据见 `live-project-readback.json`。浏览器定位采用隔离坐标夹具，只用于进入既有定位门槛，不作为真实定位或地图验收；Auth、短信和用户数据没有用替身制造成功。
 
-访问延迟观察：新项目区域为 eu-west-1。本机沿系统代理连续三次真实 feed 请求为 2453/1560/1291ms，响应报告的 upstream service time 为 223/32/8ms；单次无代理直连在 4629ms 连接失败。最近约20分钟 edge 日志中 feed 请求28次均为200，upstream平均88.57ms、最长400ms；数据库累计统计中主要 RPC 平均约15–38ms，累计统计不代表每一次失败请求。当前没有锁等待证据。截图中15秒取消与 `src/services/http.ts` 默认15000ms超时一致；据此优先排查本机至欧洲机房的网络／代理与浏览器排队，不将全部取消请求武断归因于慢SQL。探测原始结果见 `artifacts/password-first/latency-probe.json`。本次未修改超时、代理设置、数据库索引或业务规则。
+访问延迟观察：新项目区域为 eu-west-1。本机沿系统代理连续三次真实 feed 请求为 2453/1560/1291ms，响应报告的 upstream service time 为 223/32/8ms；单次无代理直连在 4629ms 连接失败。最近约20分钟 edge 日志中 feed 请求28次均为200，upstream平均88.57ms、最长400ms；数据库累计统计中主要 RPC 平均约15–38ms，累计统计不代表每一次失败请求。当前没有锁等待证据。截图中15秒取消与 `src/api/http.ts` 默认15000ms超时一致；据此优先排查本机至欧洲机房的网络／代理与浏览器排队，不将全部取消请求武断归因于慢SQL。探测原始结果见 `artifacts/password-first/latency-probe.json`。本次未修改超时、代理设置、数据库索引或业务规则。
 
 ## 已接入的真实接口
 
@@ -70,7 +70,7 @@
 - 仅原生平台调用安全存储；网页／小程序延续各自的本机存储。原生失败不回退到明文存储。
 - iOS 关闭 iCloud 同步，选择 `whenUnlockedThisDeviceOnly`。新安装标记缺失时只移除钓友集自己的会话键，避免卸载后残留 Keychain 自动进入旧账号。
 - 启动恢复完成前，页面显示鱼形标记与恢复状态；随后由原有账号上下文重新加载私有内容。
-- 通用凭据队列归属 Pro 的 `packages/mobile-core/src/credential-store.ts`，按顺序读写、轮换、移除，防止旧写入在退出后完成。业务会话使用代次与账号范围拒绝迟到结果。
+- 通用凭据队列归属 Pro 的 `packages/mobile-core/src/stores/credential-store.ts`，按顺序读写、轮换、移除，防止旧写入在退出后完成。业务会话使用代次与账号范围拒绝迟到结果。
 - 前后台切换不会把找回密码／换绑流程当作离开页面；查看短信后保留步骤与倒计时。离开并销毁页面时撤销未使用的临时验证会话；密码输入在隐藏时清空。
 - 锁屏期间读取失败不删除安全凭据，回到前台可再次恢复。主动退出移除安全会话并按原规则清理本机私人草稿。
 
@@ -121,7 +121,7 @@
 
 远端 advisory：本次新表的无 policy INFO 对应有意拒绝全部客户端访问；既有「泄露密码保护未开启」WARN 未改变，见[密码保护说明](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)。新的钓友号＋密码尚未让用户退出当前会话作真实正向登录；已验证远端错误路径、v2 的 OPTIONS 204/no-store，以及本地成功流程，不把本地成功响应契约当作真实密码登录。
 
-- `pnpm test:account`：独立占位公开配置构建，短信登录 11 项与账号流程页面测试；所有外部请求都由本地契约拦截。结果分别位于 `artifacts/login-review/redesign/active/results.json` 和 `artifacts/account-security/results.json`。
+- 当前运行 `pnpm test:account` 可验证真实账号身份和本人资料读取，连接方法见 [README](../README.md#构建与验证)。早期隔离用例的结果归入历史记录。
 - 单元测试执行真实服务、会话和通用队列实现，替换网络与设备存储边界；覆盖密码／手机号身份核对、验证过期、退出、切号、重启模型与迟到读写。
 - 截图覆盖 320/375/440、横屏、宽屏、深色、大字、焦点、错误及完成状态；截图已实际回看并修正图标居中、按钮高度和表单间距。
 - H5、微信编译与原生工程同步分别核验；编译或安全存储替身测试不能替代原生真机重启、锁屏、系统键盘与真实短信验收。当前 Windows 环境没有可用的 Android SDK / adb 或 Xcode，不宣称已通过这些设备测试。

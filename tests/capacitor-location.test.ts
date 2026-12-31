@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
+import { applicationRoot } from '../scripts/mobile-pro.mjs'
 
-const core = resolve(resolveMobileProRoot(), 'packages/mobile-core/src')
+const core = resolve(applicationRoot, 'src/_mobile-core')
 function module(name: string, deps: Record<string, any> = {}) {
   const exports: any = {}
   runInNewContext(

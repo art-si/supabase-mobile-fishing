@@ -27,8 +27,8 @@ GitHub Pages 的 `docs` 打包、正式环境变量、仓库设置和独立高�
 1. 已使用本机 Supabase CLI 核对目标项目 `jupuypvmgjpnpntfetqv`。使用项目级 MCP 时先核对它连接的项目。
 2. 部署前确认项目无业务表、迁移、函数或 Auth 用户，Postgres 17.12；不存在业务 Auth trigger 冲突。
 3. 已执行 foundation、amap_quota、internal_privileges、moderation_workflow、author_content、water_reports 六条迁移。CLI 创建文件，版本依次为 `20261119043740`、`20261119043745`、`20261119045623`、`20261119054049`、`20261119065526`、`20261119072928`，与远端回读一致。已应用文件不要改写，需要修改时新建迁移。CLI db 命令串行执行，避免临时 login role 凭证轮换冲突。未灌入示例数据，未创建收费分支。
-4. 生成类型并复核安全建议；配置短信 provider 或 Send SMS Hook、频控和测试号码，验收注册／登录／刷新／退出／防刷。
-5. `amap`、`media-upload`、`account-delete` 已部署且保留 `verify_jwt=true`，缺失／无效用户令牌均被拒绝；仍需真实测试账号验收上传、配额、图片方向、运行限制与注销重试。
+4. 生成类型并复核安全建议；配置短信 provider 或 Send SMS Hook、频控和已授权的真实手机号，验收注册／登录／刷新／退出／防刷。
+5. `amap`、`media-upload`、`account-delete` 已部署且保留 `verify_jwt=true`，缺失／无效用户令牌均被拒绝；仍需已授权的真实账号验收上传、配额、图片方向、运行限制与注销重试。
 6. 公开 Key 已放入忽略提交的 `.env.local`；不是服务端密钥。审核员由管理员安全授予，用户不可自行选角色。
 
 安全 advisors 当前无 WARN/ERROR；private 表无直接访问 policy 是默认拒绝的设计。性能建议的未使用索引来自空项目，不据此删除。`pnpm test:remote` 验证公开读取、私有表及作者编辑／线索读取拒绝、写 RPC 和函数鉴权，不创建用户、不发送短信、不删除账号。
@@ -43,7 +43,6 @@ GitHub Pages 的 `docs` 打包、正式环境变量、仓库设置和独立高�
 
 访问 JWT 在退出后仍可能有效到过期，并不等于所有已签发令牌立即失效；见 [Supabase 退出语义](https://supabase.com/docs/guides/auth/signout)。H5／小程序仍使用平台本机存储，应使用受信任设备；原生已有 SecureStorage 代码接入，Keychain／Keystore 的真实读写、锁屏、重启和重装仍待真机验收。跨标签页或桥接替身测试不等同于跨设备或真机测试。
 
-`pnpm test:session` 会隔离构建并拦截所有外部请求，用两个浏览器页面覆盖账号切换、过期、刷新竞态、退出取消／失败、清理边界与资料恢复；测试号码和令牌是 fixture，不发送真实短信，不创建线上账号。
 
 ### 最小内容审核入口
 
@@ -95,11 +94,10 @@ GitHub Pages 的 `docs` 打包、正式环境变量、仓库设置和独立高�
 
 2026-11-20：出钓天气复用上述高德配置，详见[实际实施状态](implementation-status.md)。JS代理只新增固定的 `/v3/weather/weatherInfo` 路由，限制单个六位行政区编码；客户端只使用实况天气。个人微信通过原 `amap` 鉴权函数的 `{action:'weather',adcode}` 查询，缺少 `AMAP_WEB_SERVICE_KEY` 时返回真实不可用，不替换成JS平台Key或演示天气。图商字段依据[高德JS天气文档](https://lbs.amap.com/api/javascript-api-v2/guide/services/weather)及[Web服务天气文档](https://lbs.amap.com/api/webservice/guide/api/weatherinfo)，结果按图商发布时间展示，不以请求时间伪造更新。
 
-- `node scripts/test-weather.mjs`：已启动5179开发页；隔离SDK、Auth和API，检查天气状态、竞态、皮肤、字体、键盘及个人微信传输契约，不是微信设备验收。
 - `node scripts/test-weather-live.mjs`：真实高德查询，默认5179；`FISHING_AMAP_CLOUD=1` 用真实托管代理，`FISHING_H5_URL` 可指向5181生产预览。只搜索公开地点，自动化明确拒绝GPS，不发短信或写业务数据。
-- `pnpm exec tsx --test tests/weather.test.ts tests/amap-js.test.ts` 与 `pnpm dlx deno@2.9.6 test --config supabase/functions/deno.json tests/amap_edge_test.ts`：纯契约与服务端防护。`scripts/test-amap-cloud.ps1` 补充真实远端天气参数拒绝及小程序匿名401，并回归真实地点联想。
+- `pnpm exec tsx --test tests/weather.test.ts tests/amap-js.test.ts`：纯契约与服务端防护。`scripts/test-amap-cloud.ps1` 补充真实远端天气参数拒绝及小程序匿名401，并回归真实地点联想。
 
-H5/Capacitor 使用高德 JS API 与 `_AMapService` 服务器代理。代理限制上游路径、请求大小、频率，不能任意转发 URL；安全码不放客户端。
+H5 使用高德 JS API 与 `_AMapService` 服务器代理。代理限制上游路径、请求大小、频率，不能任意转发 URL；安全码不放客户端。
 
 本机首次配置时，钓友集与驾驶员子仓同在 Pro 的 `modules` 目录，或钓友集独立克隆在 `supabase-mobile-pro` 旁边，均可复用驾驶员子仓的高德网页地图配置。先准备钓友集的 `.env.local`，再运行下面的命令并重新打开工作台中的钓友集。该命令仅补缺，已有一项与来源不配对时会停止。`node scripts/reuse-amap.mjs` 只迁移高德字段，不修改短信或登录配置，不回写 Pro。公开 Key 在 `VITE_AMAP_KEY`；安全码改名为**非 VITE** 的 `AMAP_SECURITY_JS_CODE`，仅供开发服务器读取。`.env.local` 忽略提交且禁止通过 Vite HTTP 读取。
 
@@ -129,46 +127,13 @@ Vite 开发服务器固定使用同源 `/_AMapService`，预览可用相同路�
 
 微信后台仍需确认业务类目、UGC／社交能力、request/upload/download 域名及隐私指引。编译和 H5 预览不代表能通过平台审核。
 
-## 隔离的真实远端业务验收
+## 真实账号只读验收
 
-Windows PowerShell 7、本机已登录 Supabase CLI 且可访问指定项目时，运行以下命令。它们会创建独立临时测试账号、写入少量测试内容／图片，最后清理；不是只读检查，不要放进普通构建或持续部署。仅允许已确认的 `jupuypvmgjpnpntfetqv`，不调用短信、邮件或举报接收单位。
-
-```powershell
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite core
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite report
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite orientation
-```
-
-`-Suite all` 一次运行上述四组 API 场景，不含以下 H5 场景。分组便于定位线路中断，未通过的批次不会因后续重跑变为通过。管理员凭证只通过CLI读取到本机进程内存，业务调用使用临时用户JWT；PowerShell请求不跨用户复用身份头。只读GET最多重试一次，写请求不自动重放。
-
-真实 H5 验收需要本机 Chrome、项目 Playwright，以及 `http://127.0.0.1:5179` 的真实模式开发服务。先确认端口所运行的是本项目，已有服务时不要重复启动。上报组会通过已有高德配置搜索公开地点“苏州金鸡湖”，不会获取本机真实位置或联系接收单位。
-
-```powershell
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-media
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-report
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-report-manual
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-large-photo
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-zones
-```
-
-H5 子进程只接收临时普通用户会话和合成测试图片，不接收管理员凭证。测试会主动断网检查恢复行为；截图仅含合成内容，网络记录省略请求头、请求体和签名URL参数。浏览器异常只输出失败阶段，避免错误堆栈泄露令牌。浏览器结束后父脚本撤销会话并清理，故障时仍按下方规则处理。不要将此流程当成手机号登录验收或正式用户数据操作入口。
-
-
-`h5-report-manual` 单独验证不使用地图的手填地点流程，明确要求空坐标，不替代 `h5-report` 的真实高德选点检查。测试已在取消删除后等待确认框关闭，避免关闭动画期间同名按钮造成假失败。旧fixture业务测试仍有短信UI入口，短信任务改变交互时需另行对齐，不能通过忽略协议或关闭风控让业务测试通过。
-
-忽略提交的 `artifacts/hosted-business/<run-uuid>.json` 只记录项目、测试账号ID／预定邮箱、已通过项和清理状态，不记录密钥、令牌、密码或私密正文。看到 `cleanup-required` 时先处理遗留测试数据，不再建新一批：
-
-1. 通过项目级管理工具核对该日志中每个账号的精确ID、邮箱以及服务端 `app_metadata.fishing_acceptance_run`；三者必须一致，不能根据昵称或通用邮箱前缀批量删用户。
-2. 管理员只撤销这些账号的 `auth.refresh_tokens` 和 `auth.sessions`，再回读确认均为0。删除账号本身不能替代撤销会话；不要关闭RLS或改登录设置。
-3. 确认完成后运行 `pwsh -NoProfile -File scripts/test-hosted-business.ps1 -CleanupRun <该次UUID> -SessionsRevoked`。该开关是管理员已完成撤销的确认，并不会自行撤销遗失的会话。脚本会重新核验账号归属，只删该账号前缀下的测试JPEG，再删除这些临时账号。若归属或文件格式不符合预期会停止，不能扩大删除范围。
-
-恢复清理成功仍将原验收标为失败／已清理，不冒充业务测试通过。测试照片均为程序生成的色块或确定性随机纹理，不使用用户照片。方向测试会下载真实存储结果检查尺寸、像素旋转和EXIF移除。
-
-`h5-zones` 使用真实高德公开地点、普通临时账号验证圈选待审、本人预览、权限隔离与撤回；不添加审核员、不发布到公共地图。最终结果、旧字号截图限制与独立地图检查见[禁钓提醒与范围预览](zone-reports.md)。
+在实际应用页面用已有账号登录后，运行 README 的账户只读检查。验证当前身份与本人资料读取。公开数据与匿名权限可用 `pnpm test:remote` 单独核验。
 
 ### 大图上传与资源边界
 
-上传前复用 Pro 的 `packages/mobile-core/src/image-prepare.ts`：支持 JPG／PNG，原始文件不超过8MiB、2400万像素；大图保持比例缩到长边2048px，小图不放大、不裁切。H5／Capacitor WebView 使用浏览器解码与 Canvas，微信使用 `getImageInfo`／`compressImage` 并核对实际输出尺寸。微信低版本没有正确缩图时会阻止上传，不能当成成功。共用模块只处理本机文件，不抓取外部图片；生成副本在上传结束／失败后释放，原片和相册文件不改动。线索照片仍须用户明确同意后才进入上传处理。
+上传前复用 Pro 的 `packages/mobile-core/src/utils/media/image-prepare.ts`：支持 JPG／PNG，原始文件不超过8MiB、2400万像素；大图保持比例缩到长边2048px，小图不放大、不裁切。H5 使用浏览器解码与 Canvas，微信使用 `getImageInfo`／`compressImage` 并核对实际输出尺寸。微信低版本没有正确缩图时会阻止上传，不能当成成功。共用模块只处理本机文件，不抓取外部图片；生成副本在上传结束／失败后释放，原片和相册文件不改动。线索照片仍须用户明确同意后才进入上传处理。
 
 不改动原片不等于替用户永久备份：H5选择器返回的是本次会话的临时文件，原始现场材料仍需用户自行保存到手机；云端仅保存处理后的副本。
 
@@ -177,23 +142,20 @@ H5 子进程只接收临时普通用户会话和合成测试图片，不接收�
 ```powershell
 # 本机浏览器直接验证真实共用模块，38项，无账号或外部网络请求
 node scripts/test-image-prepare.mjs
-# 有远端写入的独立功能边界检查，不包含在 -Suite all 中
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite photo-capacity
-# 单独验证解码保护；使用紧凑10MP JPEG，不能代替大文件传输或压测
-pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite photo-guard
 ```
 
-`photo-capacity` 直接向服务端发送少量1.92MP／6MP／10MP合成JPEG，前两者应成功，10MP应明确触发解码保护；这不是压测或对任意10MP图片都能接受的承诺。`h5-large-photo` 则走真实选择照片→本机缩图→上传→私密保存→签名下载／展示，确认1200万像素原片保留、竖拍像素方向和陌生人隔离。网络中断或任一环节未完成时，整组保持失败记录。
 
 ## 原生与发布（设备验收）
 
 站内通知使用本人私有频道触发重新读取，权限与前后台规则见[站内通知与实时刷新](realtime.md)。
 
-Android 需要 SDK／Android Studio／签名，iOS 需要 Mac/Xcode／开发者账户／签名。Android 禁用全量应用备份，避免私人草稿进入不受控备份；声明的定位和照片用途仅对应用户主动操作。
+在本仓运行 `pnpm build:android`、`pnpm build:ios`、`pnpm build:harmony` 分别导出对应平台的 Vapor 资源。Android 由 Pro 的 Gradle 工程打包，应用包名为 `com.diaoyouji.fishing`，禁用全量备份。iOS 离线打包使用匹配版本的 DCloud Vapor SDK、Mac 和 Xcode。签名方案及腾讯地图 iOS SDK Key 都应绑定本应用的 Bundle ID `com.diaoyouji.fishing`。
+
+iOS 导出项目根目录的 `Info.plist` 提供相机、相册、定位用途和横屏配置。离线工程在应用 target 中合入 `assets/packaging/ios/Assets.xcassets` 和 `assets/packaging/ios/Base.lproj/LaunchScreen.storyboard`，选择 `AppIcon` 与 `LaunchScreen`，保留明暗启动画面。应用图标路径已在 `mobile-x.json` 中配置。
 
 2026-11-20 本机检查：JDK 21 已有，常用路径及环境变量未找到 Android SDK／Android Studio；现有 Gradle 8.14.3 wrapper 获取发行包时连接超时，尚未到 APK 编译阶段。没有自动接受 SDK 许可、生成签名或修改系统代理。请安装或提供实际 SDK 路径后再进行设备验收。
 
-App 将 Capacitor 与 Uni 前后台状态合并，后台暂停实时连接和当前页面刷新，前台恢复时重新读取。实现测试见 `tests/app-foreground.test.ts`、`tests/page-activity.test.ts` 和 `tests/live-updates.test.ts`。
+App 使用 Uni 前后台生命周期，后台暂停实时连接和当前页面刷新，前台恢复时重新读取。实现测试见 `tests/app-foreground.test.ts`、`tests/page-activity.test.ts` 和 `tests/live-updates.test.ts`。
 
 ```powershell
 pnpm exec tsx --test tests/app-foreground.test.ts tests/page-activity.test.ts tests/live-updates.test.ts

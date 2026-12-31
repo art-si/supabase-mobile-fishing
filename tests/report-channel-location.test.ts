@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { matchingReportChannels, preferredReportChannels, type ReportChannel } from '../src/domain/report-channels'
-import { rankedReportChannels, matchChannelOffice, channelDistance } from '../src/domain/report-channel-location'
+import { matchingReportChannels, preferredReportChannels, type ReportChannel } from '../src/utils/reports/report-channels'
+import { rankedReportChannels, matchChannelOffice, channelDistance } from '../src/utils/reports/report-channel-location'
 const agency:ReportChannel={id:'one',name:'甲市农业局',officeName:'甲市农业局',province:'甲省',city:'甲市',kind:'phone',value:'123',instructions:'',source:'https://example.gov.cn',checked:'2026-11-20'}
 test('incident region alone chooses local contacts; national contacts are fallback only',()=>{
  const now=Date.parse('2026-11-24T16:00:00+08:00')

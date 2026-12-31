@@ -1,5 +1,7 @@
 # 手机号登录接入清单
 
+现行验收命令见 [构建与验证](../README.md#构建与验证)。下文记录当时执行的检查，已退役的隔离脚本仅保留历史名称。
+
 ## 当前结论
 
 短信注册、登录验证码和找回密码由 `SMS_DELIVERY_ENABLED` 控制。开启后，Supabase 的 `send-sms-hook` 接受有效格式的中国大陆手机号，包括 192 号段。原测试号码白名单已从发送逻辑移除。已设置密码的账号也可使用钓友号或手机号加密码登录。
@@ -37,8 +39,8 @@
 
 截至 2026-11-19，微信小程序保持个人主体，继续走短信验证码；App 一键登录仍是前端安全准备，不是已上线功能。用户已亲自开通阿里云服务，控制台回读显示短信认证、融合认证、号码认证已开启，图形认证未开启。开通云产品不等于原生 SDK、服务端登录或真实收码已经验收。
 
-- `src/config.ts` 的个人主体与微信手机号开关保持原值；未打开任何手机号能力开关。
-- Android/iOS 当前是 Capacitor 8 容器；仓库没有阿里云号码认证原生 SDK，也没有 `FishingPhoneAuth` 原生实现。JavaScript 的 `registerPlugin` 只是代理声明，不等于 SDK 已接入或已通过取号检测。
+- `src/config/index.ts` 的个人主体与微信手机号开关保持原值；未打开任何手机号能力开关。
+- Android 和 iOS 通过 uni-app x Vapor 构建。运营商取号仍需接入阿里云原生号码认证 SDK 并完成真机验证。
 - `supabase/functions` 当前没有 `phone-login`；已有前端请求路径不是已部署功能。本轮不部署假桥接、不签发自造 JWT、不伪造 Supabase session，也不发短信或调用运营商取号。
 - 微信服务端 Secrets 已由配置流程写入并回读核对；本清单不读取或记录值。配置 AppID/AppSecret 不会赋予个人小程序手机号能力，也不能代替 App 运营商 SDK。
 - 原生会话已改为 Keychain/Keystore 安全保存；启动、轮换、退出和切号的本地模型测试已补齐。尚未完成原生真机重启和锁屏验收，不再使用旧版仅内存策略。
@@ -56,7 +58,7 @@
 | 交换并验证         | 服务端验证一次性证明后返回真实会话，前端检查完整性与未过期，再保存                     |
 | 已取消或账号已变化 | 页面失活、登出或切换账号后，异步成功和失败均不得改写新账号状态                         |
 
-这些状态由 `src/services/phone-login.ts` 编排，纯能力规则在 `src/domain/phone-login-capability.ts`。页面负责展示入口、协议与错误，不负责证明手机号真实性。
+这些状态由 `src/api/account/phone-login.ts` 编排，纯能力规则在 `src/utils/account/phone-login-capability.ts`。页面负责展示入口、协议与错误，不负责证明手机号真实性。
 
 ## 本轮前端接口
 
@@ -73,8 +75,8 @@
 以下项目必须拿到真实配置并完成验证后，才能评估启用发布开关：
 
 1. 用户在阿里云确认开通号码认证的一键登录产品、费用及额度，创建 Android/iOS 对应认证方案；这不等于已开通短信认证或普通短信服务。
-2. Android 包名目前为 `com.diaoyouji.fishing`（`android/app/build.gradle`）。提供实际发布证书对应包签名，与认证方案一致；调试签名、正式签名和应用市场重新签名不能混用。不得将私钥或 keystore 密码提交到仓库。
-3. iOS Bundle ID 目前为 `com.diaoyouji.fishing`（`ios/App/App.xcodeproj/project.pbxproj`）。确认真实 Apple 开发者团队、签名与方案绑定，准备可进行蜂窝取号的真机。
+2. Android 包名为 `com.diaoyouji.fishing`（`mobile-x.json`）。用实际发布证书的包签名绑定认证方案，私钥与 keystore 密码由发布环境管理。
+3. iOS Bundle ID 为 `com.diaoyouji.fishing`（`src/Info.plist`）。确认 Apple 开发者团队、签名与方案绑定，准备可进行蜂窝取号的真机。
 4. 从阿里云控制台获取对应平台 SDK 和认证方案所需信息，核对版本、授权与平台要求。方案 SDK 配置应按供应商文档管理；云 API 的 RAM/STS 服务端凭据不能混入 `VITE_*`、WebView、客户端源码或日志。
 5. 原生实现 `FishingPhoneAuth.checkAvailability()` 与 `authorize()`：懒初始化，用户同意前不初始化、预取号或采集；注册插件时不得自动运行 SDK。检测结果规范为 `{ available: boolean }`；授权成功仅返回临时 `{ token }`，取消返回规范错误，不回传不必要的完整手机号。
 6. 原生授权页保留运营商与产品协议、未预勾选的同意选项、取消和短信备用方式。处理超时、多次 SDK 回调、前后台切换与销毁，确保最终 Promise 只结算一次。补齐 SDK 隐私清单及真实运营者资料。

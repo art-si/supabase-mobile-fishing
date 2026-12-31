@@ -2,16 +2,16 @@
 import { showMobileNotice } from '@mobile-core/mobile-notice'
 import { computed, ref, watch, watchPostEffect, type ComponentPublicInstance } from 'vue'
 import { onLoad, onReady, onUnload } from '@dcloudio/uni-app'
-import FishingShell from '@/components/FishingShell.vue'
+import FishingShell from '@/components/layout/FishingShell/index.vue'
 import MobileGlassToolbar from '@mobile-core/components/MobileGlassToolbar.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSearch from '@mobile-core/components/MobileSearch.vue'
 // #ifdef MP-WEIXIN || APP
-import MiniWaterMap from './components/MiniWaterMap.vue'
+import MiniWaterMap from './modules/MiniWaterMap.vue'
 // #endif
-import WaterMapUnavailable from './components/WaterMapUnavailable.vue'
-import WaterMapSelection from './components/WaterMapSelection.vue'
-import MapZones from '@/components/MapZones.vue'
+import WaterMapUnavailable from './modules/WaterMapUnavailable.vue'
+import WaterMapSelection from './modules/WaterMapSelection.vue'
+import MapZones from '@/components/location/MapZones/index.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 // #ifdef H5
 import MobileMap from '@mobile-core/components/MobileMap.vue'
@@ -24,26 +24,26 @@ import {
   type MobileMapInstance,
   type MobileMapSdk
 } from '@mobile-core/map'
-import noFishingPin from '@/brand/no-fishing-pin.png'
+import noFishingPin from '@/assets/brand/no-fishing-pin.png'
 // #endif
-import { boundaryAnchor, boundaryBounds, boundaryPaths } from '@/domain/zone-geometry'
+import { boundaryAnchor, boundaryBounds, boundaryPaths } from '@/utils/map/zones/zone-geometry'
 import { useAppearanceStore } from '@/stores/appearance'
-import { zoneSourceLabels, type Zone, type ZoneBounds } from '@/domain/zones'
-import { errorText, validCoordinates } from '@/domain/rules'
+import { zoneSourceLabels, type Zone, type ZoneBounds } from '@/utils/map/zones/zones'
+import { errorText, validCoordinates } from '@/utils/shared/rules'
 import { MapLoadTimeout } from '@mobile-core/map'
-import { unknownErrorMessage } from '@/domain/user-errors'
-import { sameMapBounds } from '@/domain/map-spots'
+import { unknownErrorMessage } from '@/utils/account/user-errors'
+import { sameMapBounds } from '@/utils/map/spots/map-spots'
 import { useAuthStore } from '@/stores/auth'
-import { appForeground } from '@/services/app-activity'
+import { appForeground } from '@/stores/entry/app-activity'
 import { usePageActivity } from '@mobile-core/page-activity'
-import { returnMapSelection, type SelectedPlace } from '@/platforms/map-navigation'
-import { placeSelection, waterSelection } from '@/domain/map'
-import type { EntryLocation } from '@/platforms/entry-location'
+import { returnMapSelection, type SelectedPlace } from '@/utils/platform/map/map-navigation'
+import { placeSelection, waterSelection } from '@/utils/map/map'
+import type { EntryLocation } from '@/utils/platform/map/entry-location'
 // #ifdef H5
-import { config } from '@/config'
-import { readEntryPermission } from '@/platforms/entry-location'
-import { entryPosition } from '@/services/entry-location'
-import { useMapPlaceSearch } from './useMapPlaceSearch'
+import { config } from '@/config/index'
+import { readEntryPermission } from '@/utils/platform/map/entry-location'
+import { entryPosition } from '@/stores/entry/entry-location'
+import { useMapPlaceSearch } from '../../composables/useMapPlaceSearch'
 import {
   loadAmap,
   searchPlaces,
@@ -54,9 +54,9 @@ import {
   reversePlaceName,
   type AmapMap,
   type PlaceSuggestion
-} from '@/platforms/amap'
-import { waterTapRadiusM } from '@/domain/water-geometry'
-import { resolveNearbyWater, type NearbyWater } from '@/services/nearby-water'
+} from '@/utils/platform/map/amap'
+import { waterTapRadiusM } from '@/utils/reports/water-geometry'
+import { resolveNearbyWater, type NearbyWater } from '@/api/map/nearby-water'
 // #endif
 const auth = useAuthStore(),
   pageOptionsReady = ref(false),
@@ -81,7 +81,7 @@ const appearance = useAppearanceStore()
 const placePick = computed(() => pick.value && !waterPick.value)
 function openStaticSearch(currentQuery?: string) {
   const keyword = (typeof currentQuery === 'string' ? currentQuery : query.value).trim().slice(0, 80)
-  const url = `/pages/map/search?pick=${pick.value ? '1' : '0'}&requestId=${encodeURIComponent(requestId.value)}${waterPick.value ? '&context=water' : ''}${keyword ? `&query=${encodeURIComponent(keyword)}` : ''}`
+  const url = `/pages/map/Search?pick=${pick.value ? '1' : '0'}&requestId=${encodeURIComponent(requestId.value)}${waterPick.value ? '&context=water' : ''}${keyword ? `&query=${encodeURIComponent(keyword)}` : ''}`
   uni.redirectTo({
     url,
     fail: () => showMobileNotice({ title: '无法打开地点搜索，请重试。', icon: 'none' })

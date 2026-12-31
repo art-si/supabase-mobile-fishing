@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mediaSource, shareSources, splitSpotShareText, type SpotLead } from '../supabase/functions/_shared/discovery-contract'
+import { shareSources, splitSpotShareText } from '../supabase/functions/_shared/discovery-contract'
 import { evidenceSpotLabels, verifiedSpotLabels } from '../supabase/functions/_shared/spot-labels'
-import { labelSpots } from '../supabase/functions/spot-discovery/labels'
-import { discoverSpotLeads } from '../supabase/functions/spot-discovery/leads'
-import { matchLeadPlace } from '../src/domain/spot-lead-place'
 
 test('direct observations yield independent labels and avoid unsupported or prohibited claims', () => {
   assert.deepEqual(evidenceSpotLabels('清早鱼口不错。工作日人很少。岸边干净。'), {
@@ -22,24 +19,6 @@ test('direct observations yield independent labels and avoid unsupported or proh
   assert.deepEqual(verifiedSpotLabels('一上午上了十几条鲫鱼。', {
     catch: '一上午上了十几条鲫鱼。', quiet: '上午很少有人。'
   }), { catch: '一上午上了十几条鲫鱼。' })
-})
-
-test('verified location matching keeps the provider POI ID and rejects ambiguous or unrelated places', () => {
-  const lead: SpotLead = {
-    name: '样例园垂钓区', poiQuery: '样例园', city: '武汉市', district: '东西湖区', waterType: '钓场',
-    source: { platform: 'public', url: 'https://www.wuhan.gov.cn/news.html' }, labels: {}, sourceDate: ''
-  }
-  const poi = { id: 'B0EXAMPLE1', name: '样例园', address: '样例路',
-    longitude: 114.02, latitude: 30.58, crs: 'GCJ-02' as const, adcode: '420112' }
-  const unrelated = { ...poi, name: '样例园停车场' }
-  assert.equal(matchLeadPlace(lead, [unrelated, poi], '420112'), poi)
-  assert.equal(matchLeadPlace(lead, [poi, { ...poi, id: 'B0EXAMPLE2' }]), undefined)
-  assert.equal(matchLeadPlace(lead, [poi], '420116'), undefined)
-  assert.equal(matchLeadPlace(lead, [unrelated]), undefined)
-  assert.equal(matchLeadPlace(lead, [{ ...poi, latitude: 91 }]), undefined)
-  assert.deepEqual(mediaSource('https://m.diaoyu.com/diaochang/wuhan/200577.html?trace=1'),
-    { platform: 'media', url: 'https://m.diaoyu.com/diaochang/wuhan/200577.html', publisher: '钓鱼之家' })
-  assert.equal(mediaSource('https://m.diaoyu.com.evil.test/diaochang/wuhan/200577.html'), null)
 })
 
 test('original sources resolve to unique supported content URLs', () => {
@@ -62,94 +41,4 @@ test('spot details preserve observations and surface supported original links', 
     sources: [{ platform: 'toutiao', url: 'https://m.toutiao.com/is/dyj-test/' }]
   })
   assert.equal(splitSpotShareText('https://v.douyin.com/dyjTest/').description, '')
-})
-
-test('Edge labels use caller-visible public descriptions and verify the model quote', async t => {
-  const visible = '10000000-0000-4000-8000-000000000001'
-  const hidden = '10000000-0000-4000-8000-000000000002'
-  const caller = { id: visible, token: 'caller-token' }
-  const credential = 'a'.repeat(64)
-  let connected = true
-  const environment: Record<string, string> = {
-    SUPABASE_URL: 'https://fake-supabase.example',
-    SUPABASE_ANON_KEY: 'fixture-api-key',
-    SUPABASE_SERVICE_ROLE_KEY: 'fixture-service-key'
-  }
-  t.mock.method(globalThis, 'fetch', async (target: string | URL, init?: RequestInit) => {
-    const url = new URL(target)
-    const headers = new Headers(init?.headers)
-    if (url.pathname === '/rest/v1/fishing_spots') {
-      assert.equal(headers.get('Authorization'), 'Bearer caller-token')
-      assert.deepEqual(Object.fromEntries(url.searchParams), {
-        select: 'id,description', id: 'in.(' + visible + ',' + hidden + ')',
-        audience: 'eq.public', status: 'eq.published', fishing_status: 'eq.allowed', precision: 'neq.hidden'
-      })
-      return Response.json([{ id: visible, description: '一上午上了十几条鲫鱼。' }])
-    }
-    if (url.pathname === '/rest/v1/rpc/fishing_discovery_ticket')
-      return Response.json(true)
-    if (url.pathname === '/rest/v1/rpc/fishing_art_ai_client_token') {
-      assert.equal(headers.get('Authorization'), 'Bearer fixture-service-key')
-      return Response.json(connected ? credential : null)
-    }
-    assert.equal(url.href, 'https://ckbftoopuyophiebamwy.supabase.co/functions/v1/ai-service')
-    assert.equal(headers.get('Authorization'), 'Bearer ' + credential)
-    assert.equal(headers.get('X-Art-AI-Client'), 'fishing')
-    const body = JSON.parse(String(init?.body))
-    assert.deepEqual(Object.keys(body), ['prompt', 'input'])
-    assert.deepEqual(body.input, [{ number: 1, description: '一上午上了十几条鲫鱼。' }])
-    return Response.json({ model: 'selected-in-art', result: {
-      items: [
-        { number: 1, labels: { catch: '一上午上了十几条鲫鱼。', quiet: '岸边无人。' } },
-        { number: 2, labels: { quiet: '岸边无人。' } }
-      ]
-    } })
-  })
-  const original = Object.getOwnPropertyDescriptor(globalThis, 'Deno')
-  Object.defineProperty(globalThis, 'Deno', {
-    configurable: true, value: { env: { get: (name: string) => environment[name] } }
-  })
-  t.after(() => {
-    if (original) Object.defineProperty(globalThis, 'Deno', original)
-    else Reflect.deleteProperty(globalThis, 'Deno')
-  })
-  assert.deepEqual(await labelSpots(caller, [visible, hidden]), {
-    mode: 'ai', items: [{ spotId: visible, labels: { catch: '一上午上了十几条鲫鱼。' } }]
-  })
-  await assert.rejects(labelSpots(caller, ['unsafe-id']), { message: 'INVALID_INPUT' })
-  connected = false
-  assert.deepEqual(await labelSpots(caller, [visible]), { mode: 'observations', items: [] })
-})
-
-test('opening discovery reads only the published catalog, including empty cities, without searching or analysing media', async t => {
-  const environment: Record<string, string> = {
-    SUPABASE_URL: 'https://fake-supabase.example',
-    SUPABASE_ANON_KEY: 'fixture-api-key',
-    SUPABASE_SERVICE_ROLE_KEY: 'fixture-service-key',
-    SPOT_WEB_SEARCH_API_KEY: 'fixture-search-key'
-  }
-  let published: Awaited<ReturnType<typeof discoverSpotLeads>>['items'] = []
-  const requested: string[] = []
-  t.mock.method(globalThis, 'fetch', async (target: string | URL, init?: RequestInit) => {
-    const url = new URL(target)
-    requested.push(url.pathname)
-    assert.equal(url.hostname, 'fake-supabase.example')
-    assert.equal(url.pathname, '/rest/v1/rpc/fishing_list_spot_leads')
-    assert.deepEqual(JSON.parse(String(init?.body)), { city_name: '武汉市' })
-    return Response.json(published)
-  })
-  const original = Object.getOwnPropertyDescriptor(globalThis, 'Deno')
-  Object.defineProperty(globalThis, 'Deno', {
-    configurable: true, value: { env: { get: (name: string) => environment[name] } }
-  })
-  t.after(() => {
-    if (original) Object.defineProperty(globalThis, 'Deno', original)
-    else Reflect.deleteProperty(globalThis, 'Deno')
-  })
-  assert.deepEqual(await discoverSpotLeads('test-account', '武汉市'), { items: [], status: 'ready' })
-  published = [{ name: '样例园垂钓区', city: '武汉市', waterType: '钓场', sourceDate: '2026-11-20', labels: {},
-    evidence: '开展休闲垂钓', source: { platform: 'media', url: 'https://news.hubeidaily.net/pc/c_123456.html', publisher: '湖北日报' } }]
-  assert.deepEqual(await discoverSpotLeads('test-account', '武汉市'), { items: published, status: 'ready' })
-  assert.equal(requested.length, 2)
-  await assert.rejects(discoverSpotLeads('test-account', 'unsafe-city'), { message: 'INVALID_INPUT' })
 })

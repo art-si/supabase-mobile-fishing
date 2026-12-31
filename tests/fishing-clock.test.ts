@@ -9,27 +9,30 @@ function miniDomain() {
     constructor(value: string | number = '2026-11-23T08:05:00.000Z') { super(value) }
   }
   const modules: Record<string, any> = {
-    './composition': { compositionLimits: {} },
+    '../content/composition': { compositionLimits: {} },
+    '../content/catch-measurements': {},
     './catch-measurements': {},
     './trip-catches': {}
   }
-  function load(name: string) {
+  function load(name: string, ...aliases: string[]) {
     const exports: any = {}
     const shared = name.startsWith('@mobile-core/')
-    const file = shared ? name.replace('@mobile-core/', '_mobile-core/') : 'domain/' + name
+    const file = shared ? name.replace('@mobile-core/', '_mobile-core/') : 'utils/' + name
     const source = readFileSync(new URL(`../src/${file}.ts`, import.meta.url), 'utf8')
     runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
       exports, Date: FixedDate, Intl: undefined,
       require: (id: string) => { assert.ok(id in modules, `known domain dependency ${id}`); return modules[id] }
     })
-    modules[shared ? name : `./${name}`] = exports
+    for (const id of shared ? [name] : aliases) modules[id] = exports
     return exports
   }
   load('@mobile-core/record-id')
   load('@mobile-core/coordinates')
   load('@mobile-core/user-facing-error')
-  load('user-errors')
-  const presets = load('fishing-presets'), rules = load('rules'), edit = load('content-edit')
+  load('account/user-errors', '../account/user-errors')
+  const presets = load('content/fishing-presets', '../content/fishing-presets', './fishing-presets')
+  const rules = load('shared/rules', '../shared/rules')
+  const edit = load('content/content-edit')
   return { presets, rules, edit }
 }
 

@@ -8,14 +8,14 @@ function service() {
   const exports:any={},scope={value:1},calls:any[]=[]
   let now=0,fail=false
   const modules:Record<string,unknown>={
-    './session':{sessionScope:scope,sessionRequest:async (_:string,options:any)=>{
+    '../account/session':{sessionScope:scope,sessionRequest:async (_:string,options:any)=>{
       calls.push(options.data)
       if(fail)throw Error('MAP_QUOTA_EXCEEDED')
       return {province:'江苏省',city:'苏州市',items:[],water:null}
     }},
-    './http':{ApiError:Error},'@/domain/user-errors':{serviceErrorMessage:(s:string)=>s}
+    '../http':{ApiError:Error},'@/utils/account/user-errors':{serviceErrorMessage:(s:string)=>s}
   }
-  runInNewContext(ts.transpileModule(readFileSync(new URL('../src/services/amap.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{
+  runInNewContext(ts.transpileModule(readFileSync(new URL('../src/api/map/amap.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{
     exports,require:(id:string)=>{assert.ok(id in modules,id);return modules[id]},Date:{now:()=>now},Map,Set,JSON,Error
   })
   return {api:exports,calls,scope,expire:()=>{now+=600001},fail:(value:boolean)=>{fail=value}}

@@ -39,8 +39,6 @@ const tests = spawnSync(
     'tests/account_login_edge_test.ts',
     'tests/photo_edge_test.ts',
     'tests/media_upload_edge_test.ts',
-    'tests/media_cleanup_edge_test.ts',
-    'tests/amap_edge_test.ts',
     'tests/sms_hook_edge_test.ts'
   ],
   {

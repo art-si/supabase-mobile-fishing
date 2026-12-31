@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm'
 import { resolve } from 'node:path'
 import ts from 'typescript'
 import * as vue from 'vue'
-import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
+import { applicationRoot } from '../scripts/mobile-pro.mjs'
 
 function deferred() { let resolve!: () => void; const promise = new Promise<void>(done => { resolve = done }); return { promise, resolve } }
 function action(options: { type?: 'post' | 'spot' | 'trip'; owner?: string; userId?: string; showButton?: boolean; write?: () => Promise<void> } = {}) {
@@ -23,12 +23,12 @@ function action(options: { type?: 'post' | 'spot' | 'trip'; owner?: string; user
     vue: { ...vue, onUnmounted: (fn: () => void) => { unmounted = fn } },
     '@dcloudio/uni-app': { onHide: (fn: () => void) => { hooks.hide = fn }, onShow: (fn: () => void) => { hooks.show = fn } },
     '@mobile-core/action-keyboard': {}, '@mobile-core/components/MobileIcon.vue': {}, '@mobile-core/components/MobileConfirmDialog.vue': {},
-    '@/stores/auth': { useAuthStore: () => auth }, '@/composables/useMutation': { useMutation: () => mutation },
-    '@/services/repository': { write: async (name: string, payload: unknown) => { writes.push({ name, payload }); await options.write?.() } },
-    '@/services/content-deletion': { notifyContentDeleted: (value: unknown) => notifications.push(value) }
+    '@/stores/auth': { useAuthStore: () => auth }, '@/composables/requests/useMutation': { useMutation: () => mutation },
+    '@/api/content/repository': { write: async (name: string, payload: unknown) => { writes.push({ name, payload }); await options.write?.() } },
+    '@/utils/events/content-deletion': { notifyContentDeleted: (value: unknown) => notifications.push(value) }
   }
   const scope = vue.effectScope()
-  const source = readFileSync(new URL('../src/components/ContentDeleteAction.vue', import.meta.url), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1] + '\nexports.api={open,remove,close,confirm,owned,mutation};'
+  const source = readFileSync(new URL('../src/components/content/ContentDeleteAction/index.vue', import.meta.url), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1] + '\nexports.api={open,remove,close,confirm,owned,mutation};'
   scope.run(() => runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     exports: api, require: (id: string) => { assert.ok(id in modules, id); return modules[id] },
     defineOptions: () => {}, defineProps: () => props, withDefaults: (value: any, defaults: any) => { for (const key of Object.keys(defaults)) if (value[key] === undefined) value[key] = defaults[key]; return value }, defineEmits: () => (name: string, value: unknown) => emits.push({ name, value }), defineExpose: () => {},
@@ -55,10 +55,36 @@ test('opening and cancelling a delete never writes; only an explicit confirmatio
 test('a list without a visible button can still open its confirmation without native hidden attributes', async () => {
   const state = action({ showButton: false })
   try { state.api.open(); assert.equal(state.api.confirm.value, true); assert.equal(state.writes.length, 0) } finally { state.dispose() }
-  const source = readFileSync(new URL('../src/components/ContentDeleteAction.vue', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../src/components/content/ContentDeleteAction/index.vue', import.meta.url), 'utf8')
   assert.match(source, /v-if="showButton !== false"/)
   assert.match(source, /showButton: true/, 'Vue optional Boolean props require an explicit true default')
   assert.doesNotMatch(source, /hidden\??\s*:|v-if="!hidden"/)
+})
+
+test('card and report confirmations cover the dock, including after cancelling a long press', async () => {
+  for (const type of ['post', 'spot', 'trip'] as const) {
+    const state = action({ type, showButton: false })
+    try {
+      state.api.open()
+      assert.equal(state.api.confirm.value, true)
+      state.api.close()
+      assert.equal(state.api.confirm.value, false)
+      state.hide()
+      state.show()
+      await state.api.remove()
+      assert.equal(state.writes.length, 0)
+    } finally { state.dispose() }
+  }
+  for (const component of [
+    'components/content/ContentDeleteAction/index', 'components/reports/WaterReportPanel/modules/ReportRecords',
+    'components/reports/WaterReportPanel/index',
+    'components/reports/WaterReportPanel/modules/WaterCasePanel', 'components/reports/WaterReportPanel/modules/channels/ReportChannels',
+  ]) {
+    const file = readFileSync(new URL('../src/' + component + '.vue', import.meta.url), 'utf8')
+    const dialogs = file.match(/<MobileConfirmDialog\b[^>]*>/g)
+    assert.ok(dialogs?.length, component)
+    for (const dialog of dialogs) assert.match(dialog, /\broot-portal\b/, component)
+  }
 })
 
 test('other people, guests, disabled cards and changed targets cannot confirm a deletion', async () => {
@@ -121,8 +147,13 @@ test('an acknowledged deletion after page hide still invalidates same-account li
 test('content deletion notifications stay in their originating account and subscribers clean up with their scope', () => {
   const api: any = {}, sessionScope = vue.ref(1), calls: unknown[] = []
   let invalidated = 0
-  runInNewContext(ts.transpileModule(readFileSync(new URL('../src/services/content-deletion.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
-    exports: api, require: (id: string) => id === 'vue' ? vue : id === './repository' ? { invalidatePendingReads: () => invalidated++ } : { sessionScope }
+  runInNewContext(ts.transpileModule(readFileSync(new URL('../src/utils/events/content-deletion.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
+    exports: api, require: (id: string) => {
+      if (id === 'vue') return vue
+      if (id === '../../api/content/repository') return { invalidatePendingReads: () => invalidated++ }
+      if (id === '../../api/account/session') return { sessionScope }
+      throw new Error(`Unexpected dependency in content deletion: ${id}`)
+    }
   })
   const scope = vue.effectScope()
   scope.run(() => api.onContentDeleted((value: unknown) => calls.push(value)))
@@ -140,7 +171,7 @@ test('a long press blocks the following content click while preserving visible-a
   const target = vue.ref({ addEventListener: (name: string, callback: any) => listeners.set(name, callback), removeEventListener: (name: string) => removed.push(name) })
   const scope = vue.effectScope()
   const provided = new Map<symbol, () => boolean>()
-  runInNewContext(ts.transpileModule(readFileSync(resolve(resolveMobileProRoot(), 'packages/mobile-core/src/long-press-action.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
+  runInNewContext(ts.transpileModule(readFileSync(resolve(applicationRoot, 'src/_mobile-core/long-press-action.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     exports: api, require: () => ({ ...vue, inject: (key: symbol, fallback: () => boolean) => provided.get(key) || fallback, provide: (key: symbol, value: () => boolean) => provided.set(key, value) }), Date: class extends Date { static now() { return now } },
     document: { addEventListener: (name: string, fn: any) => global.set(name, fn), removeEventListener: (name: string) => global.delete(name) }
   })
@@ -172,7 +203,7 @@ test('mini-program gallery image/video and retry actions consult the ancestor gu
   const api: any = {}, events: string[] = [], scope = vue.effectScope()
   let allowed = false, imageOpens = 0
   const media = [{ id: 'image', kind: 'image', url: 'wxfile://isolated/image.png' }, { id: 'video', kind: 'video', url: 'wxfile://isolated/video.mp4', poster: 'wxfile://isolated/poster.png' }]
-  let source = readFileSync(resolve(resolveMobileProRoot(), 'packages/mobile-core/src/components/MobileMediaGallery.vue'), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]
+  let source = readFileSync(resolve(applicationRoot, 'src/_mobile-core/components/MobileMediaGallery.vue'), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]
   source = source.replace(/\/\/ #ifdef (?:H5|APP)\b[\s\S]*?\/\/ #endif/g, '').replace(/\/\/ #ifndef MP-WEIXIN[\s\S]*?\/\/ #endif/g, '')
   const modules: Record<string, unknown> = {
     vue: { ...vue, onBeforeUnmount: () => {} }, '@dcloudio/uni-app': { onHide: () => {}, onShow: () => {} },

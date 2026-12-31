@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createAppForeground, type NativeAppStateSource } from '../src/_mobile-core/app-foreground'
-import { createLiveUpdates } from '../src/domain/live-updates'
+import { createLiveUpdates } from '../src/utils/content/live-updates'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -213,7 +213,7 @@ test('native foreground owns exactly one account-scoped live connection and drop
     }
   })
   let notifications = 0
-  live.setIdentity({ userId: 'fixture-user', scope: 1 })
+  live.setIdentity({ userId: 'A', scope: 1 })
   const stop = live.subscribe(() => notifications++)
   const f = fixture()
   const activity = createAppForeground(live.setForeground, { native: f.native })

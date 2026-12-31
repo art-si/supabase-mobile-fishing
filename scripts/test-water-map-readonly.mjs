@@ -1,20 +1,18 @@
-// Real hosted reads and real AMap with injected browser coordinates.
-import {chromium,_android} from 'playwright'
+import { allowDeviceLocation, savePublicMapScreenshot } from './ui-contract-target.mjs'
+// Real hosted reads and AMap with optional, explicitly authorized browser location.
+import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {mkdir,writeFile,readFile} from 'node:fs/promises'
 import {setH5TextScale} from './h5-text-scale.mjs'
-const serial=process.env.ANDROID_SERIAL
-if(serial)assert.match(serial,/^emulator-\d+$/,'Only an isolated QA emulator can run the native map audit')
-const device=serial&&(await _android.devices()).find(item=>item.serial()===serial)
-if(serial)assert.ok(device,'QA emulator is not connected')
-const base=device?'https://localhost':process.env.FISHING_H5_URL||'http://127.0.0.1:5178',out=process.env.UI_OUTPUT_DIR||'artifacts/water-map-readonly'
+if(process.env.ANDROID_SERIAL)throw Error('此脚本仅检查 H5，安卓请使用 Vapor 模拟器的原生地图验收。')
+const base=process.env.FISHING_H5_URL||'http://127.0.0.1:5178',out=process.env.UI_OUTPUT_DIR||'artifacts/water-map-readonly'
 await mkdir(out,{recursive:true})
 const previewPort=process.env.FISHING_STATIC_PREVIEW_PORT
-if(previewPort)assert.ok(!device&&new URL(base).origin==='http://localhost:5178'&&/^\d+$/.test(previewPort)&&Number(previewPort)>0&&Number(previewPort)<=65535)
-const browser=!device&&await chromium.launch({channel:'chrome',headless:true,args:previewPort?[`--host-resolver-rules=MAP localhost:5178 127.0.0.1:${previewPort}`]:[],proxy:process.env.FISHING_BROWSER_PROXY?{server:process.env.FISHING_BROWSER_PROXY,bypass:'127.0.0.1,localhost'}:undefined})
-const page=device?await(await device.webView({pkg:'com.diaoyouji.fishing.mapqa'})).page():await(await browser.newContext({viewport:{width:375,height:812},hasTouch:true,locale:'zh-CN',reducedMotion:'reduce',geolocation:{longitude:114.1885,latitude:30.5128,accuracy:40}})).newPage()
+if(previewPort)assert.ok(new URL(base).origin==='http://localhost:5178'&&/^\d+$/.test(previewPort)&&Number(previewPort)>0&&Number(previewPort)<=65535)
+const browser=await chromium.launch({channel:'chrome',headless:true,args:previewPort?[`--host-resolver-rules=MAP localhost:5178 127.0.0.1:${previewPort}`]:[],proxy:process.env.FISHING_BROWSER_PROXY?{server:process.env.FISHING_BROWSER_PROXY,bypass:'127.0.0.1,localhost'}:undefined})
+const page=await(await browser.newContext({viewport:{width:375,height:812},hasTouch:true,locale:'zh-CN',reducedMotion:'reduce'})).newPage()
 const context=page.context()
-const capture=(name,fullPage=false)=>device?device.screenshot({path:`${out}/${name}.png`}):page.screenshot({path:`${out}/${name}.png`,fullPage})
+const capture=(name,fullPage=false)=>savePublicMapScreenshot(page, {path:`${out}/${name}.png`,fullPage})
 await page.addInitScript(()=>{
  let provider
  Object.defineProperty(window,'AMap',{configurable:true,get(){if(provider?.Map&&!provider.Map.__readOnlyCaptured){const Capture=new Proxy(provider.Map,{construct(Target,args){const map=Reflect.construct(Target,args);window.readOnlyMap=map;return map}});Capture.__readOnlyCaptured=true;provider.Map=Capture}return provider},set(value){provider=value}})
@@ -22,7 +20,13 @@ await page.addInitScript(()=>{
 const errors=[],writes=[],spotReads=[],failed=[]
 page.on('dialog',async dialog=>{errors.push(`Unexpected native ${dialog.type()}: ${dialog.message().slice(0,120)}`);await dialog.dismiss()})
 let renderedTiles=0
-context.on('response',response=>{const url=new URL(response.url());if(response.ok()&&((/^jsapi-data\d+\.amap\.com$/.test(url.hostname)&&url.pathname.startsWith('/tile/'))||(/^w(?:prd|ebrd)\d+\.is\.autonavi\.com$/.test(url.hostname)&&url.pathname==='/appmaptile')))renderedTiles++})
+context.on('response',response=>{
+  const url=new URL(response.url())
+  if(!response.ok() || url.protocol!=='https:' || response.request().method()==='OPTIONS')return
+  if((url.hostname==='jsapi.amap.com' && url.pathname==='/web_map/get_tile') ||
+     (/^jsapi-data\d+\.amap\.com$/.test(url.hostname) && url.pathname.startsWith('/tile/')) ||
+     (/^w(?:prd|ebrd)\d+\.is\.autonavi\.com$/.test(url.hostname) && url.pathname==='/appmaptile'))renderedTiles++
+})
 page.on('request',request=>{const path=new URL(request.url()).pathname;if(path.endsWith('fishing_map_spots'))spotReads.push(path)})
 await page.route(/\/fishing_(?:write|zones_write|moderation)(?:\?|$)/,route=>{writes.push(new URL(route.request().url()).pathname);return route.abort()})
 async function basemapColors(){
@@ -40,13 +44,10 @@ page.setDefaultTimeout(45000)
 page.on('pageerror',e=>errors.push(e.message.replace(/https?:\/\/\S+/g,'[URL]')))
 page.on('requestfailed',r=>{const u=new URL(r.url());failed.push({host:u.hostname,path:u.pathname,error:r.failure()?.errorText})})
 try{
- await page.goto(`${base}/${device?'?native-map-qa':''}#/pages/map/index`,{waitUntil:'domcontentloaded'})
- if(device)assert.equal(await page.evaluate(()=>window.Capacitor?.getPlatform()),'android')
- else{
-  await page.getByText('请先开启位置',{exact:true}).waitFor()
-  assert.equal(await page.locator('.amap-layer').count(),0)
-  await context.grantPermissions(['geolocation'],{origin:new URL(base).origin})
- }
+ await page.goto(`${base}/#/pages/map/index`,{waitUntil:'domcontentloaded'})
+ await page.getByText('请先开启位置',{exact:true}).waitFor()
+ assert.equal(await page.locator('.amap-layer').count(),0)
+ await allowDeviceLocation(context, base)
  await page.locator('input[aria-label="搜索高德地点"]').waitFor()
  await page.locator('.mobile-map__loading').waitFor({state:'hidden'})
  const settled=()=>page.waitForFunction(()=>document.querySelector('.amap-layer')||document.body.innerText.includes('地图暂时未能加载'))
@@ -59,7 +60,7 @@ try{
   if(await unavailable.isVisible()){
    await page.getByRole('button',{name:'搜索水域或地点',exact:true}).click()
    await page.getByText('搜索水域',{exact:true}).waitFor();await capture('static-fallback')
-   await writeFile(`${out}/recovery.json`,JSON.stringify({runtime:device?'Android emulator / Capacitor':'H5 Chromium',liveBasemap:false,retry:true,staticSearchOpened:true},null,2))
+   await writeFile(`${out}/recovery.json`,JSON.stringify({runtime:'H5 Chromium',liveBasemap:false,retry:true,staticSearchOpened:true},null,2))
    throw Error('Online basemap unavailable after retry; the static search recovery was verified separately')
   }
  }
@@ -70,10 +71,10 @@ try{
  let colors=0
  for(let attempt=0;attempt<16&&colors<30;attempt++){await page.waitForTimeout(1200);colors=await basemapColors()}
  assert.ok(colors>=30,`North Taizi's roads and parks must render, not just its shoreline on an empty canvas (${colors} color bands, ${renderedTiles} tile responses)`)
- const profiles=device?[['android']]:[['375',375,812,false,16],['320',320,740,false,16],['393',393,852,false,16],['440',440,956,false,16],['landscape',844,390,false,16],['wide',1280,900,false,16],['dark-large',320,812,true,32]]
+ const profiles=[['375',375,812,false,16],['320',320,740,false,16],['393',393,852,false,16],['440',440,956,false,16],['landscape',844,390,false,16],['wide',1280,900,false,16],['dark-large',320,812,true,32]]
  for(const[name,width,height,dark,scale]of profiles){
-  if(!device&&process.argv.includes('--focused')&&name!=='375')continue
-  if(!device){await page.setViewportSize({width,height});await page.emulateMedia({colorScheme:dark?'dark':'light'});await setH5TextScale(page,scale)}
+  if(process.argv.includes('--focused')&&name!=='375')continue
+  await page.setViewportSize({width,height});await page.emulateMedia({colorScheme:dark?'dark':'light'});await setH5TextScale(page,scale)
   await page.waitForTimeout(350)
   await page.waitForLoadState('networkidle',{timeout:12000}).catch(()=>{})
   await page.waitForTimeout(800)
@@ -98,8 +99,8 @@ try{
   assert.equal(await page.getByText('已定位到北太子湖',{exact:true}).count(),0)
   await capture(`map-${name}`)
  }
- if(!device){await page.setViewportSize({width:375,height:812});await page.emulateMedia({colorScheme:'light'});await setH5TextScale(page,16)}
- const formFactor=device?'android':'375'
+ await page.setViewportSize({width:375,height:812});await page.emulateMedia({colorScheme:'light'});await setH5TextScale(page,16)
+ const formFactor='375'
  const perspective=page.getByRole('button',{name:'切换三维地图',exact:true})
  const webgl=await page.evaluate(()=>window.AMap.Browser?.isWebGL!==false)
  if(!webgl){assert.equal(await perspective.count(),0);assert.equal(await page.evaluate(()=>window.readOnlyMap.getPitch()),0)}
@@ -111,12 +112,7 @@ try{
  }
  const canvas=await page.locator('.mobile-map__canvas').boundingBox()
  const beforePan=await page.evaluate(()=>window.readOnlyMap.getCenter().getLng())
- if(device){
-  const dpr=await page.evaluate(()=>devicePixelRatio)
-  const point=(x,y)=>({x:Math.round((canvas.x+x)*dpr),y:Math.round((canvas.y+y)*dpr)})
-   const start=point(85,170),end=point(160,196)
-   await device.shell(`input touchscreen swipe ${start.x} ${start.y} ${end.x} ${end.y} 280`)
- }else{await page.mouse.move(canvas.x+85,canvas.y+170);await page.mouse.down();await page.mouse.move(canvas.x+160,canvas.y+196,{steps:10});await page.mouse.up()}
+  await page.mouse.move(canvas.x+85,canvas.y+170);await page.mouse.down();await page.mouse.move(canvas.x+160,canvas.y+196,{steps:10});await page.mouse.up()
  await page.waitForFunction(before=>Math.abs(window.readOnlyMap.getCenter().getLng()-before)>0.00001,beforePan)
  const beforeZoom=await page.evaluate(()=>window.readOnlyMap.getZoom())
  const zoomOut=beforeZoom>=15
@@ -151,7 +147,7 @@ try{
  await page.waitForTimeout(350)
  await capture(`official-pipa-detail-${formFactor}`)
  await page.keyboard.press('Escape')
- const mapEvidence={runtime:device?'Android emulator / Capacitor':'H5 Chromium',location:device?'emulator geo fix':'browser test coordinates',basemapColors:colors,tileResponses:renderedTiles,perspective:webgl?'real 3D and 2D camera':'2D only; unsupported control hidden',gestures:['pan','touch pinch',...(webgl?['3D','2D']:[])],water:'北太子湖',officialBoundary:'琵琶湖'}
+ const mapEvidence={runtime:'H5 Chromium',location:'browser geolocation',basemapColors:colors,tileResponses:renderedTiles,perspective:webgl?'real 3D and 2D camera':'2D only; unsupported control hidden',gestures:['pan','touch pinch',...(webgl?['3D','2D']:[])],water:'北太子湖',officialBoundary:'琵琶湖'}
  assert.deepEqual(writes,[]);assert.deepEqual(errors,[])
  await writeFile(`${out}/map.json`,JSON.stringify(mapEvidence,null,2))
  const listRead=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/rpc/fishing_read')&&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='spots'&&response.ok())
@@ -168,16 +164,16 @@ try{
  for(const spot of items.filter(item=>item.audience==='public'&&item.status==='published')){
   const publicSpot=page.getByRole('button',{name:`查看钓位：${spot.name}`,exact:true}).first()
   if(!await publicSpot.isVisible())continue
-  await publicSpot.click();await page.waitForURL(/\/pages\/spot\/detail\?id=/)
+  await publicSpot.click();await page.waitForURL(/\/pages\/spot\/Detail\?id=/)
   await page.locator('.spot-summary').waitFor()
   assert.equal(await page.getByText('待审核',{exact:true}).count(),0)
   await capture(`live-spot-${formFactor}`,true);spotDetail='opened from public list';break
  }
  assert.equal(spotReads.length,0);assert.deepEqual(writes,[]);assert.deepEqual(errors,[])
- await writeFile(`${out}/result.json`,JSON.stringify({passed:true,...mapEvidence,spotReads,writes,errors,failed,spotDetail,scope:'real hosted reads and AMap; simulated location; guest query uses coarse coordinates'},null,2))
+ await writeFile(`${out}/result.json`,JSON.stringify({passed:true,...mapEvidence,spotReads,writes,errors,failed,spotDetail,scope:'real hosted reads and AMap; browser location; guest query uses coarse coordinates'},null,2))
  console.log('PASS real AMap gestures, official Pipa boundaries and guest list; public detail:',spotDetail)
 }catch(error){
  await capture('failed',true).catch(()=>{})
  const map=await page.evaluate(()=>({sdk:!!window.AMap,webgl:window.AMap?.Browser?.isWebGL,zoom:window.readOnlyMap?.getZoom(),pitch:window.readOnlyMap?.getPitch(),canvasOpacity:document.querySelector('.mobile-map__canvas')&&getComputedStyle(document.querySelector('.mobile-map__canvas')).opacity,visibleError:!!document.querySelector('.map-unavailable'),waterPin:!!document.querySelector('.water-map-drag-pin')})).catch(()=>null)
  await writeFile(`${out}/diagnostic.json`,JSON.stringify({map,tileResponses:renderedTiles,errors,writes,spotReads,failed,reason:String(error.message).replace(/https?:\/\/\S+/g,'[URL]').slice(0,500)},null,2));throw error
-}finally{if(device)await device.close();else await browser.close()}
+}finally{await browser.close()}

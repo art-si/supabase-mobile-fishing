@@ -29,7 +29,7 @@ await page.route('**/*', (route) => {
 try {
   await page.goto(`${base}/__heif_review__`)
   const result = await page.evaluate(async () => {
-    const { normalizeHeifImage, isHeifImage } = await import('/src/platforms/heif-image.ts')
+    const { normalizeHeifImage, isHeifImage } = await import('/src/utils/platform/media/heif-image.ts')
     const blob = await (await fetch('/__heif_fixture__')).blob()
     const limits = { maxBytes: 8 * 1024 * 1024, maxPixels: 24000000, maxEdge: 128 }
     const OriginalWorker = window.Worker

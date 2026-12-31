@@ -6,9 +6,9 @@ import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as nativeMediaFile from '../src/_mobile-core/native-media-file'
-import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
+import { applicationRoot } from '../scripts/mobile-pro.mjs'
 
-const core = resolve(resolveMobileProRoot(), 'packages/mobile-core/src/image-prepare.ts')
+const core = resolve(applicationRoot, 'src/_mobile-core/image-prepare.ts')
 const source = ts.transpileModule(readFileSync(core, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
 }).outputText

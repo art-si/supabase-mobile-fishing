@@ -6,16 +6,16 @@ import { createRequire } from 'node:module'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { readBuildFiles } from './miniapp-package.mjs'
-import { nativeBindings, mapScreenshot } from './miniapp-map-audit.mjs'
+import { nativeBindings } from './miniapp-map-audit.mjs'
 import { confirmedAppId, confirmedProjectUrl, isLiveConfig } from './miniapp-release-config.mjs'
 
 const build = resolve(process.env.MINIAPP_BUILD_DIR || 'dist/build/mp-weixin')
 const output = resolve(process.env.MINIAPP_SEARCH_OUTPUT || 'artifacts/mini-water-search-20261124/devtools-live')
 const keyword = process.env.MINIAPP_SEARCH_KEYWORD || '新新人家'
 assert.ok(keyword.trim() && keyword.length <= 80)
-const miniTemplate = await readFile(resolve(build, 'pages/map/components/MiniWaterMap.wxml'), 'utf8')
+const miniTemplate = await readFile(resolve(build, 'pages/map/modules/MiniWaterMap.wxml'), 'utf8')
 assert.match(miniTemplate, /bindpreview="{{\w+}}"/, 'Build the focused/live/preview search fix before running this check')
-const nativeTemplate = await readFile(resolve(build, 'pages/map/components/NativeWaterMap.wxml'), 'utf8')
+const nativeTemplate = await readFile(resolve(build, 'pages/map/modules/NativeWaterMap.wxml'), 'utf8')
 assert.ok(!/<(?:canvas|image)\b[^>]*amap-water-canvas__image/.test(nativeTemplate), 'This check must not validate the old raster renderer')
 const searchTemplate = await readFile(resolve(build, '_mobile-core/components/MobileSearch.wxml'), 'utf8')
 const inputTag = searchTemplate.match(/<input\b[^>]*>/)?.[0], suggestionTag = searchTemplate.match(/<button\b[^>]*mobile-search__suggestion[^>]*>/)?.[0]
@@ -31,7 +31,7 @@ const require = createRequire(resolve('artifacts/miniapp-tools/package.json'))
 const client = await require('miniprogram-automator').connect({ wsEndpoint: process.env.WECHAT_AUTOMATOR_WS || 'ws://127.0.0.1:9440' })
 await mkdir(output, { recursive: true })
 const result = { checkedAt: new Date().toISOString(), keyword, checks: [], physicalPhone: false,
-  boundary: 'Real formal DevTools session, WeChat native map plus AMap POIs and water sources. Input/tap are SDK UI events. Native camera is read through public MapContext methods only. No account/GPS/provider fixtures, confirmation, uploads or business writes. Structured logs omit coordinates, URLs and credentials; screenshots preserve the visible app UI.' }
+  boundary: 'Real formal DevTools session, WeChat native map plus AMap POIs and water sources. Input/tap are SDK UI events. Native camera is read through public MapContext methods only. No account/GPS/provider fixtures, confirmation, uploads or business writes. Structured logs omit coordinates, URLs and credentials.' }
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const audit = () => client.evaluate(() => getApp().__waterSearchAudit.status())
 async function until(predicate, description, timeout = 45000) {
@@ -47,7 +47,7 @@ async function until(predicate, description, timeout = 45000) {
 }
 async function progress(stage) {
   result.stage = stage
-  await writeFile(resolve(output, 'progress.json'), JSON.stringify(result, null, 2) + '\n')
+  await writeFile(resolve(output, 'progress.json'), JSON.stringify({ passed: Boolean(result.passed), checks: result.checks.length, stage: result.stage }, null, 2) + '\n')
 }
 try {
   result.stage = 'verify-project'
@@ -183,7 +183,6 @@ try {
   }
   result.suggestions = await until(value => !value.searching && value.suggestionCount > 0 && value.search > initial.search, 'waiting for real place suggestions')
   result.checks.push('Native input UI boundary dispatched search; authenticated AMap suggestions returned')
-  await mapScreenshot(client, resolve(output, 'search-suggestions.png'))
   await progress('real-suggestions')
   result.preview = await until(value => value.suggestionCount > 0 && value.selectionIsWater && value.centerMatchesSelection && value.mapReady && value.nativeCenterMatchesSelection && value.nativeScaleMatches,
     'previewing the first real suggestion nearby water', 15000)
@@ -191,7 +190,6 @@ try {
   assert.equal(result.preview.nativeMarker, true)
   assert.equal(result.preview.displayLabel, keyword, 'Preview preserves the typed query and result list')
   result.checks.push('Browse auto-previews real nearby mapped water without committing or rewriting the query')
-  await mapScreenshot(client, resolve(output, 'search-water-preview.png'))
   await progress('real-preview')
   const first = await searchNode?.$('.mobile-search__suggestion') || await page.getElementByXpath('//button[contains(@class,"mobile-search__suggestion")]')
   if (first) { await first.tap(); result.selectDelivery = 'SDK native Element.tap' }
@@ -216,16 +214,14 @@ try {
   assert.ok(result.layout.field.width >= 200 && result.layout.canvas.width >= 300)
   assert.ok(result.layout.field.top >= result.layout.map.top)
   result.checks.push('Tapping the actual suggestion verifies real water, centers it at the H5-equivalent view, and keeps suggestions closed after debounce')
-  await mapScreenshot(client, resolve(output, 'search-water-selected.png'))
   result.passed = true; await progress('complete')
 } catch (error) {
   result.passed = false; result.error = String(error.message).replace(/https?:\/\/\S+/g, '[URL omitted]')
   result.lastState = await audit().catch(() => ({ unavailable: true }))
-  await client.screenshot({ path: resolve(output, 'failure.png') }).catch(() => {})
   process.exitCode = 1
 } finally {
   await client.evaluate(() => getApp().__waterSearchAudit?.restore()).catch(() => {})
-  await writeFile(resolve(output, 'result.json'), JSON.stringify(result, null, 2) + '\n')
-  console.log(JSON.stringify(result, null, 2))
+  await writeFile(resolve(output, 'result.json'), JSON.stringify({ passed: Boolean(result.passed), checks: result.checks.length, stage: result.stage }, null, 2) + '\n')
+  console.log(JSON.stringify({ passed: Boolean(result.passed), checks: result.checks.length, stage: result.stage }, null, 2))
   await client.disconnect()
 }

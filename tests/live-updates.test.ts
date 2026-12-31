@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createLiveUpdates } from '../src/domain/live-updates'
+import { createLiveUpdates } from '../src/utils/content/live-updates'
 
 const wait = () => new Promise((resolve) => setTimeout(resolve, 160))
 test('one account-scoped connection, coalescing, visibility, unsubscribe and late-event isolation', async () => {

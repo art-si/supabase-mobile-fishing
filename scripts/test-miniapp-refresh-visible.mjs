@@ -16,13 +16,13 @@ async function indicator() {
     let shell, contentReady = false
     function walk(vm) {
       if (!vm) return
-      if ((vm.$options?.__name || vm.$options?.name) === 'FishingShell') shell = vm
-      if (['FeedView', 'SpotsView'].includes(vm.$options?.__name || vm.$options?.name)) contentReady = true
+      if ((vm.$options?.name || vm.$options?.__name) === 'FishingShell') shell = vm
+      if (['FeedView', 'SpotsView'].includes(vm.$options?.name || vm.$options?.__name)) contentReady = true
       vm.$children?.forEach(walk)
     }
     walk(page?.$vm)
     if (!shell) return { visible: false, route: page?.route, shell: false }
-    const key = require('composables/list-refresh-state.js').listRefreshingKey
+    const key = require('composables/lists/list-refresh-state.js').listRefreshingKey
     const refreshing = !!page.$vm.$.provides[key]?.value
     return new Promise(resolve => wx.createSelectorQuery()
       .select('>>> .fishing-refresh-indicator').boundingClientRect()
@@ -51,13 +51,12 @@ try {
     }
     await started
     assert.ok(state.visible, tab + ': indicator must be visible during real refresh: ' + JSON.stringify(state))
-    await client.screenshot({ path: resolve(output, tab + '-refreshing.png') })
     for (let n = 0; n < 50 && state.visible; n++) { await pause(150); state = await indicator() }
     assert.equal(state.visible, false, tab + ': indicator disappears after completion')
     result.lists.push({ tab, spinnerObserved: true, completed: true })
   }
   result.passed = true
-} catch (error) { result.passed = false; result.error = error.message; process.exitCode = 1 }
+} catch (error) { result.passed = false; result.error = true; process.exitCode = 1 }
 finally {
   await writeFile(resolve(output, 'result.json'), JSON.stringify(result, null, 2))
   console.log(JSON.stringify(result))

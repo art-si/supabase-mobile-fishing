@@ -1,4 +1,9 @@
 {
+  "androidDebug": {
+    "bundle": "com.diaoyouji.fishing",
+    "icon": "src/static/brand/app-mark.png",
+    "location": true
+  },
   "nativeGlass": true,
   "nativePanelClass": "panel",
   "nativeTypography": "noto-sc",
@@ -6,23 +11,32 @@
   "harmonySystemText": true,
   "harmonyServices": true,
   "nativeLinks": true,
-  "nativeMap": { "app-harmony": "amap" },
+  "nativeMap": { "app-android": "amap", "app-harmony": "amap" },
   "manifest": {
+    "uni-app-x": {
+      "vapor": true
+    },
     "app": { "defaultAppTheme": "auto" },
     "app-android": {
       "distribute": {
+        "icons": {
+          "hdpi": "assets/packaging/android/res/mipmap-hdpi/ic_launcher.png",
+          "xhdpi": "assets/packaging/android/res/mipmap-xhdpi/ic_launcher.png",
+          "xxhdpi": "assets/packaging/android/res/mipmap-xxhdpi/ic_launcher.png",
+          "xxxhdpi": "assets/packaging/android/res/mipmap-xxxhdpi/ic_launcher.png"
+        },
         "modules": {
           "uni-location": {
             "system": {}
-          },
-          "uni-map": {
-            "tencent": {}
           }
         }
       }
     },
     "app-ios": {
       "distribute": {
+        "icons": {
+          "appstore": "assets/packaging/ios/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png"
+        },
         "modules": {
           "uni-location": {
             "system": {}
@@ -55,7 +69,7 @@
     "supabase/functions/_shared"
   ],
   "nativeCredentials": {
-    "module": "services/native-credentials.ts",
+    "module": "utils/auth/native-credentials.ts",
     "implementation": "x/native-credentials.ts"
   }
 }

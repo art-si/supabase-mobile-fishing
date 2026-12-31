@@ -35,15 +35,15 @@ function harness(options: {
   let captures = 0, waits = 0, browserCaptures = 0
   const lookups: unknown[][] = [], imports: string[] = []
   const modules: Record<string, unknown> = {
-    '@/domain/rules': { validCoordinates: (lng: number, lat: number) => Number.isFinite(lng) && Math.abs(lng) <= 180 && Number.isFinite(lat) && Math.abs(lat) <= 90 },
-    '@/domain/regions': { districtOptions: [{ id: '420114', name: '蔡甸区', city: '武汉市' }] },
-    '@/services/amap': { lookupMapRegion: async (...args: unknown[]) => { lookups.push(args); return options.region ? options.region() : address } },
-    '@/services/entry-location': { entryPosition: entry, waitForEntryLocation: async () => { waits++; await options.wait?.(entry) } },
-    './entry-location': { captureEntryLocation: async () => { captures++; return options.capture ? options.capture() : point } },
-    './amap': { locate: async () => { browserCaptures++; return { point: [point.longitude, point.latitude] } }, loadAmap: async () => { throw new Error('isolated SDK failure') }, timed: (pending: Promise<unknown>) => pending }
+    '@/utils/shared/rules': { validCoordinates: (lng: number, lat: number) => Number.isFinite(lng) && Math.abs(lng) <= 180 && Number.isFinite(lat) && Math.abs(lat) <= 90 },
+    '@/utils/map/regions/regions': { districtOptions: [{ id: '420114', name: '蔡甸区', city: '武汉市' }] },
+    '@/api/map/amap': { lookupMapRegion: async (...args: unknown[]) => { lookups.push(args); return options.region ? options.region() : address } },
+    '@/stores/entry/entry-location': { entryPosition: entry, waitForEntryLocation: async () => { waits++; await options.wait?.(entry) } },
+    '../map/entry-location': { captureEntryLocation: async () => { captures++; return options.capture ? options.capture() : point } },
+    '../map/amap': { locate: async () => { browserCaptures++; return { point: [point.longitude, point.latitude] } }, loadAmap: async () => { throw new Error('isolated SDK failure') }, timed: (pending: Promise<unknown>) => pending }
   }
   const api: Record<string, any> = {}
-  const source = platformSource(readFileSync(new URL('../src/platforms/report-location.ts', import.meta.url), 'utf8'), options.platform || 'MP-WEIXIN')
+  const source = platformSource(readFileSync(new URL('../src/utils/platform/reports/report-location.ts', import.meta.url), 'utf8'), options.platform || 'MP-WEIXIN')
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
     exports: api, require: (id: string) => { imports.push(id); assert.ok(id in modules, id); return modules[id] }
   })
@@ -57,20 +57,20 @@ test('WeChat reporting is supported and resolves the authorized entry fix withou
   assert.deepEqual({ ...result }, { ...point, province: address.province, city: address.city, district: address.district, areaCode: '027', location_label: '' })
   assert.deepEqual(state.lookups, [[114.3, 30.5]])
   assert.deepEqual(state.calls(), { captures: 0, waits: 0, browserCaptures: 0 })
-  assert.equal(state.imports.includes('./amap'), false)
+  assert.equal(state.imports.includes('../map/amap'), false)
 })
 
 test('Harmony loads the district catalog only for incomplete location metadata', async () => {
   const state = harness({ platform: 'APP-HARMONY' })
-  assert.equal(state.imports.includes('@/domain/regions'), false)
+  assert.equal(state.imports.includes('@/utils/map/regions/regions'), false)
   assert.equal((await state.api.locateReport()).city, '武汉市')
-  assert.equal(state.imports.includes('@/domain/regions'), false)
+  assert.equal(state.imports.includes('@/utils/map/regions/regions'), false)
   const fallback = harness({ platform: 'APP-HARMONY', region: async () => ({ ...address, city: '', district: '' }) })
-  assert.equal(fallback.imports.includes('@/domain/regions'), false)
+  assert.equal(fallback.imports.includes('@/utils/map/regions/regions'), false)
   const resolved = await fallback.api.locateReport()
   assert.equal(resolved.city, '武汉市')
   assert.equal(resolved.district, '蔡甸区')
-  assert.equal(fallback.imports.includes('@/domain/regions'), true)
+  assert.equal(fallback.imports.includes('@/utils/map/regions/regions'), true)
 })
 
 test('without an entry fix the real WeChat location adapter remains the fallback', async () => {
@@ -99,7 +99,8 @@ test('H5 retains its browser location path and unsupported platforms do not requ
   assert.equal(h5.api.canLocateReport, true)
   assert.equal((await h5.api.locateReport()).city, '武汉市')
   assert.deepEqual(h5.calls(), { captures: 0, waits: 0, browserCaptures: 1 })
-  assert.equal(h5.imports.includes('@/services/entry-location'), false)
+  assert.equal(h5.imports.includes('../map/amap'), true)
+  assert.equal(h5.imports.includes('@/stores/entry/entry-location'), false)
   const state = harness({ platform: 'APP-PLUS' })
   assert.equal(state.api.canLocateReport, false)
   await assert.rejects(state.api.locateReport(), { message: '当前环境可手动选择地区和地点。' })

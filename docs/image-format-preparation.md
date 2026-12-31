@@ -1,6 +1,8 @@
 # Image formats and local preparation
 
-The shared implementation belongs to Pro `packages/mobile-core/src/image-prepare.ts`, `media-choose.ts`, and the avatar editor/cropper. Fishing injects its lazy HEIC/HEIF decoder through `normalizeUnsupportedImage`; the shared package does not depend on the HEIF library.
+Current checks are listed in the [README](../README.md#构建与验证). Names of retired isolated test scripts below identify historical results.
+
+The shared implementation belongs to Pro `packages/mobile-core/src/utils/media/image-prepare.ts`, `media-choose.ts`, and the avatar editor/cropper. Fishing injects its lazy HEIC/HEIF decoder through `normalizeUnsupportedImage`; the shared package does not depend on the HEIF library.
 
 H5 accepts JPEG, PNG, WebP, GIF, BMP and AVIF. It inspects signatures and dimensions before decoding, checks decoded dimensions again, and exports the added formats as an actual white-backed JPEG even when the original is smaller than 2048 px. The existing small JPEG/PNG path and EXIF orientation behavior remain intact. Byte limits and the 24 MP limit remain enforced; server sanitization is still required.
 

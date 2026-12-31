@@ -18,7 +18,7 @@ export async function openWechatComments(client, mode = 'read') {
         function find(vm, name) {
           if (!vm || seen.has(vm)) return
           seen.add(vm)
-          if (vm.$options?.__name === name) return vm
+          if ((vm.$options?.name || vm.$options?.__name) === name) return vm
           for (const child of vm.$children || []) {
             const match = find(child, name)
             if (match) return match

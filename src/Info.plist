@@ -2,6 +2,23 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleIdentifier</key>
+  <string>com.diaoyouji.fishing</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>zh_CN</string>
+  <key>UISupportedInterfaceOrientations~iphone</key>
+  <array>
+    <string>UIInterfaceOrientationPortrait</string>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+  </array>
+  <key>UISupportedInterfaceOrientations~ipad</key>
+  <array>
+    <string>UIInterfaceOrientationPortrait</string>
+    <string>UIInterfaceOrientationPortraitUpsideDown</string>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+  </array>
   <key>NSCameraUsageDescription</key>
   <string>仅在你点击拍照，为渔获或钓位拍摄照片时使用相机。</string>
   <key>NSPhotoLibraryUsageDescription</key>
@@ -12,5 +29,10 @@
   <string>使用钓友集时获取位置，用于识别所在城市和显示附近的钓位、水域及距离。</string>
   <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
   <string>使用钓友集时获取位置，用于识别所在城市和显示附近的钓位、水域及距离。</string>
+  <key>NSLocationTemporaryUsageDescriptionDictionary</key>
+  <dict>
+    <key>PurposeKey</key>
+    <string>点选当前位置时使用精确坐标标记钓位，并计算与附近水域的距离。</string>
+  </dict>
 </dict>
 </plist>

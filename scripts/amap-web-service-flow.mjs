@@ -17,7 +17,7 @@ export async function amapWebServiceFlow({ page, project, button, field, go, sho
     }, null, { timeout: 30000 })
   }
   setPhase('amap-live-search')
-  await go(page, '/pages/map/search')
+  await go(page, '/pages/map/Search')
   const searched = responseFor('search')
   await field(page, '搜索高德地点').fill('苏州金鸡湖')
   const searchResponse = await searched

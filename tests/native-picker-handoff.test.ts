@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm'
 import { parse, compileScript } from '@vue/compiler-sfc'
 import * as Vue from 'vue'
 import ts from 'typescript'
-import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
+import { applicationRoot } from '../scripts/mobile-pro.mjs'
 
 function nativeSource(source: string) {
   const enabled = [true]
@@ -20,9 +20,9 @@ function nativeSource(source: string) {
 }
 function runtime() {
   const modules = new Map<string, any>(), native: any[] = [], uploads: any[] = [], hideListeners = new Set<() => void>()
-  let page: any = { route: 'pages/post/compose' }
+  let page: any = { route: 'pages/post/Compose' }
   const uni = { chooseMedia: (options: any) => native.push(options), onAppHide: (fn: () => void) => hideListeners.add(fn), offAppHide: (fn: () => void) => hideListeners.delete(fn) }
-  const root = resolve(resolveMobileProRoot(), 'packages/mobile-core/src')
+  const root = resolve(applicationRoot, 'src/_mobile-core')
   function load(specifier: string): any {
     const name = specifier.replace(/\.ts$/, '')
     if (modules.has(name)) return modules.get(name)

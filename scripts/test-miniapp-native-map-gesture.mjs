@@ -5,11 +5,11 @@ import { createRequire } from 'node:module'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { confirmedAppId, confirmedProjectUrl } from './miniapp-release-config.mjs'
-import { nativeBindings, mapScreenshot } from './miniapp-map-audit.mjs'
+import { nativeBindings } from './miniapp-map-audit.mjs'
 
 const build = resolve(process.env.MINIAPP_BUILD_DIR || 'dist/build/mp-weixin')
 const output = resolve(process.env.MINIAPP_GESTURE_OUTPUT || 'artifacts/mini-native-map-20261124/gesture-live')
-const template = await readFile(resolve(build, 'pages/map/components/NativeWaterMap.wxml'), 'utf8')
+const template = await readFile(resolve(build, 'pages/map/modules/NativeWaterMap.wxml'), 'utf8')
 const bindings = nativeBindings(template)
 const require = createRequire(resolve('artifacts/miniapp-tools/package.json'))
 async function bounded(promise, label, milliseconds = 15000) {
@@ -145,7 +145,6 @@ try {
   result.initial = await until(value => value.available && value.nativeReady && value.selectedWater && !value.pendingOperation && value.parentCenterMatches && value.parentScaleMatches,
     'waiting for automatic real nearby-water selection')
   assert.equal(result.initial.staticPreviews, 0)
-  await mapScreenshot(client, resolve(output, 'selected-before-gestures.png'))
   const page = await client.currentPage()
   const surface = await page.getElementByXpath('//map[contains(@class,"native-water-map__surface")]')
   if (!surface) {
@@ -189,7 +188,7 @@ try {
       assert.equal(settled.parentCenterMatches, true); assert.equal(settled.selectedCleared, true)
       assert.ok(settled.cumulative.x > previous + 20, 'no late selection or prop feedback may reset the camera')
       result.drags.push({ index: index + 1, requestedCssTravel: travel, after: movement, settled })
-      await writeFile(resolve(output, 'progress.json'), JSON.stringify(result, null, 2) + '\n')
+      await writeFile(resolve(output, 'progress.json'), JSON.stringify({ passed: result.passed, exercised: result.exercised, drags: result.drags.length }, null, 2) + '\n')
     }
     const rect = await client.evaluate(() => getApp().__nativeGestureAudit.begin()), before = await status()
     const midpoint = rect.left + rect.width / 2, y = rect.top + rect.height * .45
@@ -206,7 +205,6 @@ try {
   result.final = await status()
   requireObservation(result.final)
   assert.equal(result.final.staticPreviews, 0); assert.equal(result.final.blockedWrites, 0)
-  await mapScreenshot(client, resolve(output, 'after-gesture-probe.png'))
   if (!result.exercised) result.manualPhoneCheck = 'On the new formal preview, wait for nearby water, drag across the map five times rapidly, then pause. Every gesture must move immediately, selection must clear on the first drag, and the map must not return to the old selected point. This script has not performed that physical-phone check.'
   result.nativeReadChecksPassed = true
   result.outcome = result.exercised ? 'passed' : 'inconclusive'
@@ -217,13 +215,12 @@ try {
   result.outcome = inconclusive ? 'inconclusive' : 'failed'
   result.error = String(error.message).replace(/https?:\/\/\S+/g, '[URL omitted]')
   result.lastState = await status().catch(() => ({ unavailable: true }))
-  await client.screenshot({ path: resolve(output, 'failure.png') }).catch(() => {})
   process.exitCode = inconclusive ? 2 : 1
 } finally {
   result.observerRemovalConfirmed = await client.evaluate(() => { getApp().__nativeGestureAudit?.restore(); return true }).catch(() => false)
   result.sdkDisconnected = await client.disconnect().then(() => true, () => false)
   if (!result.observerRemovalConfirmed) result.cleanupNote = 'SDK did not confirm observer removal; the audit guard expires automatically within three minutes and never changes or mocks a wx method'
-  await writeFile(resolve(output, 'result.json'), JSON.stringify(result, null, 2) + '\n')
-  console.log(JSON.stringify(result, null, 2))
+  await writeFile(resolve(output, 'result.json'), JSON.stringify({ passed: result.passed, exercised: result.exercised, drags: result.drags.length }, null, 2) + '\n')
+  console.log(JSON.stringify({ passed: result.passed, exercised: result.exercised, drags: result.drags.length }, null, 2))
   if (!result.sdkDisconnected) process.exit(2)
 }

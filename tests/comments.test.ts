@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { commentAttempt, commentReceipt, commentThreads, mergeComments } from '../src/domain/comments'
-import { isPublished, postReviewLabel } from '../src/domain/moderation'
-import type { Comment } from '../src/domain/models'
+import { commentAttempt, commentReceipt, commentThreads, mergeComments } from '../src/utils/content/comments'
+import { isPublished, postReviewLabel } from '../src/utils/content/moderation'
+import type { Comment } from '../src/utils/shared/models'
 
 test('only published comments and legacy visible discussions accept replies', () => {
   assert.equal(isPublished('published'), true)

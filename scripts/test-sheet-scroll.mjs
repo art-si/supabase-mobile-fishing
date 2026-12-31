@@ -1,60 +1,24 @@
 // Exercise the shared sheet through the spot form, with desktop-style scrollbars enabled.
 import assert from 'node:assert/strict'
 import { openInteractionSheet } from './interaction-sheet-contract.mjs'
-import { mkdir } from 'node:fs/promises'
+import { existingDetailRoute, loginLocalH5 } from './ui-contract-target.mjs'
 import { chromium } from 'playwright'
 import { setH5TextScale } from './h5-text-scale.mjs'
 
 const base = process.env.FISHING_H5_URL || 'http://127.0.0.1:5178'
 assert.ok(['127.0.0.1', 'localhost', 'fishing.workspace.localhost'].includes(new URL(base).hostname))
-const output = process.env.UI_OUTPUT_DIR || 'artifacts/sheet-scroll'
-await mkdir(output, { recursive: true })
 const browser = await chromium.launch({
   channel: 'chrome', ignoreDefaultArgs: ['--hide-scrollbars'], args: ['--disable-features=OverlayScrollbar']
 })
 const context = await browser.newContext({
   serviceWorkers: 'block',
-  viewport: { width: 375, height: 812 }, locale: 'zh-CN', permissions: ['geolocation'],
-  geolocation: { longitude: 114.1859, latitude: 30.5189, accuracy: 12 }
-})
-const owner = '11111111-1111-4111-8111-111111111111'
-const spot = { id: '22222222-2222-4222-8222-222222222222', name: '弹层验收钓位', city: '武汉市',
-  status: 'published', audience: 'public', precision: 'hidden', water_type: '自然水域', author: { id: owner, nickname: '钓友' } }
-const likes = Array.from({ length: 26 }, (_, i) => ({
-  id: '33333333-3333-4333-8333-' + String(i + 1).padStart(12, '0'), nickname: '点赞钓友' + (i + 1)
-}))
-await context.addInitScript(owner => {
-  localStorage.setItem('dyj.auth.v1', JSON.stringify({ type: 'object', data: {
-    access_token: 'isolated-scroll-test', refresh_token: 'fixture', expires_at: Date.now() / 1000 + 3600, user: { id: owner }
-  } }))
-}, owner)
-await context.routeWebSocket(/.*/, socket => socket.close())
-await context.route('**/*', route => {
-  const url = new URL(route.request().url()), path = url.pathname
-  if (!url.protocol.startsWith('http') || (url.origin === new URL(base).origin &&
-    ['GET', 'HEAD'].includes(route.request().method()))) return route.continue()
-  if (url.origin !== 'https://jupuypvmgjpnpntfetqv.supabase.co') return route.abort()
-  if (route.request().method() === 'POST') {
-    const { action, payload } = route.request().postDataJSON() || {}
-    if (path.endsWith('/fishing_comment_access')) return route.fulfill({
-      json: { enabled: true, read: true, write: true, reply: true }
-    })
-    if (path.endsWith('/fishing_read') && action === 'spot') return route.fulfill({ json: spot })
-    if (path.endsWith('/fishing_read') && action === 'discussion_likes') {
-      return route.fulfill({ json: payload.cursor ? { items: likes.slice(18), next: null } : { items: likes.slice(0, 18), next: likes[17].id } })
-    }
-    if (path.endsWith('/fishing_spot_community')) {
-      const summary = { target: 'spot:' + spot.id, comments: 0, likes: likes.length, liked: false, saved: false, status: '' }
-      if (action === 'comments') return route.fulfill({ json: { summary, items: [], next: null } })
-      return route.fulfill({ json: [summary] })
-    }
-  }
-  return route.fulfill({ json: path === '/auth/v1/user' ? { id: owner } : { items: [] } })
+  viewport: { width: 375, height: 812 }, locale: 'zh-CN'
 })
 const page = await context.newPage()
 page.setDefaultTimeout(15000)
 try {
-  await page.goto(base + '/#/pages/spot/create')
+  await loginLocalH5(page, base)
+  await page.goto(base + '/#/pages/spot/Create')
   const trigger = page.locator('#water-type')
   const sheet = page.getByRole('dialog', { name: '水域类型', exact: true })
   for (const [label, width, height, dark, textSize] of [
@@ -85,7 +49,7 @@ try {
     await sheet.waitFor()
     await sheet.getByText('水库', { exact: true }).waitFor()
     await page.waitForTimeout(340)
-    await page.screenshot({ path: output + '/' + label + '.png' })
+
     await page.keyboard.press('Escape')
     await sheet.waitFor({ state: 'hidden' })
     await page.waitForTimeout(250)
@@ -103,14 +67,14 @@ try {
   await page.setViewportSize({ width: 375, height: 740 })
   await setH5TextScale(page, 16)
   await page.emulateMedia({ colorScheme: 'light' })
-  await page.goto(base + '/#/pages/spot/detail?id=' + spot.id)
+  await page.goto(base + '/#' + existingDetailRoute('spot'))
   const { sheet: discussion, dismiss, enabled, footer } = await openInteractionSheet(page)
   assert.equal(enabled, true)
   const likesTab = discussion.getByRole('button', { name: /^点赞/ })
   await likesTab.focus()
   await likesTab.press('Enter')
   const scroller = discussion.locator('.mobile-sheet__body .uni-scroll-view-scrollbar-hidden')
-  await discussion.getByRole('button', { name: '查看点赞钓友18的主页', exact: true }).waitFor({ state: 'attached' })
+  await discussion.getByRole('button', { name: /^查看.+的主页$/ }).first().waitFor({ state: 'attached' })
   await likesTab.and(page.locator(':focus')).waitFor()
   await footer.waitFor({ state: 'hidden' })
   await page.waitForTimeout(350)
@@ -119,7 +83,7 @@ try {
   await page.mouse.wheel(0, 480)
   await page.waitForFunction(() => [...document.querySelectorAll('.mobile-sheet__body .uni-scroll-view')].some(el => el.scrollTop > 200))
   assert.ok(await scroller.evaluate(el => el.scrollTop > 200))
-  await page.screenshot({ path: output + '/likes-tab.png' })
+
   const commentsTab = discussion.getByRole('button', { name: /^评论/ })
   await commentsTab.press('Enter')
   await footer.waitFor()
@@ -128,9 +92,6 @@ try {
   await dismiss()
   await page.waitForFunction(() => document.body.style.overflow !== 'hidden' && document.body.style.paddingInlineEnd === '')
   console.log('PASS the long likes list scrolls and switching tabs retains focus and the page lock')
-} catch (error) {
-  await page.screenshot({ path: output + '/failure.png' }).catch(() => {})
-  throw error
 } finally {
   await browser.close()
 }

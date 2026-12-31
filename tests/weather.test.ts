@@ -10,7 +10,7 @@ import {
   weatherIsStale,
   weatherTimeLabel,
   WEATHER_STALE_MS
-} from '../src/domain/weather'
+} from '../src/utils/map/weather'
 
 const now = Date.parse('2026-11-20T00:30:00.000Z')
 const live = {

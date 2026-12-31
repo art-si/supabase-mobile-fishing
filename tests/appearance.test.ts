@@ -6,7 +6,7 @@ import {
   fishingPalette,
   fishingThemeVars,
   validSkin
-} from '../src/domain/appearance'
+} from '../src/utils/account/appearance'
 
 function luminance(hex: string) {
   const rgb = hex
@@ -59,6 +59,24 @@ test('unknown or corrupt persisted skin safely falls back to lake', () => {
   assert.equal(validSkin('ocean'), 'ocean')
 })
 
+test('Harmony document pages reserve gesture space without stacking it on other scroll owners', () => {
+  const shell = readFileSync(new URL('../src/components/layout/FishingShell/index.vue', import.meta.url), 'utf8')
+  const login = readFileSync(new URL('../src/pages/login/index.vue', import.meta.url), 'utf8')
+  const rule = shell.match(/\/\/ #ifdef APP-HARMONY\b((?:(?!\/\/ #endif)[\s\S])*?style\.paddingBottom\s*=[^\n]+)/)?.[1]
+  assert.ok(rule)
+  for (const flag of ['tabbed', 'edgeToBottom', 'scrollBodyId', 'ownsBottomInset']) {
+    assert.ok(rule.includes('!props.' + flag), flag)
+  }
+  assert.match(rule, /--mobile-safe-bottom/)
+  assert.match(rule, /Math\.max\(24, safeBottom\)/)
+  assert.match(login, /<FishingShell\b[^>]*\bowns-bottom-inset\b/)
+})
+
+test('profile recovery offers the general login action', () => {
+  const profile = readFileSync(new URL('../src/pages/mine/Profile.vue', import.meta.url), 'utf8')
+  assert.match(profile, /@click="auth\.requireLogin\(\)">登录<\/MobileAction>/)
+})
+
 test('system chrome starts on the same lake canvas as the page', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
   const windows = JSON.parse(read('../src/pages.json')).globalStyle
@@ -68,10 +86,11 @@ test('system chrome starts on the same lake canvas as the page', () => {
     assert.equal(theme[scheme][windows.navigationBarTextStyle.slice(1)], scheme === 'dark' ? 'white' : 'black')
     assert.equal(theme[scheme][windows.backgroundTextStyle.slice(1)], scheme === 'dark' ? 'light' : 'dark')
   }
-  for (const [mode, suffix] of [['light', ''], ['dark', '-night']] as const) {
-    const android = read('../android/app/src/main/res/values' + suffix + '/fishing_canvas.xml')
-    assert.ok(android.includes(theme[mode].canvas))
-    assert.ok(read('../src/brand/h5-boot.css').includes('--mist: ' + theme[mode].canvas))
-  }
+  const vapor = JSON.parse(read('../mobile-x.json'))
+  assert.equal(vapor.manifest['uni-app-x'].vapor, true)
+  assert.equal(vapor.manifest.app.defaultAppTheme, 'auto')
+  for (const target of ['app-android', 'app-harmony']) assert.ok(vapor.platforms.includes(target))
+  const boot = read('../src/styles/h5-boot.css')
+  for (const mode of ['light', 'dark']) assert.ok(boot.includes('--mist: ' + theme[mode].canvas))
   assert.equal(read('../index.html').match(/name="theme-color" content="([^"]+)"/)?.[1], theme.light.canvas)
 })

@@ -13,8 +13,8 @@ export async function packageRoutesContract({ page, go, overflow, pass, screensh
   assert.ok(!systemStack.includes('TMS Sans SC'))
   const samples = new Set([
     'pages/home/index',
-    'pages/map/search',
-    'pages/post/compose',
+    'pages/map/Search',
+    'pages/post/Compose',
     'pages/notifications/index',
     'pages/settings/index'
   ])
@@ -34,9 +34,9 @@ export async function packageRoutesContract({ page, go, overflow, pass, screensh
     await page.reload()
     const expected =
       {
-        'pages/map/bridge': 'pages/map/index',
-        'pages/spot/discover': 'pages/home/index',
-        'pages/water-report/history': 'pages/water-report/index'
+        'pages/map/Bridge': 'pages/map/index',
+        'pages/spot/Discover': 'pages/home/index',
+        'pages/water-report/History': 'pages/water-report/index'
       }[route] || route
     await page.waitForFunction((path) => {
       const pages = [...document.querySelectorAll('uni-page')]
@@ -60,7 +60,7 @@ export async function packageRoutesContract({ page, go, overflow, pass, screensh
     await page.emulateMedia({ colorScheme: 'dark' })
     await setH5TextScale(page, 24)
     await overflow(`package route ${route} system font dark 320 large text`)
-    if (expected === 'pages/map/search') await singleLineTitle('地点搜索')
+    if (expected === 'pages/map/Search') await singleLineTitle('地点搜索')
     if (samples.has(route))
       await screenshot(`system-font-${route.replaceAll('/', '-')}-dark-320.png`)
     assert.equal(
@@ -71,7 +71,7 @@ export async function packageRoutesContract({ page, go, overflow, pass, screensh
   pass(
     `all ${routes.length} original page URLs boot with route-level splitting; bridge opens the interactive map`
   )
-  await go('/pages/map/search?pick=1&requestId=package-routing-only')
+  await go('/pages/map/Search?pick=1&requestId=package-routing-only')
   await page.reload()
   await page.addStyleTag({
     content: `:root,page,uni-page-body,.wd-root-portal{--tms-font-family:${systemStack}!important}`

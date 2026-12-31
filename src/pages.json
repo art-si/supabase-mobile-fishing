@@ -7,55 +7,55 @@
     { "path": "pages/home/index", "style": { "enablePullDownRefresh": true } },
     { "path": "pages/login/index" },
     { "path": "pages/settings/index" },
-    { "path": "pages/settings/appearance" },
-    { "path": "pages/settings/legal" }
+    { "path": "pages/settings/Appearance" },
+    { "path": "pages/settings/Legal" }
   ],
   "subPackages": [
     {
       "root": "pages/account",
       "pages": [
-        { "path": "security" }, { "path": "email" }, { "path": "connections" },
-        { "path": "password" }, { "path": "phone" }
+        { "path": "Security" }, { "path": "Email" }, { "path": "Connections" },
+        { "path": "Password" }, { "path": "Phone" }
       ]
     },
     { "root": "pages/contact", "pages": [{ "path": "index" }] },
     {
       "root": "pages/post",
-      "pages": [{ "path": "detail", "style": { "enablePullDownRefresh": true } }, { "path": "compose" }]
+      "pages": [{ "path": "Detail", "style": { "enablePullDownRefresh": true } }, { "path": "Compose" }]
     },
     {
       "root": "pages/spot",
-      "pages": [{ "path": "detail", "style": { "enablePullDownRefresh": true } }, { "path": "create" }, { "path": "discover" }]
+      "pages": [{ "path": "Detail", "style": { "enablePullDownRefresh": true } }, { "path": "Create" }, { "path": "Discover" }]
     },
     {
       "root": "pages/map",
       "pages": [
         { "path": "index", "style": { "disableScroll": true } },
-        { "path": "search", "style": { "enablePullDownRefresh": true } },
-        { "path": "marks", "style": { "enablePullDownRefresh": true } },
-        { "path": "bridge" }
+        { "path": "Search", "style": { "enablePullDownRefresh": true } },
+        { "path": "Marks", "style": { "enablePullDownRefresh": true } },
+        { "path": "Bridge" }
       ]
     },
     { "root": "pages/notifications", "pages": [{ "path": "index", "style": { "enablePullDownRefresh": true } }] },
     {
       "root": "pages/people",
-      "pages": [{ "path": "detail", "style": { "enablePullDownRefresh": true } }]
+      "pages": [{ "path": "Detail", "style": { "enablePullDownRefresh": true } }]
     },
     {
       "root": "pages/mine",
-      "pages": [{ "path": "library", "style": { "enablePullDownRefresh": true } }, { "path": "profile" }]
+      "pages": [{ "path": "Library", "style": { "enablePullDownRefresh": true } }, { "path": "Profile" }]
     },
     {
       "root": "pages/moderation",
-      "pages": [{ "path": "index", "style": { "enablePullDownRefresh": true } }, { "path": "detail" }]
+      "pages": [{ "path": "index", "style": { "enablePullDownRefresh": true } }, { "path": "Detail" }]
     },
     {
       "root": "pages/content-report",
-      "pages": [{ "path": "index", "style": { "enablePullDownRefresh": true } }, { "path": "detail" }]
+      "pages": [{ "path": "index", "style": { "enablePullDownRefresh": true } }, { "path": "Detail" }]
     },
     {
       "root": "pages/water-report",
-      "pages": [{ "path": "index", "style": { "enablePullDownRefresh": true } }, { "path": "history" }]
+      "pages": [{ "path": "index", "style": { "enablePullDownRefresh": true } }, { "path": "History" }]
     }
   ],
   "preloadRule": {

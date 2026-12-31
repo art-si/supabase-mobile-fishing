@@ -1,6 +1,6 @@
 # 钓友集
 
-面向钓鱼人的社区与出钓记录应用，目标同时支持 H5、微信小程序、Android 和 iOS。采用 Uni-app + Vue 3 + TypeScript + Pinia，直接复用 Pro 的 mobile-core；App 沿用 Capacitor。
+面向钓鱼人的社区与出钓记录应用，目标支持 H5、微信小程序、Android、鸿蒙和 iOS。采用 Uni-app + Vue 3 + TypeScript + Pinia，直接复用 Pro 的 mobile-core。Android、鸿蒙和 iOS 均使用 uni-app x Vapor。
 
 **当前是可运行的开发预览，不是已经上线的三端成品。** 线上服务和平台验收尚未完成。
 
@@ -25,45 +25,45 @@ pnpm dev:h5
 
 ## 构建与验证
 
+Android 导出统一经 `pnpm build:x:app-android` 执行。独立安装锁定的 Pro `ad93656b` 只会复制高德插件，缺少 Android Key 注入能力，脚本会在编译前停止。联调时将 `MOBILE_PRO_ROOT` 指向已支持 Android 高德 Key 注入和构建回执的 Pro 主仓。在 Pro 的 `modules/` 下开发时，默认使用该主仓。导出脚本直接校验本次构建返回的插件和渲染信息，不复用旧回执。
+
+Android 和鸿蒙需配置 `HBUILDERX_ROOT` 和官方 `uni-map-amap` 1.5.1 插件目录 `MOBILE_AMAP_PLUGIN_DIR`。通过构建进程环境传入本应用对应平台的 `AMAP_ANDROID_API_KEY` 或 `AMAP_HARMONY_API_KEY`，不要使用 `VITE_` 前缀或提交到仓库。Android 的 Key 绑定 `com.diaoyouji.fishing` 和签名证书 SHA-1，签名或包名变化时需要重新核对。离线宿主要合并导出工程中的高德插件清单并引入插件的原生依赖。
+
+原生导出失败时直接报错，不回退到 H5。仅在本次成功后读取 `dist/uni-app-x/` 下的回执，核对 `compiler.mode` 为 `Vapor`、`views.target` 为 `bytecode`，Android 和鸿蒙的 `nativePlugins` 包含 `uni-map-amap`。按回执中的 `directory` 使用对应 SDK 装配原生宿主，核验签名和包内资源后，在两端真机上分别对照 H5 检查页面、按钮、卡片及玻璃动画。
+
 | 目标 | 命令 | 产物／说明 |
 | --- | --- | --- |
 | H5 | `pnpm build:h5` | `dist/build/h5` |
 | GitHub Pages | `pnpm build:docs` | 生成 `docs/`，保留现有文档；[配置与发布](docs/github-pages.md) |
 | Pages 静态预览／验收 | `pnpm preview:docs` / `pnpm test:docs` | 5182 端口、仓库子路径、纯静态服务与截图检查 |
 | 微信 | `pnpm build:mp-weixin` | 开发者工具导入 `dist/build/mp-weixin` |
-| App 资源 | `pnpm native:sync` | 同步同一份 H5 到 `android/` 与 `ios/` |
-| Android | `pnpm android:open` | 需要 Android Studio、SDK、签名 |
-| iOS | `pnpm ios:open` | 需要 Mac/Xcode、开发者账户、签名 |
+| Android Vapor | `pnpm build:android` 或 `pnpm build:native:android` | 导出原生资源，回执 `app-android-last-build.json` |
+| 鸿蒙 Vapor | `pnpm build:harmony` 或 `pnpm build:native:harmony` | 导出原生资源，回执 `app-harmony-last-build.json` |
+| iOS Vapor | `pnpm build:ios` 或 `pnpm build:native:ios` | 导出 iOS 原生字节码与插件，回执为 `app-ios-last-build.json`。`pnpm native:sync` 兼容原有命令名，执行相同导出。 |
 | 类型／业务／数据库 | `pnpm check` | PostgreSQL 测试使用 PGlite，不替代托管集成测试 |
 | Edge | `pnpm check:edge` | 类型及基础请求防护，不代表已部署 |
 | H5 流程 | `pnpm test:h5` | 先 `pnpm build:h5`；只读线上公开内容；自启临时服务器，默认使用本机 Chrome |
 | 公开页面视觉 | `pnpm test:visual` | 正式界面；覆盖登录、键盘焦点、小屏、横屏、深色和大字 |
-| 高德契约 | `pnpm test:map` | 隔离构建／会话，模拟地图接口；不模拟短信成功、不发送真实短信或地图请求 |
+| 高德可视区域 | `pnpm test:map` | 对已启动的 H5 测量真实地图及公开范围查询 |
 | 高德真实地图 | `node scripts/test-amap-live.mjs` | 需已启动正式 H5；公开地点搜索、选点、地址识别及布局检查，不登录或发送短信 |
-| 密集钓位与缩放 | `node scripts/test-map-clusters.mjs` | 默认5178，可设 `FISHING_H5_URL`；真实高德底图／隔离钓位响应，数量合并、展开、重合列表、主题与键盘检查，不写远端或获取GPS |
-| 地图天气契约 | `node scripts/test-weather.mjs` | 5179开发页；隔离天气／API样例，状态、竞态、皮肤、键盘及小程序传输契约，不是真机 |
 | 高德真实天气 | `node scripts/test-weather-live.mjs` | 实际地点→区县→天气；`FISHING_AMAP_CLOUD=1` 使用线上代理，不采集GPS或写业务内容 |
 | 高德代理安全 | `node tests/amap-js-quota.mjs` / `node scripts/check-amap-bundle.mjs` | 配额／权限与构建产物安全码检查；须先完成对应构建 |
-| 会话契约 | `pnpm test:session` | 双标签页账号隔离、草稿恢复／清理、刷新竞态、断网退出；不发送真实短信 |
 | App 前后台与实时刷新 | `pnpm exec tsx --test tests/app-foreground.test.ts tests/page-activity.test.ts tests/live-updates.test.ts` | 隔离前后台、订阅与迟到事件，不是真机验收 |
-| 作者编辑／撤回 | `pnpm test:author` | 原记录编辑、冲突恢复、失败幂等、私人撤回；隔离接口替身 |
-| 分享范围与旧草稿 | `node scripts/test-spot-publication-ui.mjs --audiences-only` | 用 `FISHING_H5_URL` 指向本机 H5；仅公开／自己选项、旧草稿私密恢复及六种视口截图，外部请求隔离 |
-| 评论回复契约 | `node scripts/test-comments.mjs` | 默认5179，可设 `FISHING_H5_URL` 检查正式预览；HTTP拦截接本地PostgreSQL，回复／分页／删除／弱网／撤权与皮肤验收，不写远端 |
-| 评论回复真实 H5 | `pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-comments` | 临时普通用户在确认项目创建私密动态和评论，验证普通RPC、直接表RLS和真实页面，再撤销会话并清理；不发送短信 |
-| 评论举报契约 | `node scripts/test-comments.mjs --moderation` | 默认5179，可设 `FISHING_H5_URL` 为正式预览；本地PostgreSQL支撑举报／隐藏／恢复、权限回收和三套皮肤，不写远端 |
-| 多条渔获契约 | `node scripts/test-trip-catches.mjs` | 默认5179，可设 `FISHING_H5_URL` 为正式预览；44项隔离请求／草稿／布局／皮肤／容量检查，不写远端 |
-| 多条渔获真实 H5 | `pwsh -NoProfile -File scripts/test-hosted-business.ps1 -Suite h5-trip-catches` | 创建临时真实账号，在确认的项目写入私人日志、验证编辑／RLS／删除后清理；不发送短信、不公开鱼情 |
-| 水域线索 | `pnpm test:water-report` | 照片延迟上传与重试、私密保存、属地渠道、取消拨号、删除与账号隔离；不联系政府 |
-| 官方渠道查询 | `node scripts/test-report-channels.mjs` | 使用已启动的5178 H5；免登录属地筛选、官方别名、辖区隔离、三皮肤与拨号取消；外部请求全部拦截 |
-| 社区举报 | `node scripts/test-content-reports-ui.mjs` | 先构建正式 H5 并启动预览；默认5181，可设 `FISHING_H5_URL`。Auth/API完全拦截，验证举报、处理、结果、照片、撤权与布局，不写线上 |
 | 举报远端权限 | `pwsh -NoProfile -File tests/remote-readonly.ps1 -ReportsOnly` | 仅公开Key检查真实匿名接口/表拒绝，不创建举报或授予审核员 |
 | 废弃接口清理 | `pwsh -NoProfile -File tests/remote-readonly.ps1 -BackendCleanupOnly` | 验证已删除的表、字段和接口不可访问，不写业务数据 |
 | 远端只读 | `pnpm test:remote` | PowerShell 7；读取真实接口与鉴权检查，不写业务数据 |
 | 缺配置的正式模式 | `pnpm test:h5:unconfigured` | 自动隔离构建无 Key 包，不覆盖 `.env.local`；验证无演示兜底 |
 | 发布门槛 | `pnpm release:check` | 配置、功能和人工验收未完成时应失败 |
 
-真实接口冒烟截图在 `artifacts/h5/`，多尺寸截图在 `artifacts/visual-optimization/`。可用 `PLAYWRIGHT_CHANNEL=bundled` 选择已安装的 Playwright Chromium。
-需登录的跨端布局用例仅针对一次性本地 Supabase（`http://127.0.0.1:54321`）。使用该 URL 和本地公开 key 构建；H5 设置 `H5_BUILD_DIR`、`FISHING_UI_ACCOUNT`、`FISHING_UI_PASSWORD`，小程序设置 `MINIAPP_UI_BUILD_DIR` 并先手动登录本地测试账号。需内容的用例另行准备测试帖子／评论／钓位；不要使用个人凭证或线上数据。
+原 `ios:open` 打开的是旧版 Xcode 工程。现在先执行 `pnpm build:ios`，将回执 `directory` 下的资源装入匹配的 uni-app x Vapor iOS SDK 宿主，再在 macOS 使用 Xcode 签名安装。
+
+真实接口冒烟只记录通过状态和布局尺寸。可用 `PLAYWRIGHT_CHANNEL=bundled` 选择已安装的 Playwright Chromium。
+
+真实账号只读验收使用 `pnpm test:account`。先将 `MOBILE_AUDIT_URL` 和 `MOBILE_AUDIT_API_ORIGIN` 分别设为实际页面地址与 Supabase 项目来源。使用已有会话时指定指向本机调试端口的 `MOBILE_AUDIT_CDP`，在对应标签页刷新身份并打开本人资料。没有现成会话时，在自动打开的临时浏览器手动登录并打开本人资料。该入口验证同一身份发出的 `/rest/v1/rpc/fishing_read` 的 `profile` 读取，只输出验收状态。独立安装的旧锁定包需将 `MOBILE_PRO_ROOT` 指向含真实账号验收入口的 Pro 源码。
+
+地图脚本默认遵循浏览器的位置权限。如果要验证实际设备定位，可显式设置 `FISHING_ALLOW_DEVICE_LOCATION=1`，仅授予当前应用来源。此模式下地图检查不存截图。设备无法定位时，依赖定位的检查保持未通过。
+
+需登录的本地布局检查使用已有账号及其有权查看的真实记录。H5 通过环境变量 FISHING_UI_ACCOUNT、FISHING_UI_PASSWORD 提供登录信息，小程序在当前后端手动登录。可用 FISHING_UI_POST_ID、FISHING_UI_SPOT_ID、FISHING_UI_PERSON_ID 指定真实详情记录。
 
 `src/_mobile-core/` 是生成目录，禁止手改；通用控件归属 Pro，钓位／渔获／关注与拉黑业务归属本仓。
 
@@ -84,9 +84,9 @@ pnpm dev:h5
 | 项目 | 选择 |
 | --- | --- |
 | 平台 | H5、微信小程序、App 都纳入首版 |
-| 架构 | 参照 supabase-mobile-pro，Uni-app、Vue 3、TypeScript、Pinia、共享 mobile-core，App 沿用 Capacitor |
+| 架构 | 复用 Pro 的 mobile-core，Android、鸿蒙和 iOS 均使用 uni-app x Vapor |
 | 设计 | Apple Design 与 UI UX Pro Max 原则，适配钓鱼场景 |
-| 地图 | 高德，复用 supabase-mobile-pro 驾驶员项目配置，安全码留服务端 |
+| 地图 | H5 使用高德 JS，安全码留服务端。Android 和鸿蒙 Vapor 分别使用高德原生 SDK。微信使用腾讯底图和高德地点搜索 |
 | 后端 | Supabase 项目 jupuypvmgjpnpntfetqv |
 | 登录 | 手机号验证后自动注册或登录，各端适配入口 |
 

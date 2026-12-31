@@ -6,13 +6,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { errorText, normalizePhone, optionalNumber, validCoordinates } from '../src/domain/rules'
-import * as userErrors from '../src/domain/user-errors'
-import * as weatherDomain from '../src/domain/weather'
-import { amapServiceHost } from '../src/platforms/amap-service-host'
+import { errorText, normalizePhone, optionalNumber, validCoordinates } from '../src/utils/shared/rules'
+import * as userErrors from '../src/utils/account/user-errors'
+import * as weatherDomain from '../src/utils/map/weather'
+import { amapServiceHost } from '../src/utils/platform/map/amap-service-host'
 import * as waterPlaces from '../supabase/functions/_shared/water-places'
-import { authErrorMessage } from '../src/domain/auth-errors'
-import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
+import { authErrorMessage } from '../src/utils/account/auth-errors'
+import { applicationRoot } from '../scripts/mobile-pro.mjs'
 
 test('global error copy rejects arbitrary vendor, configuration and storage diagnostics', () => {
   for (const error of [
@@ -108,7 +108,7 @@ test('every auth response copy remains user-readable without upstream text', () 
 // Run the real map modules with in-memory boundaries; no SDK, HTTP request or real data.
 function moduleHarness(file: string, dependencies: Record<string, unknown>, globals = {}) {
   const source = readFileSync(file.startsWith('@mobile-core/')
-    ? resolve(resolveMobileProRoot(), 'packages/mobile-core/src', file.slice('@mobile-core/'.length))
+    ? resolve(applicationRoot, 'src/_mobile-core', file.slice('@mobile-core/'.length))
     : new URL(`../src/${file}`, import.meta.url), 'utf8')
   const exports: Record<string, any> = {}
   runInNewContext(
@@ -141,21 +141,20 @@ function browserMap(
   } = {}
 ) {
   return moduleHarness(
-    'platforms/amap.ts',
+    'utils/platform/map/amap.ts',
     {
-      '@/config': {
+      '@/config/index': {
         config: {
           amapKey: options.key ?? 'public-fixture',
           amapServiceHost: options.proxy ?? 'https://map.invalid/_AMapService'
         }
       },
-      '@/domain/user-errors': userErrors,
+      '@/utils/account/user-errors': userErrors,
       '@mobile-core/location-error': locationErrors,
-      '@/domain/weather': weatherDomain,
+      '@/utils/map/weather': weatherDomain,
       './amap-service-host': { amapServiceHost },
-      '../../supabase/functions/_shared/water-places': waterPlaces,
-      '@/domain/rules': { validCoordinates },
-      '@capacitor/core': { Capacitor: { isNativePlatform: () => false } },
+      '../../../../supabase/functions/_shared/water-places': waterPlaces,
+      '@/utils/shared/rules': { validCoordinates },
       '@mobile-core/location': { LocationPermissionError: class extends Error {} },
       '@mobile-core/amap-js': moduleHarness('@mobile-core/amap-js.ts', {
         './browser-sdk': moduleHarness('@mobile-core/browser-sdk.ts', {}, { document: options.document })
@@ -239,17 +238,17 @@ test('static map uses the API and rejects invalid images safely', async () => {
     }
   }
   const dependencies = {
-    './http': { ApiError },
-    './session': {
+    '../http': { ApiError },
+    '../account/session': {
       sessionScope: { value: 0 },
       sessionRequest: async () => {
         requests++
         return { image: 'private diagnostic' }
       }
     },
-    '@/domain/user-errors': userErrors
+    '@/utils/account/user-errors': userErrors
   }
-  const live = moduleHarness('services/amap.ts', dependencies)
+  const live = moduleHarness('api/map/amap.ts', dependencies)
   await assert.rejects(live.getStaticPreview({ kind: 'spot', id: 'fixture' }, 12), (error: any) => {
     assert.equal(error.code, 'MAP_RESPONSE_INVALID')
     assert.equal(errorText(error), '地图预览未能加载，请重试')

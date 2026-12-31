@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { privateStorageKey } from '../src/domain/private-storage'
+import { privateStorageKey } from '../src/utils/account/private-storage'
 test('logout cleanup is scoped to account drafts and transient locations, not content or other accounts', () => {
   const owner = 'account-a'
   for (const key of [

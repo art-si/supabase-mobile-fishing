@@ -2,36 +2,43 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
-import { placeSelection, validSelection } from '../src/domain/map'
-import { consumeSelection, pickMap, returnMapSelection } from '../src/platforms/map-navigation'
-import { amapServiceHost } from '../src/platforms/amap-service-host'
-import project from '../src/project.json'
+import { placeSelection, validSelection } from '../src/utils/map/map'
+import { consumeSelection, pickMap, returnMapSelection } from '../src/utils/platform/map/map-navigation'
+import { amapServiceHost } from '../src/utils/platform/map/amap-service-host'
+import project from '../src/config/project.json'
 test('AMap receives only a first-level proxy and never a nested Edge URL', async t => {
-  const backend = 'https://jupuypvmgjpnpntfetqv.supabase.co', hosted = `${backend}/functions/v1/amap-js/_AMapService`
-  assert.equal(await amapServiceHost('/_AMapService', backend, 'http://127.0.0.1:5178/', false), 'http://127.0.0.1:5178/_AMapService')
+  const backend = project.supabaseUrl, hosted = `${backend}/functions/v1/amap-js/_AMapService`
+  assert.equal(await amapServiceHost('/_AMapService', backend, 'http://127.0.0.1:5178/'), 'http://127.0.0.1:5178/_AMapService')
   const external = 'https://map.example.com/_AMapService'
-  assert.equal(await amapServiceHost(external, backend, 'capacitor://localhost/', true), external)
-  await assert.rejects(amapServiceHost(hosted, backend, 'capacitor://localhost/', true))
+  assert.equal(await amapServiceHost(external, backend, 'https://example.test/'), external)
+  await assert.rejects(amapServiceHost(hosted, backend, 'file:///offline/'))
   for (const invalid of ['', 'http://localhost/_AMapService', `${hosted}?key=value`, `${hosted}#fragment`])
-    await assert.rejects(amapServiceHost(invalid, backend, 'https://localhost/', true))
+    await assert.rejects(amapServiceHost(invalid, backend, 'https://example.test/'))
   const secure = Object.getOwnPropertyDescriptor(globalThis, 'isSecureContext')
   Object.defineProperty(globalThis, 'isSecureContext', { configurable: true, value: true })
   t.after(() => { if (secure) Object.defineProperty(globalThis, 'isSecureContext', secure); else Reflect.deleteProperty(globalThis, 'isSecureContext'); Reflect.deleteProperty(navigator, 'serviceWorker') })
-  for (const [page, native, configured] of [['https://localhost/', true, '/_AMapService'], ['https://art-si.github.io/supabase-mobile-fishing/', false, hosted]] as const) {
-    const workers = Object.assign(new EventTarget(), { controller: { scriptURL: '' }, getRegistration: async () => undefined,
-      register: async (url: string) => { workers.controller.scriptURL = url } })
+  for (const page of ['https://localhost/', 'https://art-si.github.io/supabase-mobile-fishing/', 'https://example.test/apps/mobile/index.html#/pages/map/index']) {
+    const expectedScope = new URL('./', page).href
+    const workers = Object.assign(new EventTarget(), {
+      controller: { scriptURL: '' },
+      getRegistration: async (scope: string) => { assert.equal(scope, expectedScope) },
+      register: async (url: string, { scope }: { scope: string }) => {
+        assert.equal(scope, expectedScope)
+        workers.controller.scriptURL = url
+      }
+    })
     Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: workers })
-    assert.equal(await amapServiceHost(configured, backend, page, native), new URL('/_AMapService', page).href)
+    assert.equal(await amapServiceHost(hosted, backend, page), new URL('/_AMapService', page).href)
     assert.equal(workers.controller.scriptURL, new URL('amap-service-worker.js', page).href)
   }
 })
 test('static map relay forwards only its own SDK requests, without cookies, headers or cached locations', async () => {
   const listeners = new Map(), calls: { target: string; init: RequestInit }[] = []
   const origin = 'https://art-si.github.io'
-  runInNewContext(readFileSync(new URL('../src/platforms/amap-service-worker.js', import.meta.url), 'utf8'), {
+  runInNewContext(readFileSync(new URL('../src/utils/platform/map/amap-service-worker.js', import.meta.url), 'utf8'), {
     projectOrigin: project.supabaseUrl,
     URL, Response, self: { location: { origin }, addEventListener: (name: string, listener: unknown) => listeners.set(name, listener) },
-    fetch: async (target: string, init: RequestInit) => { calls.push({ target, init }); return Response.json({ ok: true }) }
+    fetch: async (target: string, init: RequestInit) => { calls.push({ target, init }); return new Response(null, { status: 204 }) }
   })
   const check = (url: string, method = 'GET', mode = 'cors') => {
     let answer: Promise<Response> | undefined
@@ -41,7 +48,7 @@ test('static map relay forwards only its own SDK requests, without cookies, head
   const path = '/_AMapService/v3/assistant/inputtips?city=420100'
   for (const result of [check('https://other.invalid'+path), check(origin+'/auth/login'), check(origin+path, 'POST'), check(origin+path, 'GET','navigate')]) assert.equal(result, undefined)
   const response = await check(origin+path)
-  assert.deepEqual(await response?.json(), { ok: true }); assert.equal(response?.headers.get('Cache-Control'), 'no-store')
+  assert.equal(response?.status, 204); assert.equal(response?.headers.get('Cache-Control'), 'no-store')
   assert.equal(calls.length, 1); assert.equal(calls[0].target, 'https://jupuypvmgjpnpntfetqv.supabase.co/functions/v1/amap-js'+path)
   assert.equal(calls[0].init.credentials,'omit'); assert.equal(calls[0].init.redirect,'error'); assert.equal(calls[0].init.headers, undefined)
 })

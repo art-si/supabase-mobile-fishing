@@ -2,7 +2,7 @@
 import { areaList } from '@vant/area-data'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
-const root=new URL('../src/domain/data/',import.meta.url)
+const root=new URL('../src/assets/data/',import.meta.url)
 await mkdir(root,{recursive:true})
 const cities=[],districts=[]
 const children=prefix=>Object.entries(areaList.county_list).filter(([id])=>id.startsWith(prefix))

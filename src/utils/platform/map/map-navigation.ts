@@ -1,0 +1,74 @@
+import { createId } from '@/utils/shared/rules'
+import { validSelection } from '@/utils/map/map'
+import type { SelectedPlace } from '@/utils/map/map'
+export type { SelectedPlace } from '@/utils/map/map'
+type DraftDestination = { draftId: string; scope: number }
+// Web Vapor can recreate the editor on a map redirect. Keep only the return token
+// in memory and require the same draft and sign-in session before reading a place.
+let pending: (DraftDestination & { requestId: string }) | undefined
+// #ifdef H5
+// Keyboard-only, one-shot return metadata for the publishing editor. The
+// picker and editor may be recreated; never retain a DOM node or store focus.
+let keyboardMapReturn: DraftDestination | undefined
+
+export function takeKeyboardMapReturn(destination: DraftDestination) {
+  if (keyboardMapReturn?.scope !== destination.scope) keyboardMapReturn = undefined
+  if (keyboardMapReturn?.draftId !== destination.draftId) return false
+  keyboardMapReturn = undefined
+  return true
+}
+// #endif
+
+export function pickMap(context?: 'water', destination?: DraftDestination, keyboardReturn = false) {
+  const requestId = createId()
+  if (pending) uni.removeStorageSync(`dyj.map.selection.${pending.requestId}`)
+  pending = destination ? { ...destination, requestId } : undefined
+  const query = `pick=1&requestId=${requestId}${context ? '&context=water' : ''}`
+  // #ifdef H5
+  keyboardMapReturn = undefined
+  // #endif
+  uni.navigateTo({
+    url: `/pages/map/index?${query}`,
+    // #ifdef H5
+    success() {
+      if (keyboardReturn && destination && pending?.requestId === requestId)
+        keyboardMapReturn = destination
+    }
+    // #endif
+  })
+  return requestId
+}
+export function consumeSelection(destination: string | DraftDestination): SelectedPlace | null {
+  let requestId: string
+  if (typeof destination === 'string') requestId = destination
+  else {
+    if (pending && pending.scope !== destination.scope) {
+      uni.removeStorageSync(`dyj.map.selection.${pending.requestId}`)
+      pending = undefined
+    }
+    if (!pending || pending.draftId !== destination.draftId) return null
+    requestId = pending.requestId
+  }
+  if (!requestId) return null
+  const key = `dyj.map.selection.${requestId}`
+  const place = uni.getStorageSync(key) as SelectedPlace
+  if (!place) return null
+  if (pending?.requestId === requestId) pending = undefined
+  uni.removeStorageSync(key)
+  return validSelection(place) ? place : null
+}
+export function returnMapSelection(requestId: string, selected: SelectedPlace, notify: (message: string) => void) {
+  if (!requestId || getCurrentPages().length < 2) return notify('请从填写地点的页面重新打开地图。')
+  const key = `dyj.map.selection.${requestId}`
+  const place = { ...selected, created_at: Date.now() }
+  if (!validSelection(place)) return notify('地点信息不完整，请重新选点。')
+  try {
+    uni.setStorageSync(key, place)
+  } catch {
+    return notify('所选地点未能暂存，请重试确认。')
+  }
+  uni.navigateBack({ fail: () => {
+    uni.removeStorageSync(key)
+    notify('返回失败，请重试确认。')
+  } })
+}

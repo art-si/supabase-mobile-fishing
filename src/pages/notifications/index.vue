@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { notificationTabs as notificationSections, reminderOptions } from '@/services/dictionaries'
+import { notificationTabs as notificationSections, reminderOptions } from '@/api/content/dictionaries'
 
 import { computed, ref, watch } from 'vue'
 import { onLoad, onReachBottom } from '@dcloudio/uni-app'
-import FishingShell from '@/components/FishingShell.vue'
-import DiscussionAvatar from '@/components/DiscussionAvatar.vue'
+import FishingShell from '@/components/layout/FishingShell/index.vue'
+import DiscussionAvatar from '@/components/discussion/DiscussionAvatar/index.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
-import FishingEmptyState from '@/components/FishingEmptyState.vue'
+import FishingEmptyState from '@/components/layout/FishingEmptyState/index.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileActionPair from '@mobile-core/components/MobileActionPair.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
@@ -16,16 +16,16 @@ import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import { usePageActivity } from '@mobile-core/page-activity'
-import { useListRefresh } from '@/composables/useListRefresh'
+import { useListRefresh } from '@/composables/lists/useListRefresh'
 import { useAuthStore } from '@/stores/auth'
 // #ifdef APP && VUE3-VAPOR
 import { useAppearanceStore } from '@/stores/appearance'
 // #endif
-import { appForeground } from '@/services/app-activity'
-import { onSocialUpdate } from '@/services/live-updates'
-import { notifications } from '@/services/notifications'
-import { isTransientRequestError } from '@/services/http'
-import { errorText, relativeTime } from '@/domain/rules'
+import { appForeground } from '@/stores/entry/app-activity'
+import { onSocialUpdate } from '@/utils/events/live-updates'
+import { notifications } from '@/api/content/notifications'
+import { isTransientRequestError } from '@/api/http'
+import { errorText, relativeTime } from '@/utils/shared/rules'
 import {
   notificationCount,
   notificationUrl,
@@ -37,7 +37,7 @@ import {
   type NotificationPage,
   type NotificationRefresh,
   type InboxNotification
-} from '@/domain/notifications'
+} from '@/utils/account/notifications'
 
 const auth = useAuthStore(),
   category = ref<NotificationCategory>('interaction')
@@ -268,7 +268,7 @@ onLoad((options) => {
         <MobileAction class="primary" @click="auth.requireLogin()">登录</MobileAction>
       </FishingEmptyState>
       <template v-else>
-        <MobileSegmented
+        <MobileSegmented surface="hybrid"
           label="通知分类"
           :model-value="category"
           :options="notificationSections"
@@ -315,7 +315,7 @@ onLoad((options) => {
             <view v-else class="inbox-row list-row list-row--inset-minimum" :class="{ 'list-row--last': index === items.length - 1 }">
               <view class="stack stack--tight"
                 ><text class="caption">{{ relativeTime(item.created_at) }}</text
-                ><text class="name inbox-title mobile-stack-item--tight" :style="inboxTitleStyle">内容已不可见</text
+                ><text class="name inbox-title mobile-stack-item--tight">内容已不可见</text
                 ><text class="muted mobile-stack-item--tight">内容或关系已变化，不再展示原信息。</text></view
               >
             </view>
@@ -420,6 +420,10 @@ onLoad((options) => {
 /* #endif */
 .inbox-row__body .inbox-preview { font-size: var(--fishing-text-size, 15px); color: var(--ink); }
 .notification-toolbar { min-height: 48px; }
+/* #ifdef APP-HARMONY */
+.notification-toolbar { margin-top: 4px; margin-bottom: -8px; }
+.notification-settings { padding-left: 24px; padding-right: 24px; }
+/* #endif */
 /* #ifndef APP && VUE3-VAPOR */
 .notification-content .inbox-footer-action.mobile-action {
   padding-inline: 10px;

@@ -1,4 +1,4 @@
-import { UserFacingError } from '../src/domain/user-errors'
+import { UserFacingError } from '../src/utils/account/user-errors'
 import * as runtimeFailure from '../src/_mobile-core/runtime-failure'
 import * as errors from '../src/_mobile-core/supabase-errors'
 import test from 'node:test'
@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
+import { applicationRoot } from '../scripts/mobile-pro.mjs'
 
 function module(source: string, dependencies: Record<string, unknown>, globals: Record<string, unknown> = {}) {
   const api: any = {}
@@ -22,7 +22,7 @@ function module(source: string, dependencies: Record<string, unknown>, globals: 
   })
   return api
 }
-const cancellation = module(readFileSync(resolve(resolveMobileProRoot(), 'packages/mobile-core/src/upload-progress.ts'), 'utf8'), {})
+const cancellation = module(readFileSync(resolve(applicationRoot, 'src/_mobile-core/upload-progress.ts'), 'utf8'), {})
 function controller() {
   const native = cancellation.createUploadCancellation(), listeners = new Set<() => void>()
   let added = 0, removed = 0
@@ -38,10 +38,10 @@ function controller() {
 function transport(options: { abortThrows?: boolean; onCreate?: (request: any) => void } = {}) {
   const calls: any[] = []
   let aborts = 0
-  const api = module(readFileSync(new URL('../src/services/http.ts', import.meta.url), 'utf8'), {
-    '@/config': { config: { supabaseKey: 'isolated-public-key', supabaseUrl: 'https://isolated.invalid' } },
-    '@/domain/auth-errors': { authErrorMessage: () => 'isolated auth failure', retryAfterFromHeaders: () => undefined },
-    '@/domain/user-errors': { UserFacingError, serviceErrorMessage: (code: string) => code },
+  const api = module(readFileSync(new URL('../src/api/http.ts', import.meta.url), 'utf8'), {
+    '@/config/index': { config: { supabaseKey: 'isolated-public-key', supabaseUrl: 'https://isolated.invalid' } },
+    '@/utils/account/auth-errors': { authErrorMessage: () => 'isolated auth failure', retryAfterFromHeaders: () => undefined },
+    '@/utils/account/user-errors': { UserFacingError, serviceErrorMessage: (code: string) => code },
     '@mobile-core/supabase-errors': errors,
     '@mobile-core/json-request': { requestJson(input: any) {
       calls.push(input)
@@ -107,10 +107,10 @@ test('synchronous native success or creation failure leaves no cancellation list
 })
 
 function mapService(state: ReturnType<typeof transport>, gate?: Promise<void>) {
-  return module(readFileSync(new URL('../src/services/amap.ts', import.meta.url), 'utf8'), {
-    './http': state.api,
-    '@/domain/user-errors': { UserFacingError, serviceErrorMessage: (code: string) => code },
-    './session': { sessionScope: { value: 1 }, sessionRequest: async (path: string, options: unknown) => { if (gate) await gate; return state.api.request(path, options) } }
+  return module(readFileSync(new URL('../src/api/map/amap.ts', import.meta.url), 'utf8'), {
+    '../http': state.api,
+    '@/utils/account/user-errors': { UserFacingError, serviceErrorMessage: (code: string) => code },
+    '../account/session': { sessionScope: { value: 1 }, sessionRequest: async (path: string, options: unknown) => { if (gate) await gate; return state.api.request(path, options) } }
   })
 }
 test('the static-preview third signal reaches native abort without entering the provider payload', async () => {

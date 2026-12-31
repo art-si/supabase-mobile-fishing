@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { indexWaterSurfaces, matchingWaterPlace, matchWater, waterTapRadiusM, type MapPoint } from '../src/domain/water-geometry'
+import { indexWaterSurfaces, matchingWaterPlace, matchWater, waterTapRadiusM, type MapPoint } from '../src/utils/reports/water-geometry'
 import { matchTileWater } from '../supabase/functions/_shared/water-tiles'
 import { waterPlace } from '../supabase/functions/_shared/water-places'
-import { nearestWater, waterOutline } from '../src/domain/water-surfaces'
-import { boundaryAnchor, boundaryPaths, validReportBoundary } from '../src/domain/zone-geometry'
+import { nearestWater, waterOutline } from '../src/utils/reports/water-surfaces'
+import { boundaryAnchor, boundaryPaths, validReportBoundary } from '../src/utils/map/zones/zone-geometry'
 
 test('a land tap south of North Taizi Lake snaps to a mapped point in the water', () => {
   const match = nearestWater([114.194, 30.508])!

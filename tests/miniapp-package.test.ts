@@ -5,38 +5,39 @@ import { dirname, resolve } from 'node:path'
 import { compileString } from 'sass'
 import { createHash } from 'node:crypto'
 import { auditMiniapp, packageOwner, pageManifest } from '../scripts/miniapp-package.mjs'
-import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
+import { placeMiniappComponents } from '../scripts/miniapp-components.mjs'
+import { applicationRoot } from '../scripts/mobile-pro.mjs'
 
 const root = resolve(import.meta.dirname, '..')
 const source = JSON.parse(readFileSync(resolve(root, 'src/pages.json'), 'utf8'))
 const retainedRoutes = [
   'home/index',
   'login/index',
-  'account/security',
-  'account/connections',
-  'account/password',
-  'account/phone',
-  'post/detail',
-  'post/compose',
-  'spot/detail',
-  'spot/create',
-  'spot/discover',
+  'account/Security',
+  'account/Connections',
+  'account/Password',
+  'account/Phone',
+  'post/Detail',
+  'post/Compose',
+  'spot/Detail',
+  'spot/Create',
+  'spot/Discover',
   'map/index',
-  'map/search',
-  'map/marks',
-  'map/bridge',
+  'map/Search',
+  'map/Marks',
+  'map/Bridge',
   'notifications/index',
-  'people/detail',
-  'mine/library',
-  'mine/profile',
+  'people/Detail',
+  'mine/Library',
+  'mine/Profile',
   'settings/index',
-  'settings/legal',
+  'settings/Legal',
   'moderation/index',
-  'moderation/detail',
+  'moderation/Detail',
   'content-report/index',
-  'content-report/detail',
+  'content-report/Detail',
   'water-report/index',
-  'water-report/history'
+  'water-report/History'
 ].map((path) => `pages/${path}`)
 
 test('subpackage registration preserves existing URLs and registers every page once', () => {
@@ -57,7 +58,7 @@ test('subpackage registration preserves existing URLs and registers every page o
     .filter((file) => routeFiles.has(file) || !reachableFiles.has(file))
   assert.deepEqual([...routeFiles].sort(), pages.sort())
   assert.equal(manifest.main[0], 'pages/home/index')
-  for (const route of ['pages/login/index', 'pages/settings/legal'])
+  for (const route of ['pages/login/index', 'pages/settings/Legal'])
     assert.ok(manifest.main.includes(route), 'login and agreements need no subpackage download')
 })
 
@@ -121,6 +122,68 @@ function fixture() {
   )
   return files
 }
+
+function splitComponents(files: Map<string, Buffer>) {
+  const input = new Map([...files].map(([path, bytes]) => [path, bytes.toString()]))
+  const changes = placeMiniappComponents(input)
+  for (const [path, { fileName, content }] of changes) {
+    files.delete(path)
+    files.set(fileName, Buffer.from(content))
+  }
+  return changes
+}
+
+test('WeChat moves a private component tree together and preserves JS and JSON targets', () => {
+  const files = fixture()
+  files.set('pages/map/index.js', Buffer.from('const label = () => "../../components/Button.js"'))
+  files.set('components/Button.json', Buffer.from('{"component":true,"usingComponents":{"icon":"./Icon"}}'))
+  files.set('components/Button.js', Buffer.from('require("../common/vendor.js");const icon=()=>"./Icon.js"'))
+  files.set('components/Button.wxss', Buffer.from('.button{}'))
+  files.set('components/Icon.json', Buffer.from('{"component":true}'))
+  files.set('components/Icon.js', Buffer.from('Component({})'))
+  files.set('components/Icon.wxml', Buffer.from('<text/>'))
+  const before = auditMiniapp(files, fixtureManifest)
+  splitComponents(files)
+  assert.equal(files.has('components/Button.js'), false)
+  assert.ok(files.has('pages/map/components/Button.wxss'))
+  assert.ok(files.has('pages/map/components/Icon.wxml'))
+  assert.equal(
+    JSON.parse(files.get('pages/map/index.json')!.toString()).usingComponents.button,
+    '/pages/map/components/Button'
+  )
+  assert.equal(files.get('pages/map/index.js')!.toString(), 'const label = () => "./components/Button.js"')
+  assert.equal(
+    files.get('pages/map/components/Button.js')!.toString(),
+    'require("../../../common/vendor.js");const icon=()=>"./Icon.js"'
+  )
+  const after = auditMiniapp(files, fixtureManifest)
+  assert.equal(after.passed, true, after.issues.join('\n'))
+  assert.ok(after.packages.__APP__ < before.packages.__APP__)
+  assert.equal(after.files, before.files)
+  assert.equal(splitComponents(files).size, 0)
+})
+
+test('WeChat keeps shared and resource-dependent components in the main package', () => {
+  for (const [path, content] of [
+    ['pages/home/index.json', '{"usingComponents":{"button":"../../components/Button"}}'],
+    ['pages/notifications/index.json', '{"usingComponents":{"button":"/components/Button"}}'],
+    ['components/Button.wxss', '@import "../common/shared.wxss";'],
+    ['components/Button.wxml', '<import src="../common/label.wxml"/>'],
+    ['common/vendor.js', 'require("../components/Button.js")']
+  ]) {
+    const files = fixture()
+    files.set('components/Button.json', Buffer.from('{"component":true}'))
+    files.set(path, Buffer.from(content))
+    assert.equal(splitComponents(files).size, 0, path)
+  }
+})
+
+test('WeChat refuses a conflicting output instead of replacing another component', () => {
+  const files = fixture()
+  files.set('components/Button.json', Buffer.from('{"component":true}'))
+  files.set('pages/map/components/Button.js', Buffer.from('Component({})'))
+  assert.throws(() => splitComponents(files), /output collision/)
+})
 
 test('package audit counts raw bytes and resolves main dependencies from a subpackage', () => {
   const files = fixture()
@@ -228,7 +291,7 @@ test('package audit rejects missing components, artifacts, unsupported refs and 
 function css(argument = '') {
   return compileString(`@use 'global.scss' as mobile; @include mobile.apply('tms'${argument});`, {
     loadPaths: [
-      resolve(resolveMobileProRoot(), 'packages/mobile-core/src/styles'),
+      resolve(applicationRoot, 'src/_mobile-core/styles'),
       resolve(root, 'node_modules')
     ],
     logger: { warn() {}, debug() {} },

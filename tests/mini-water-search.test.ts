@@ -7,10 +7,10 @@ import { compileScript, parse } from '@vue/compiler-sfc'
 import * as Vue from 'vue'
 import ts from 'typescript'
 import { platformSfc } from './platform-sfc'
-import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
-import { placeSelection, waterSelection } from '../src/domain/map'
-import { returnMapSelection } from '../src/platforms/map-navigation'
-import { containsWaterPoint } from '../src/domain/water-geometry'
+import { applicationRoot } from '../scripts/mobile-pro.mjs'
+import { placeSelection, waterSelection } from '../src/utils/map/map'
+import { returnMapSelection } from '../src/utils/platform/map/map-navigation'
+import { containsWaterPoint } from '../src/utils/reports/water-geometry'
 import * as mapFooterLayout from '../src/_mobile-core/map-footer-layout'
 import * as keyboardLayout from '../src/_mobile-core/keyboard-layout'
 
@@ -30,24 +30,24 @@ function runtime(pick = true) {
     vue: Vue,
     '@dcloudio/uni-app': { onHide: (fn: () => void) => { hooks.hide = fn }, onShow: (fn: () => void) => { hooks.show = fn } },
     '@/stores/auth': { useAuthStore: () => auth },
-    '@/services/entry-location': { entryPosition: Vue.ref(null) },
-    '@/platforms/map-trace': { traceMap() {} },
-    '@/platforms/map-navigation': { returnMapSelection },
-    '@/services/water-index': { registerBundledWaterIndex() {} },
+    '@/stores/entry/entry-location': { entryPosition: Vue.ref(null) },
+    '@/utils/platform/map/map-trace': { traceMap() {} },
+    '@/utils/platform/map/map-navigation': { returnMapSelection },
+    '@/api/map/water-index': { registerBundledWaterIndex() {} },
     '../bundled-water-index': { readBundledWaterIndex() {} },
-    '@/platforms/entry-location': { captureEntryLocation: async () => ({ longitude: 114.2, latitude: 30.4 }) },
-    '@/services/amap': {
+    '@/utils/platform/map/entry-location': { captureEntryLocation: async () => ({ longitude: 114.2, latitude: 30.4 }) },
+    '@/api/map/amap': {
       searchMapPlaces: (query: string, city: string, page = 1, kind = 'all') => { const request = { query, city, page, kind, ...deferred() }; requests.push(request); return request.promise },
       searchMapWaterPlaces: () => Promise.resolve([]),
       lookupMapRegion: async () => ({ city: '城市', district: '区域', adcode: '420100' }),
     },
-    '@/services/nearby-water': { resolveNearbyWater: (point: number[], radius: number, labels?: unknown) => {
+    '@/api/map/nearby-water': { resolveNearbyWater: (point: number[], radius: number, labels?: unknown) => {
       const request = { point, radius, labels, ...deferred() }; waters.push(request); return request.promise
     } },
-    '@/domain/rules': { validCoordinates: (lng: number, lat: number) => Number.isFinite(lng) && Number.isFinite(lat), errorText: (cause: Error) => cause.message },
-    '@/domain/map': { placeSelection, waterSelection, formatMapCoordinates: () => '', validSelection: () => true },
-    '@/domain/water-geometry': { waterTapRadiusM: () => 100, containsWaterPoint },
-    '@/domain/zones': { circleBounds: () => ({}) },
+    '@/utils/shared/rules': { validCoordinates: (lng: number, lat: number) => Number.isFinite(lng) && Number.isFinite(lat), errorText: (cause: Error) => cause.message },
+    '@/utils/map/map': { placeSelection, waterSelection, formatMapCoordinates: () => '', validSelection: () => true },
+    '@/utils/reports/water-geometry': { waterTapRadiusM: () => 100, containsWaterPoint },
+    '@/utils/map/zones/zones': { circleBounds: () => ({}) },
     '@mobile-core/action-keyboard': {},
     '@mobile-core/map-footer-layout': mapFooterLayout,
     '../action-keyboard': {},
@@ -67,8 +67,8 @@ function runtime(pick = true) {
     })
     return exports.default
   }
-  const search = component(resolve(resolveMobileProRoot(), 'packages/mobile-core/src/components/MobileSearch.vue'), 'mini-search'),
-    mini = component(resolve('src/pages/map/components/MiniWaterMap.vue'), 'mini-map')
+  const search = component(resolve(applicationRoot, 'src/_mobile-core/components/MobileSearch.vue'), 'mini-search'),
+    mini = component(resolve('src/pages/map/modules/MiniWaterMap.vue'), 'mini-map')
   search.render = () => null
   const props = Vue.reactive({ pick, waterPick: pick, requestId: pick ? 'isolated-water-request' : '' }), miniRef = Vue.ref<any>(), searchRef = Vue.ref<any>()
   mini.render = function () {
@@ -208,7 +208,7 @@ test('an explicit result selection supersedes an in-flight automatic browse prev
 })
 
 test('the native template wires the same focused/live/first-preview contract exercised by the real setups', () => {
-  const source = readFileSync(new URL('../src/pages/map/components/MiniWaterMap.vue', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../src/pages/map/modules/MiniWaterMap.vue', import.meta.url), 'utf8')
   const search = source.match(/<MobileSearch\b[\s\S]*?\/>/)![0]
   assert.match(search, /:model-value="focusedPlace \|\| query"/)
   assert.match(search, /:live="!focusedPlace"/); assert.match(search, /:auto-select-first="!focusedPlace"/)

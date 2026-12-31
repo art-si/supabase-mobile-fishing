@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { freshDraft, validateDraft } from '../src/domain/rules'
-import { moveCompositionPhoto, postCaption } from '../src/domain/composition'
-import { editAttempt, editFields } from '../src/domain/content-edit'
+import { freshDraft, validateDraft } from '../src/utils/shared/rules'
+import { moveCompositionPhoto, postCaption } from '../src/utils/content/composition'
+import { editAttempt, editFields } from '../src/utils/content/content-edit'
 
 test('posts accept body or photos, not a title alone or whitespace', () => {
   const draft = freshDraft()

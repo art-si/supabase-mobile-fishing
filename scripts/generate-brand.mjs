@@ -10,12 +10,15 @@ import {
 import { createHash } from 'node:crypto'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { FISHING_SKINS, fishingPalette } from '../src/domain/appearance.ts'
+import { FISHING_SKINS, fishingPalette } from '../src/utils/account/appearance.ts'
 
 // All bitmap deliverables are renders of this vector, never independent drawings.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const source = readFileSync(resolve(root, 'assets/brand/fish-symbol.svg'), 'utf8')
 const previewOnly = process.argv.includes('--preview')
+const nativeNavOnly = !previewOnly && process.argv.includes('--native-nav')
+const manifestPath = resolve(root, 'assets/brand/generated-manifest.json')
+const navPrefix = 'src/static/app/brand/nav-fish-'
 const day = fishingPalette('lake', false)
 const night = fishingPalette('lake', true)
 const palettes = FISHING_SKINS.map(({ id, light, dark }) => [
@@ -62,7 +65,14 @@ const launcher = (radius = '0') =>
   `<div style="position:relative;height:100%;overflow:hidden;border-radius:${radius}">${launcherBackground()}
     <div style="position:relative;height:100%">${centered('#fff', '78%')}</div>
   </div>`
-try {
+async function renderIdentity() {
+  if (nativeNavOnly) {
+    const previous = JSON.parse(readFileSync(manifestPath, 'utf8'))
+    if (previous.sourceSha256 !== hash(source) || previous.palettesSha256 !== hash(JSON.stringify(palettes)))
+      throw new Error('Fish artwork or palette changed. Run pnpm brand:generate to refresh all assets.')
+    outputs.push(...previous.outputs.filter(({ path }) => !path.startsWith(navPrefix)))
+    return
+  }
   // This board is for optical checking, not an application screen.
   await render(
     'artifacts/fish-review/fish-v2-proof.png',
@@ -115,9 +125,9 @@ try {
     for (const [path, size] of [
       ['assets/brand/miniapp-avatar.png', 1024],
       ['assets/brand/miniapp-avatar-master.png', 2048],
-      ['src/static/brand/apple-touch-icon.png', 180],
-      ['src/static/brand/favicon.png', 64],
-      ['ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png', 1024]
+      ['src/static/web/brand/apple-touch-icon.png', 180],
+      ['src/static/web/brand/favicon.png', 64],
+      ['src/assets/packaging/ios/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png', 1024]
     ])
       await render(path, size, size, launcher())
     await render('src/static/brand/app-mark.png', 192, 192, launcher('21.875%'))
@@ -137,7 +147,7 @@ try {
         `<div style="height:100%;display:flex;gap:${width * 0.025}px;align-items:center;justify-content:center;color:#0f6b5b"><div style="width:34%;height:80%">${glyph('#0f6b5b')}</div><span style="font-family:'Microsoft YaHei',sans-serif;font-size:${width * 0.15}px;line-height:1;font-weight:700;letter-spacing:${width * 0.012}px">钓友集</span></div>`
       )
     }
-    const res = 'android/app/src/main/res'
+    const res = 'src/assets/packaging/android/res'
     await render(`${res}/drawable-nodpi/fishing_background.png`, 432, 432, launcherBackground(true))
     for (const [density, size, foreground] of [
       ['mdpi', 48, 108],
@@ -199,22 +209,33 @@ try {
       'splash-2732x2732-2.png'
     ]) {
       await render(
-        `ios/App/App/Assets.xcassets/Splash.imageset/${file}`,
+        `src/assets/packaging/ios/Assets.xcassets/Splash.imageset/${file}`,
         2732,
         2732,
         centered('#0f6b5b', '240px'),
         day.mist
       )
       await render(
-        `ios/App/App/Assets.xcassets/Splash.imageset/${file.replace('.png', '-dark.png')}`,
+        `src/assets/packaging/ios/Assets.xcassets/Splash.imageset/${file.replace('.png', '-dark.png')}`,
         2732,
         2732,
         centered('#79ceb8', '240px'),
         night.mist
       )
     }
+  }
+}
+try {
+  await renderIdentity()
+  if (!previewOnly) {
+    // Draw the 28px tab mark at 3x, avoiding a 640px downsample in native image views.
+    // Light and dark muted colors are shared by all skins.
+    const colors = new Set(palettes.flatMap(([, ...paints]) => paints))
+    for (const color of colors)
+      for (const layer of ['body', 'tail'])
+        await render(`${navPrefix}${color.slice(1)}-${layer}.png`, 84, 50, glyph(color, layer))
     writeFileSync(
-      resolve(root, 'assets/brand/generated-manifest.json'),
+      manifestPath,
       JSON.stringify(
         {
           source: 'assets/brand/fish-symbol.svg',
@@ -227,7 +248,8 @@ try {
       ) + '\n'
     )
   }
-  console.log(
+  if (nativeNavOnly) console.log('Generated native 28px fish layers from fish-symbol.svg.')
+  else console.log(
     previewOnly
       ? 'Fish silhouette proof rendered.'
       : 'Generated fish identity, themed layers, logo, avatar and native assets from fish-symbol.svg.'

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { setH5TextScale } from './h5-text-scale.mjs'
 
 const project = 'https://jupuypvmgjpnpntfetqv.supabase.co'
@@ -76,7 +79,7 @@ export async function liveH5Smoke({ page, go, overflow, screenshot, pass, visual
   await page.getByRole('dialog').last().waitFor()
   await screenshot('live-city-dialog.png', false)
   await page.keyboard.press('Escape')
-  await go('/pages/mine/library?type=saved')
+  await go('/pages/mine/Library?type=saved')
   await page.getByText('登录后查看个人记录', { exact: true }).waitFor()
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await page.getByRole('heading', { name: /^(手机号登录|密码登录|使用本机号码登录)$/ }).waitFor()
@@ -86,4 +89,18 @@ export async function liveH5Smoke({ page, go, overflow, screenshot, pass, visual
   assert.ok(await input.evaluate(node => node === document.activeElement))
   await screenshot('live-login-focus.png', false)
   pass('private records require a real login; guest city dialog and keyboard focus work')
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    const { resolveMobileProRoot } = await import('./mobile-pro.mjs')
+    const entry = resolve(resolveMobileProRoot(), 'packages/mobile-core/testing/live-account.mjs')
+    if (!existsSync(entry)) throw new Error('当前锁定的 Pro 缺少真实账号验收入口，请用 MOBILE_PRO_ROOT 指向包含该入口的 Pro 源码。')
+    const { checkLiveAccount } = await import(pathToFileURL(entry).href)
+    await checkLiveAccount({ readPath, readAction: 'profile' })
+  } catch (error) {
+    console.error(/^(?:当前锁定的 Pro|请|已验证真实账号身份|未观察到|当前页面|MOBILE_AUDIT_)/.test(error.message)
+      ? error.message : '账号验收未完成，请检查真实应用、API 和浏览器连接。')
+    process.exitCode = 1
+  }
 }

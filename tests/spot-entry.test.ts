@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { freshSpot } from '../src/domain/rules'
-import { canSaveSpotPoint, spotEntryName } from '../src/domain/spot-entry'
+import { freshSpot } from '../src/utils/shared/rules'
+import { canSaveSpotPoint, spotEntryName } from '../src/utils/map/spots/spot-entry'
 
 test('new spots default to public natural-water exact points but cannot save before location resolves', () => {
   const spot = freshSpot()

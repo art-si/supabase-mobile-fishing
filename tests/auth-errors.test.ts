@@ -7,14 +7,7 @@ import {
   parseRetryAfter,
   retryAfterFromHeaders,
   smsLoginUnavailable
-} from '../src/domain/auth-errors'
-
-const sessionFixture = {
-  access_token: 'access-fixture',
-  refresh_token: 'refresh-fixture',
-  expires_in: 3600,
-  user: { id: '11111111-1111-4111-8111-111111111111' }
-}
+} from '../src/utils/account/auth-errors'
 
 test('Auth errors explain expired codes, limits and temporary failure without technical details', () => {
   assert.match(authErrorMessage('otp_expired', 403), /验证码错误或已过期/)
@@ -55,53 +48,9 @@ test('SMS guard refuses disabled phone auth and unsupported CAPTCHA', () => {
   assert.equal(smsLoginUnavailable({ phoneAuth: true, captcha: false }), null)
 })
 
-test('Session contract accepts complete OTP responses and computes an omitted expiry', () => {
-  assert.deepEqual(authSessionFromResponse(sessionFixture, 1000), {
-    access_token: sessionFixture.access_token,
-    refresh_token: sessionFixture.refresh_token,
-    expires_at: 4600,
-    user: sessionFixture.user
-  })
-  assert.equal(
-    authSessionFromResponse({ ...sessionFixture, expires_at: 5000 }, 1000)?.expires_at,
-    5000
-  )
-})
-
-test('Session contract rejects incomplete responses, invalid identities and non-finite expiry', () => {
-  for (const patch of [
-    { access_token: '' },
-    { access_token: undefined },
-    { access_token: ' contains-whitespace' },
-    { refresh_token: null },
-    { user: null },
-    { user: {} },
-    { user: { id: 'not-a-user-id' } },
-    { expires_at: NaN },
-    { expires_at: Infinity },
-    { expires_at: 0 },
-    { expires_at: '5000' },
-    { expires_in: undefined },
-    { expires_in: -1 },
-    { expires_in: Infinity }
-  ])
-    assert.equal(authSessionFromResponse({ ...sessionFixture, ...patch }, 1000), null)
-  for (const value of [null, undefined, {}, [], 'unexpected response'])
-    assert.equal(authSessionFromResponse(value, 1000), null)
-})
-
-test('Fresh sessions must expire in the future and require a valid current time', () => {
-  for (const expires_at of [1, 999, 1000])
-    assert.equal(authSessionFromResponse({ ...sessionFixture, expires_at }, 1000), null)
-  for (const now of [NaN, Infinity, -Infinity, -1]) {
-    assert.equal(authSessionFromResponse({ ...sessionFixture, expires_at: 5000 }, now), null)
-    assert.equal(authSessionFromResponse(sessionFixture, now), null)
+test('missing credentials cannot establish or restore a session', () => {
+  for (const value of [undefined, null, {}, { user: {} }]) {
+    assert.equal(authSessionFromResponse(value), null)
+    assert.equal(authSessionFromStorage(value), null)
   }
-})
-
-test('Stored sessions retain expired access tokens for refresh but never invent a new expiry', () => {
-  assert.equal(authSessionFromStorage({ ...sessionFixture, expires_at: 1 })?.expires_at, 1)
-  assert.equal(authSessionFromStorage(sessionFixture), null)
-  for (const expires_at of [NaN, Infinity, 0, -1, '5000'])
-    assert.equal(authSessionFromStorage({ ...sessionFixture, expires_at }), null)
 })

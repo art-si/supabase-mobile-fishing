@@ -3,7 +3,7 @@ import test from 'node:test'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { FISHING_SKINS } from '../src/domain/appearance'
+import { FISHING_SKINS } from '../src/utils/account/appearance'
 
 const root = resolve(import.meta.dirname, '..')
 const read = (path: string) => readFileSync(resolve(root, path))
@@ -47,17 +47,32 @@ test('brand exports match the canonical fish and all six theme palettes', () => 
   }
 })
 
+test('the Vapor dock has separate 3x body and tail layers for every active and muted theme color', () => {
+  const prefix = 'src/static/app/brand/nav-fish-'
+  const actual = manifest.outputs.filter(output => output.path.startsWith(prefix))
+  const expected = new Set<string>()
+  for (const skin of FISHING_SKINS) {
+    for (const palette of [skin.light, skin.dark]) {
+      for (const color of [palette.lake, palette.reed]) {
+        for (const layer of ['body', 'tail']) expected.add(prefix + color.slice(1) + '-' + layer + '.png')
+      }
+    }
+  }
+  assert.deepEqual(new Set(actual.map(item => item.path)), expected)
+  for (const item of actual) assert.deepEqual([item.width, item.height], [84, 50], item.path)
+})
+
 test('every theme, state and native launcher uses the same exported identity', () => {
   const paths = new Set(manifest.outputs.map((x) => x.path))
   for (const file of [
     'assets/brand/miniapp-avatar.png',
     'src/static/brand/app-mark.png',
-    'android/app/src/main/res/drawable-nodpi/fishing_background.png',
+    'src/assets/packaging/android/res/drawable-nodpi/fishing_background.png',
     'harmony-configs/AppScope/resources/base/media/fishing_icon_background.png',
     'harmony-configs/AppScope/resources/base/media/fishing_icon_foreground.png'
   ]) assert.ok(paths.has(file), file)
   for (const name of ['ic_launcher', 'ic_launcher_round']) {
-    const xml = read(`android/app/src/main/res/mipmap-anydpi-v26/${name}.xml`).toString()
+    const xml = read(`src/assets/packaging/android/res/mipmap-anydpi-v26/${name}.xml`).toString()
     assert.match(xml, /@drawable\/fishing_background/)
     assert.match(xml, /@mipmap\/ic_launcher_foreground/)
   }
@@ -68,13 +83,19 @@ test('every theme, state and native launcher uses the same exported identity', (
           assert.ok(paths.has(`src/static/brand/fish-${skin.id}-${mode}-${tone}-${layer}.png`))
   for (const density of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'])
     for (const name of ['ic_launcher', 'ic_launcher_round', 'ic_launcher_foreground'])
-      assert.ok(paths.has(`android/app/src/main/res/mipmap-${density}/${name}.png`))
-  assert.ok(paths.has('ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'))
+      assert.ok(paths.has(`src/assets/packaging/android/res/mipmap-${density}/${name}.png`))
+  assert.ok(paths.has('src/assets/packaging/ios/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'))
+  const recipe = JSON.parse(read('mobile-x.json').toString())
+  for (const target of ['app-android', 'app-ios']) {
+    for (const path of Object.values(recipe.manifest[target].distribute.icons)) {
+      assert.ok(paths.has('src/' + path), String(path))
+    }
+  }
   const catalog = JSON.parse(
-    read('ios/App/App/Assets.xcassets/Splash.imageset/Contents.json').toString()
+    read('src/assets/packaging/ios/Assets.xcassets/Splash.imageset/Contents.json').toString()
   )
   for (const entry of catalog.images)
-    assert.ok(paths.has(`ios/App/App/Assets.xcassets/Splash.imageset/${entry.filename}`))
+    assert.ok(paths.has(`src/assets/packaging/ios/Assets.xcassets/Splash.imageset/${entry.filename}`))
   const svg = read(manifest.source).toString()
   assert.equal((svg.match(/<circle\b/g) || []).length, 4, 'one eye and three conversation dots')
   assert.ok(svg.includes('id="fish-tail"') && svg.includes('id="fish-body"'))

@@ -6,19 +6,18 @@ useNativeIconFont()
 import { onUnmounted, watch } from 'vue'
 import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
 import { useAuthStore } from '@/stores/auth'
-import { resumeSession, sessionScope, watchExternalSessions } from '@/services/session'
+import { resumeSession, session, sessionScope, watchExternalSessions } from '@/api/account/session'
+import { config } from '@/config/index'
+import { useBusinessAppearance } from '@mobile-core/business-appearance'
 import { useAppearanceStore, watchSystemAppearance } from '@/stores/appearance'
-import { appForeground, setAppForeground } from '@/services/app-activity'
-import { checkEntryLocation, disposeEntryLocation, startEntryLocation, suspendEntryLocation } from '@/services/entry-location'
-import { disposeEntryPrivacy, entryPrivacyReady, startEntryPrivacy } from '@/services/entry-privacy'
-import { createAppForeground, type NativeAppStateSource } from '@mobile-core/app-foreground'
+import { appForeground, setAppForeground } from '@/stores/entry/app-activity'
+import { checkEntryLocation, disposeEntryLocation, startEntryLocation, suspendEntryLocation } from '@/stores/entry/entry-location'
+import { disposeEntryPrivacy, entryPrivacyReady, startEntryPrivacy } from '@/stores/entry/entry-privacy'
+import { createAppForeground } from '@mobile-core/app-foreground'
 import { useAppBack } from '@mobile-core/app-back'
 import { refreshSystemInsets } from '@mobile-core/system-insets'
-// #ifdef H5
-import { App as NativeApp } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
-// #endif
 useAppBack()
+useBusinessAppearance(() => entryPrivacyReady.value ? session.value : null, config.supabaseUrl, config.supabaseKey)
 let activity: ReturnType<typeof createAppForeground> | undefined
 let launched = false, privateServicesStarted = false
 function startApprovedServices() {
@@ -41,22 +40,15 @@ onLaunch(() => {
   watchSystemAppearance()
   startEntryPrivacy()
   startApprovedServices()
-  let native: NativeAppStateSource | undefined
-  // #ifdef H5
-  if (Capacitor.isNativePlatform()) native = NativeApp
-  // #endif
-  activity = createAppForeground(
-    (foreground) => {
-      setAppForeground(foreground)
-      if (foreground && entryPrivacyReady.value) {
-        refreshSystemInsets()
-        useAppearanceStore().refreshSystem()
-        void resumeSession()
-        void checkEntryLocation()
-      }
-    },
-    { native }
-  )
+  activity = createAppForeground((foreground) => {
+    setAppForeground(foreground)
+    if (foreground && entryPrivacyReady.value) {
+      refreshSystemInsets()
+      useAppearanceStore().refreshSystem()
+      void resumeSession()
+      void checkEntryLocation()
+    }
+  })
 })
 onShow(() => activity?.setVisible(true))
 onHide(() => activity?.setVisible(false))
@@ -78,7 +70,7 @@ onUnmounted(() => {
 @use './styles/account.scss';
 // Use the same platform font stack on H5 and WeChat. The shared icon font remains embedded.
 @include mobile.apply('tms', $embed-body-font: false);
-@include workspace.apply('fishing');
+@include workspace.apply('fishing', $glass-error-panels: true);
 @include grouped.styles();
 @include theme.tokens();
 @include fishing.components();
@@ -93,4 +85,9 @@ onUnmounted(() => {
 @if meta.mixin-exists('glass-panels', 'workspace') {
   @include workspace.glass-panels('fishing', '.panel');
 }
+/* #ifdef APP-ANDROID || APP-HARMONY */
+// Reading panels keep their paper under the reflection, including dark mode.
+// Lists without a canvas retain the shared gradient on the same surface.
+.panel { background-color: var(--mobile-glass-card-paper, var(--paper)); }
+/* #endif */
 </style>

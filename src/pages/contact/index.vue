@@ -2,11 +2,14 @@
 
 import { computed, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
-import FishingShell from '@/components/FishingShell.vue'
+import FishingShell from '@/components/layout/FishingShell/index.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
+// #ifdef APP-ANDROID || APP-HARMONY
+import MobileGlassCardLight from '@mobile-core/components/MobileGlassCardLight.vue'
+// #endif
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileImagePreview from '@mobile-core/components/MobileImagePreview.vue'
-import { LEGAL_CONTACT } from '@/domain/legal'
+import { LEGAL_CONTACT } from '@/utils/account/legal'
 import { useSystemInsets } from '@mobile-core/system-insets'
 
 const systemInsets = useSystemInsets()
@@ -74,9 +77,13 @@ function copyNumber(label: string, value: string) {
           v-for="code in codes"
           :key="code.image"
           class="panel contact-code"
+          :class="{ 'contact-code--single': !groupAvailable }"
           :aria-label="`查看${code.title}二维码`"
           @click="preview(code)"
         >
+          <!-- #ifdef APP-ANDROID || APP-HARMONY -->
+          <MobileGlassCardLight />
+          <!-- #endif -->
           <view class="row">
             <text class="grow menu-label">{{ code.title }}</text>
             <MobileIcon name="chevron" :size="16" />
@@ -108,7 +115,10 @@ function copyNumber(label: string, value: string) {
   margin-left: -5px;
   margin-right: -5px;
 }
-.contact-code { flex: 1 1 132px; min-width: 0; margin: 5px; }
+.contact-code { position: relative; flex: 1 1 132px; min-width: 0; margin: 5px; background-image: none; }
+/* #ifdef APP-HARMONY */
+.contact-code--single { margin-top: 0; margin-bottom: 0; }
+/* #endif */
 /* #endif */
 .contact-code__caption { text-align: center; }
 .contact-intro { margin-top: 6px; margin-bottom: 8px; }
@@ -146,8 +156,9 @@ function copyNumber(label: string, value: string) {
 }
 /* #ifdef APP && VUE3-VAPOR */
 .contact-detail-row {
+  /* MobileAction supplies the same 44px minimum as H5. Let a wrapped
+     label grow the row and keep the 1px divider outside the target. */
   flex-direction: row;
-  min-height: 49px;
 }
 /* #endif */
 .contact-details > .caption:last-child {

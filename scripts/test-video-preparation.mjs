@@ -27,7 +27,7 @@ try{
  await page.goto(`${base}/video-test-shell`)
  await page.evaluate(async()=>{
   window.preparation=await import('/src/_mobile-core/video-prepare.ts')
-  window.conversion=await import('/src/platforms/video-conversion.ts')
+  window.conversion=await import('/src/utils/platform/media/video-conversion.ts')
   window.results=[]
  })
  for(const name of fixtures.keys()){
@@ -94,7 +94,7 @@ try{
   const original=AudioEncoder.isConfigSupported
   AudioEncoder.isConfigSupported=async config=>({supported:false,config})
   try{
-   const {convertBrowserVideo}=await import('/src/platforms/video-conversion.ts')
+   const {convertBrowserVideo}=await import('/src/utils/platform/media/video-conversion.ts')
    try{await convertBrowserVideo(await(await fetch('/video-fixture/generated.webm')).blob(),{maxBytes:20*1024*1024});return'unexpected muted success'}catch(error){return error.code}
   }finally{AudioEncoder.isConfigSupported=original}
  })

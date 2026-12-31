@@ -1,5 +1,7 @@
 # 站内通知
 
+现行验收命令见 [构建与验证](../README.md#构建与验证)。下文记录当时执行的检查，已退役的隔离脚本仅保留历史名称。
+
 ## 范围与入口
 
 从“设置与隐私 → 通知设置”进入。沿用 Pro 的导航、操作按钮、分段选择器、弹层和页面活动状态，不增加底部导航。
@@ -39,6 +41,5 @@
 最终开发／正式H5各58项通过，本地PostgreSQL474项、Node175项与类型检查通过；H5／微信构建和Android／iOS网页资源同步完成。657个当前扫描产物文件未出现高德服务端安全码；该扫描包括此前已有的体验H5产物，本轮未重建体验H5。
 
 安全顾问仍有原先的[泄露密码保护未启用提示](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)（由账号任务处理）。新私有表的[“RLS enabled no policy”](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy)是默认拒绝设计，不应为消除此 INFO 加上客户端表权限。新索引尚未使用的 INFO 不能作为删除分页和外键索引的依据。
-
 
 小程序／原生仅编译和资源同步不能替代设备验收；系统推送、运营审核人员和真实发布配置仍需另行完成。

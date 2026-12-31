@@ -8,10 +8,10 @@ import {
   freshCatch,
   tripCatches,
   validateCatches
-} from '../src/domain/trip-catches'
-import { draftFromTrip, freshDraft } from '../src/domain/rules'
-import { editAttempt, editFields, postEditDraft } from '../src/domain/content-edit'
-import type { Trip } from '../src/domain/models'
+} from '../src/utils/content/trip-catches'
+import { draftFromTrip, freshDraft } from '../src/utils/shared/rules'
+import { editAttempt, editFields, postEditDraft } from '../src/utils/content/content-edit'
+import type { Trip } from '../src/utils/shared/models'
 const records = [
   { species: '鲫鱼', count: 3, weight_kg: 0.3 },
   { species: '鲤鱼', count: 1, weight_kg: null }

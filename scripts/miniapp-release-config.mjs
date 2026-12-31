@@ -1,4 +1,4 @@
-import project from '../src/project.json' with { type: 'json' }
+import project from '../src/config/project.json' with { type: 'json' }
 
 export const confirmedAppId = 'wx9f631f76bb1543e0'
 export const confirmedProjectUrl = project.supabaseUrl

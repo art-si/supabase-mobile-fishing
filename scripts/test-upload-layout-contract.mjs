@@ -68,7 +68,7 @@ const trayStyle = await readFile(resolve(output,'MobileMediaTray.wxss'),'utf8')
 assert.match(trayStyle,/height:\s*112px/)
 const evidenceStyle = await readFile(resolve(output,'MobileEvidence.wxss'),'utf8')
 assert.match(evidenceStyle,/flex:\s*0 0 112px/); assert.doesNotMatch(evidenceStyle,/(?:top|right):\s*-\d/)
-const interaction = await readFile('src/components/CommentsSheet.vue', 'utf8')
+const interaction = await readFile('src/components/discussion/CommentsSheet/index.vue', 'utf8')
 assert.match(interaction, /v-if="enabled === false"[^>]*>[\s\S]*?评论和回复已关闭/)
 assert.match(interaction, /enabled\.value === true &&/, 'sending requires an enabled comment switch')
 const editor = interaction.match(/<MobileCommentComposer v-else-if="enabled && editing"[\s\S]*?<\/MobileCommentComposer>/)?.[0]
@@ -77,11 +77,13 @@ assert.match(editor, /<MobileMediaUploader v-if="auth.signedIn"[^>]*:limit="6"/)
 assert.doesNotMatch(interaction.replace(editor, ''), /<MobileMediaUploader|<MobileMediaTray|<textarea/, 'no upload or input outside the gated composer')
 
 const photo=`data:image/png;base64,${(await readFile('assets/brand/fish-symbol.png')).toString('base64')}`
+const video=`data:video/mp4;base64,${(await readFile('tests/fixtures/flower-cc0.mp4')).toString('base64')}`
 const entry=resolve(output,'entry.mjs')
 await writeFile(entry, `import {createApp,h,ref} from 'vue';import Uploader from ${JSON.stringify(`${core}/components/MobileMediaUploader.vue`)};import Composer from ${JSON.stringify(`${core}/components/MobileCommentComposer.vue`)};
-const make=n=>Array.from({length:n},(_,i)=>({key:'fixture-'+i,path:${JSON.stringify(photo)},kind:i%2?'video':'image',poster:${JSON.stringify(photo)},duration:12,asset:{id:'media-'+i,path:'fixture/'+i,kind:i%2?'video':'image',width:640,height:480}}));
+const localFiles=[{id:'fish-symbol.png',path:${JSON.stringify(photo)},kind:'image'},{id:'flower-cc0.mp4',path:${JSON.stringify(video)},kind:'video'}];
+const make=n=>Array.from({length:n},(_,i)=>{const asset=localFiles[i%2];return {key:String(i),path:asset.path,kind:asset.kind,poster:${JSON.stringify(photo)},asset}});
 const normal=ref(make(2)),compact=ref(make(2)),picker=ref();window.fixture={previews:0,uploads:0,choices:0,setCount:n=>{normal.value=make(n);compact.value=make(Math.min(n,6))},setEmpty:()=>{normal.value=[];compact.value=[]},setBroken:()=>{for(const items of [normal,compact])items.value=[{...make(1)[0],path:'data:image/png;base64,AAAA'}]},setRetry:()=>{for(const items of [normal,compact])items.value=[{...make(1)[0],asset:undefined,error:'上传未完成，请重试。',retryable:true}]}};
-const upload=async path=>{window.fixture.uploads++;return{id:'isolated-upload',kind:'image',path,width:80,height:80}};
+const upload=async()=>{window.fixture.uploads++;throw new Error('离线控件测试未连接上传服务')};
 const props=(items,dense)=>({modelValue:items.value,'onUpdate:modelValue':v=>{items.value=v},scope:dense?'comment':'post',active:true,disabled:false,limit:dense?6:9,accept:['image','video'],uploadImage:upload,uploadVideo:upload,errorText:String,compact:dense,hideAddButton:dense,uploadLabel:'添加图片 / 视频'});
 createApp({render(){return h('main',{},[h('section',{class:'card',id:'form'},[h('div',{class:'heading'},[h('strong',{},'图片 / 视频'),h('span',{},normal.value.length+' / 9')]),h(Uploader,props(normal,false)),h('p',{class:'caption'},'照片和视频可混合添加，最多9项。')]),h('section',{class:'card',id:'comment'},[h(Composer,{showCamera:true,sendDisabled:false,showMeta:true,onMedia:()=>{window.fixture.choices++;picker.value.choose('album')},onCamera:()=>{window.fixture.choices++;picker.value.choose('camera')}},{default:()=>h('textarea',{value:'分享有用的经验，友善交流',style:'display:block;width:100%;height:68px;border:0;resize:none;background:transparent;color:inherit;font:inherit'}),attachments:()=>h(Uploader,{...props(compact,true),ref:picker}),meta:()=>h('span',{},'附件 '+compact.value.length+'/6')})])]);}}).component('scroll-view',{props:{scrollX:Boolean,scrollY:Boolean},setup(props,{slots,attrs}){return()=>h('div',{...attrs,'data-native-scroll':true,style:{overflowX:props.scrollX?'auto':'hidden',overflowY:'hidden',scrollbarWidth:'none'}},slots.default?.())}}).component('image',{props:['src'],setup(p,{attrs}){return()=>h('img',{...attrs,src:p.src})}}).component('wd-icon',{setup(){return()=>h('span',{'aria-hidden':true,class:'fixture-video-icon'},'▶')}}).mount('#app');`)
 css.push(sass.compileString(await readFile(`${core}/styles/icons.scss`,'utf8')+'\n@include embed();').css)
@@ -148,7 +150,7 @@ try {
  await page.evaluate(()=>window.fixture.setCount(6));await page.locator('#comment [data-native-scroll]').evaluate(node=>{node.scrollLeft=node.scrollWidth})
  await page.locator('#comment .mobile-evidence__remove').last().click();assert.equal(await page.locator('#comment .mobile-evidence__item').count(),5);assert.equal(await page.evaluate(()=>window.fixture.previews),1)
  await page.evaluate(()=>window.fixture.setEmpty());const choose=page.waitForEvent('filechooser');await page.getByRole('button',{name:'添加图片 / 视频',exact:true}).last().click();const input=await choose
- await input.setFiles({name:'isolated.png',mimeType:'image/png',buffer:await readFile('assets/brand/fish-symbol.png')});await page.waitForFunction(()=>window.fixture.uploads===1)
+ await input.setFiles({name:'fish-symbol.png',mimeType:'image/png',buffer:await readFile('assets/brand/fish-symbol.png')});await page.waitForFunction(()=>window.fixture.uploads===1)
  assert.equal(await page.locator('#comment .mobile-evidence__item').count(),1);assert.equal(await page.evaluate(()=>window.fixture.choices),1)
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
  await writeFile(resolve(output,'result.json'),JSON.stringify({checks,errors,requests,interactive:{deleteDidNotPreviewOrChoose:true,lastHorizontalItemRemovable:true,emptyPickerStayedMounted:true},boundary:'Actual shared source SFC/browser geometry and official WXML/WXSS parser. Native chooser callbacks, physical keyboard and phone rendering remain device acceptance.'},null,2))

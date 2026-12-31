@@ -10,11 +10,3 @@ export function nativeBindings(template) {
   assert.ok(Object.values(fields).every(Boolean), 'Missing compiled native map or draggable-pin binding')
   return fields
 }
-
-export async function mapScreenshot(client, path) {
-  for (let attempt = 1; ; attempt++) {
-    try { return await client.screenshot({ path }) } catch (error) {
-      if (attempt >= 3 || !/timeout waiting for automator response|Timed out SDK screenshot/i.test(error.message)) throw error
-    }
-  }
-}

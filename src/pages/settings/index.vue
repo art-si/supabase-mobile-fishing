@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { UserFacingError } from '@/domain/user-errors'
+import { UserFacingError } from '@/utils/account/user-errors'
 
 import { ref, watch } from 'vue'
 import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
-import FishingShell from '@/components/FishingShell.vue'
-import FishMark from '@/components/FishMark.vue'
-import ReportEmailContactSheet from '@/components/ReportEmailContactSheet.vue'
+import FishingShell from '@/components/layout/FishingShell/index.vue'
+import FishMark from '@/components/layout/FishMark/index.vue'
+import ReportEmailContactSheet from '@/components/reports/ReportEmailContactSheet/index.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileSectionHeading from '@mobile-core/components/MobileSectionHeading.vue'
@@ -14,16 +14,16 @@ import MobileBottomSheet from '@mobile-core/components/MobileBottomSheet.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
 import { useAppearanceStore } from '@/stores/appearance'
 import { useAuthStore } from '@/stores/auth'
-import { useMutation } from '@/composables/useMutation'
+import { useMutation } from '@/composables/requests/useMutation'
 import {
   sessionRequest,
   saveSession,
   clearPrivateDrafts,
   sessionScope,
   sessionNotice
-} from '@/services/session'
-import { moderation } from '@/services/moderation'
-import { rememberedLogin } from '@/services/login-memory'
+} from '@/api/account/session'
+import { moderation } from '@/api/content/moderation'
+import { rememberedLogin } from '@/stores/login/login-memory'
 const installedVersion = uni.getAppBaseInfo().appVersion || ''
 const appearance = useAppearanceStore()
 const auth = useAuthStore(),
@@ -32,29 +32,41 @@ const auth = useAuthStore(),
   deletionKeyboardHeight = ref(0),
   logoutOpen = ref(false),
   confirmText = ref('')
-const canReview = ref(false), emailContactOpen = ref(false), emailContactNotice = ref('')
+const emailContactOpen = ref(false), emailContactNotice = ref('')
 import { nativeMenuRowStyle as settingsRowStyle } from '@mobile-core/native-style-tokens'
+const reviewRow = ref<'hidden' | 'checking' | 'allowed'>('hidden')
 let accessVersion = 0
-function clearAccess() {
+let settingsVisible = false
+function suspendAccess() {
+  settingsVisible = false
   accessVersion++
-  canReview.value = false
+  // Keep the existing row's height on return, never its permission.
+  if (reviewRow.value === 'allowed') reviewRow.value = 'checking'
 }
 async function checkAccess() {
-  clearAccess()
-  if (!auth.signedIn) return
-  const current = accessVersion
+  const current = ++accessVersion
+  if (!settingsVisible || !auth.signedIn) {
+    reviewRow.value = 'hidden'
+    return
+  }
+  if (reviewRow.value === 'allowed') reviewRow.value = 'checking'
   try {
     const result = await moderation<{ allowed: boolean }>('access')
-    if (current === accessVersion) canReview.value = result.allowed
+    if (current === accessVersion) reviewRow.value = result.allowed ? 'allowed' : 'hidden'
   } catch {
-    /* Capability checks fail closed without interrupting ordinary settings. */
+    if (current === accessVersion) reviewRow.value = 'hidden'
   }
 }
+function openReview() {
+  if (settingsVisible && auth.signedIn && reviewRow.value === 'allowed')
+    uni.navigateTo({ url: '/pages/moderation/index' })
+}
 onShow(() => {
+  settingsVisible = true
   void checkAccess()
 })
-onHide(clearAccess)
-onUnload(clearAccess)
+onHide(suspendAccess)
+onUnload(suspendAccess)
 watch(deletion, (open) => {
   error.value = ''
   confirmText.value = ''
@@ -69,8 +81,10 @@ watch(
     emailContactOpen.value = false
     emailContactNotice.value = ''
     confirmText.value = ''
+    reviewRow.value = 'hidden'
     void checkAccess()
-  }
+  },
+  { flush: 'sync' }
 )
 // Let the native popup finish its fade before reLaunch destroys the settings page.
 let confirmedLogoutScope: number | undefined
@@ -115,14 +129,14 @@ async function deleteAccount() {
     ><view class="fishing-content stack">
       <view class="panel fishing-menu fishing-menu--inset">
         <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" aria-label="外观设置"
-          @click="uni.navigateTo({ url: '/pages/settings/appearance' })">
+          @click="uni.navigateTo({ url: '/pages/settings/Appearance' })">
           <MobileIcon name="sliders2" :size="22" :color="appearance.palette.lake" />
           <view class="settings-nav-copy"><text class="menu-label">外观设置</text><text class="caption settings-nav-caption">显示模式、主题色和液态玻璃</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
         </MobileAction>
       </view>
       <view v-if="auth.signedIn" class="panel fishing-menu fishing-menu--inset mobile-stack-item">
-        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/account/security' })">
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/account/Security' })">
           <MobileIcon name="lock" :size="22" :color="appearance.palette.lake" />
           <view class="settings-nav-copy"><text class="menu-label">账号与安全</text><text class="caption settings-nav-caption">手机号、登录邮箱和密码</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
@@ -139,10 +153,11 @@ async function deleteAccount() {
           <view class="settings-nav-copy"><text class="menu-label">我的邮箱资料</text><text class="caption settings-nav-caption">官方渠道邮件联系</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
         </MobileAction>
-        <view v-if="canReview" class="fishing-menu__divider" aria-hidden="true" />
-        <MobileAction v-if="canReview" class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/moderation/index' })">
+        <view v-if="reviewRow !== 'hidden'" class="fishing-menu__divider" aria-hidden="true" />
+        <MobileAction v-if="reviewRow !== 'hidden'" class="list-row settings-row" :style="settingsRowStyle(true)"
+          :disabled="reviewRow !== 'allowed'" :aria-busy="reviewRow === 'checking'" @click="openReview">
           <MobileIcon name="shield" :size="22" :color="appearance.palette.lake" />
-          <view class="settings-nav-copy"><text class="menu-label">内容审核</text><text class="caption settings-nav-caption">待审内容</text></view>
+          <view class="settings-nav-copy"><text class="menu-label">内容审核</text><text class="caption settings-nav-caption">{{ reviewRow === 'checking' ? '正在核实' : '待审内容' }}</text></view>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
         </MobileAction>
       </view>
@@ -152,13 +167,13 @@ async function deleteAccount() {
         <text class="muted settings-privacy-copy">新建动态和钓位默认公开，保存前可调整谁可以看。钓位展示精确位置，出钓日志仅自己可见。</text>
       </view>
       <view class="panel fishing-menu fishing-menu--inset mobile-stack-item">
-        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/settings/legal?type=privacy' })">
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/settings/Legal?type=privacy' })">
           <MobileIcon name="shield-lock" :size="22" :color="appearance.palette.lake" />
           <text class="grow menu-label settings-nav-label">隐私说明</text>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
         </MobileAction>
         <view class="fishing-menu__divider" aria-hidden="true" />
-        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/settings/legal?type=terms' })">
+        <MobileAction class="list-row settings-row" :style="settingsRowStyle(true)" @click="uni.navigateTo({ url: '/pages/settings/Legal?type=terms' })">
           <MobileIcon name="document" :size="22" :color="appearance.palette.lake" />
           <text class="grow menu-label settings-nav-label">用户协议</text>
           <MobileIcon class="settings-link-arrow" name="chevron" :size="14" :color="appearance.palette.reed" />
@@ -242,6 +257,9 @@ async function deleteAccount() {
   display: flex;
   flex-direction: column;
   padding: 0 8px;
+  /* #ifdef APP-HARMONY */
+  --mobile-section-heading-gap: 4px;
+  /* #endif */
   /* #ifndef APP && VUE3-VAPOR */
   gap: 4px;
   /* #endif */

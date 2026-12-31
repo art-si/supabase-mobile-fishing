@@ -1,5 +1,7 @@
 # 评论拍照平台边界
 
+现行验收命令见 [构建与验证](../README.md#构建与验证)。下文记录当时执行的检查，已退役的隔离脚本仅保留历史名称。
+
 2026-11-20。评论拍照入口仅在微信小程序和 Capacitor App 显示，普通 H5 网页隐藏。`canUseCamera()` 判断编译平台和真实 Capacitor 原生环境；`chooseCommentCamera()` 在普通网页中也会直接拒绝，既不加载 Camera 插件，也不使用文件选择器冒充拍照。
 
 小程序委托共用的 `chooseMediaFiles(1, ['image'], 'camera')`，实际调用 `uni.chooseMedia`。App 使用固定版本 `@capacitor/camera@8.2.6` 的 `Camera.getPhoto`，来源明确为 `CameraSource.Camera`、后置相机、URI 结果，不自动保存到相册。此 API 在插件 8.x 仍可用，官方自 8.1 起提供新 `takePhoto` API 并将旧入口标为 deprecated；当前按既定接口使用仍受支持的真实相机入口。见 [Camera 官方文档](https://capacitorjs.com/docs/apis/camera)。

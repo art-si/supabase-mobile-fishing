@@ -1,4 +1,4 @@
-// Local UI contract only. No authentication, publication, or device keyboard request is sent.
+import { loginLocalH5 } from './ui-contract-target.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -9,24 +9,15 @@ await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const context = await browser.newContext({
   viewport: { width: 375, height: 812 }, reducedMotion: 'reduce',
-  permissions: ['geolocation'], geolocation: { longitude: 120.62, latitude: 31.32 },
   serviceWorkers: 'block'
 })
 const checks = []
-await context.addInitScript(() => localStorage.setItem('dyj.auth.v1', JSON.stringify({ type: 'object', data: {
-  access_token: 'isolated-time-ui', refresh_token: 'isolated-time-refresh',
-  expires_at: Date.now() / 1000 + 3600, user: { id: '11111111-1111-4111-8111-111111111111' }
-} })))
-await context.routeWebSocket(/supabase\.co/, (socket) => socket.close())
-await context.route('https://jupuypvmgjpnpntfetqv.supabase.co/**', (route) => route.fulfill({
-  headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
-  json: { items: [], profile: { nickname: '隔离界面验收' } }
-}))
 const page = await context.newPage()
 const errors = []
-page.on('pageerror', (e) => errors.push(e.message))
+page.on('pageerror', () => errors.push('页面运行异常'))
 try {
-  await page.goto(`${base}/#/pages/post/compose`)
+  await loginLocalH5(page, base)
+  await page.goto(`${base}/#/pages/post/Compose`)
   const trigger = page.getByRole('button', { name: '选择出钓时间', exact: true })
   await page.getByRole('button', { name: '鱼情详情', exact: true }).click()
   await trigger.waitFor()
@@ -78,7 +69,7 @@ try {
     }))
     assert.equal(alignment.length, 2, `${name}: both time columns are rendered`)
     assert.ok(alignment.every((a) => Math.abs(a.indicator.y - a.selected.y) <= 1), `${name}: selected time is centered in both columns`)
-    await page.screenshot({ path: `${output}/${name}.png` })
+
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'hidden' })
     checks.push(`${name}: no overflow, footer reachable, Escape closes the time sheet`)

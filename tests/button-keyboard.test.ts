@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
+import { applicationRoot } from '../scripts/mobile-pro.mjs'
 
 function harness() {
   class Button extends EventTarget {
@@ -20,7 +20,7 @@ function harness() {
   }
   const button = new Button()
   const exports: Record<string, any> = {}
-  const source = readFileSync(resolve(resolveMobileProRoot(), 'packages/mobile-core/src/action-keyboard.ts'), 'utf8')
+  const source = readFileSync(resolve(applicationRoot, 'src/_mobile-core/action-keyboard.ts'), 'utf8')
   runInNewContext(ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
   }).outputText, { exports, EventTarget, HTMLElement: Button, document: { activeElement: button } })

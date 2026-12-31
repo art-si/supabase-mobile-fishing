@@ -4,7 +4,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import * as Vue from 'vue'
 
-const servicePath = new URL('../src/services/entry-location.ts', import.meta.url)
+const servicePath = new URL('../src/stores/entry/entry-location.ts', import.meta.url)
 const { outputText } = ts.transpileModule(readFileSync(servicePath, 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
 })
@@ -28,10 +28,9 @@ function harness() {
     vue: Vue,
     './app-activity': { appForeground: state.foreground },
     './entry-privacy': { entryPrivacyReady: state.private },
-    '@/domain/rules': { validCoordinates: (lon: number, lat: number) => lon !== 0 && lat !== 0 },
+    '@/utils/shared/rules': { validCoordinates: (lon: number, lat: number) => lon !== 0 && lat !== 0 },
     '@mobile-core/location-error': { locationFailure: (error: { code?: string }) => error.code || 'unavailable' },
-    '@/platforms/entry-location': {
-      openAndroidLocationSettings: async () => false,
+    '@/utils/platform/map/entry-location': {
       readEntryPermission: async (changed: typeof listener) => {
         state.reads++
         listener = changed
@@ -47,7 +46,7 @@ function harness() {
   class Clock extends Date { static now() { return now } }
   new Function('module','exports','require','Date', outputText)(impl, impl.exports,
     (name: string) => dependencies[name] ?? assert.fail('Unexpected module: ' + name), Clock)
-  const api = impl.exports as typeof import('../src/services/entry-location')
+  const api = impl.exports as typeof import('../src/stores/entry/entry-location')
   return { ...state, state, api, age: (milliseconds: number) => { now += milliseconds },
     permissionChange: (next: PermissionState) => { state.permission = next; listener?.(next) } }
 }

@@ -4,9 +4,9 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as vue from 'vue'
-import type { Media } from '../src/domain/models'
+import type { Media } from '../src/utils/shared/models'
 
-const component = readFileSync(new URL('../src/components/FishingPhotos.vue', import.meta.url), 'utf8')
+const component = readFileSync(new URL('../src/components/media/FishingPhotos/index.vue', import.meta.url), 'utf8')
 const setup = component.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]
 const compiled = ts.transpileModule(setup + '\nexport { refreshVideoSrc }', {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
@@ -24,7 +24,7 @@ test('video retry signs only the selected asset and discards a late signature af
       vue,
       '@/stores/auth': { useAuthStore: () => account },
       '@mobile-core/video-poster': { clearVideoPosterScope() {} },
-      '@/services/media': {
+      '@/api/content/media': {
         async resolvePhotos([{ media }]: { media: Media[] }[]) {
           signatures++
           assert.equal(media.length, 1)

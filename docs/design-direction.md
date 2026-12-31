@@ -67,7 +67,7 @@
 - 社区举报补齐「问题说明 → 我的举报 → 审核员处理 → 结果」：普通入口留在内容旁，管理入口放在原内容审核内，不增加底栏。依据 Apple `lists-and-tables.md › Content` 的简短列表与全文详情、`entering-data.md › Best practices` 的明确输入及 `alerts.md › Buttons` 的具体结果文案，区分「隐藏内容并结案」与「不处理内容并结案」。使用已有湖畔青等语义变量、16px正文与48px动作，不新增颜色、装饰或统计图。UI UX 的全局查询返回社区营销模板，未采用；收窄到 Minimalism 后只采用功能优先和留白，`error recovery confirmation` 命中原位恢复与可访问反馈。320/375/440、横屏、宽屏和深色150%文字检查由实际H5截图验证；操作状态与真实部署边界见社区举报文档。
 - 替换、删除、拉黑复用 Pro 的确认框，取消默认获得焦点，支持 Escape；业务皮肤补齐明暗的危险底色与主按钮文字色。审核说明为空时定位输入框；所有弹层保留安全区边距。
 
-完整色值唯一来源为 `src/domain/appearance.ts`。下面旧色表是第一版基线；当前以该文件为准。正文、辅助文字、主操作、警告和错误的 66 个色对已计算，均不低于 4.5:1。
+完整色值唯一来源为 `src/utils/account/appearance.ts`。下面旧色表是第一版基线；当前以该文件为准。正文、辅助文字、主操作、警告和错误的 66 个色对已计算，均不低于 4.5:1。
 
 `apple-design`、`ui-ux-pro-max` 已按 Pro 的固定提交安装到 `.agents/skills/`，来源见 `node_modules/supabase-mobile-pro/skills-lock.json`，约定见 `AGENTS.md`。本轮 UI UX 全局查询偏向营销布局，未采用紫色社区模板；收窄到 Minimalism 后只采用留白、单一强调色与功能优先原则。Vue 查询用于计算派生主题状态。Apple 重点采用 `feedback.md › Best practices` 的就近反馈、`dark-mode.md › Best practices` 的系统明暗和布局适配。
 
@@ -148,7 +148,7 @@ Apple Design 用于层级、导航、安全区、字号、触区与交互审查�
 | 深度       | 轻描边与浅阴影，列表以分组与留白组织                       |
 | 动效       | 触压约 120ms、轻切换约 180ms；减少动态时去位移             |
 
-字号、间距、圆角和触区统一从 `src/styles/fishing-tokens.scss` 读取。三套皮肤的明暗色值定义在 `src/domain/appearance.ts`，页面通过语义颜色变量使用。H5 根字号尊重浏览器首选字号，常规按钮字默认 14px。顶栏、页面内容、地图搜索与地图操作共用安全区页边距。宽屏账号表单的顶栏随表单一起收窄。
+字号、间距、圆角和触区统一从 `src/styles/fishing-tokens.scss` 读取。三套皮肤的明暗色值定义在 `src/utils/account/appearance.ts`，页面通过语义颜色变量使用。H5 根字号尊重浏览器首选字号，常规按钮字默认 14px。顶栏、页面内容、地图搜索与地图操作共用安全区页边距。宽屏账号表单的顶栏随表单一起收窄。
 
 水域地图在设备许可后打开当前位置附近。有匹配的水域轮廓时可直接查看附近水域。拒绝定位时，从全国视图按城市、地点或水域搜索。选点仍需用户确认。
 
@@ -252,7 +252,7 @@ UI UX 的 `stale data refresh feedback` 命中泛刷新/批量操作，不适用
 
 依据：`apple-design/references/hig/managing-accounts.md › Best practices` 的 “Refer only to authentication methods that are available in the current context” 与延后强制登录；`entering-data.md › Best practices` 的粘贴和就近校验；`ui-ux-pro-max` 的主操作层级、渐进披露、焦点与大字规则。横向品牌行和无卡片表单是本项目的设计判断，不声称是Apple指定样式。
 
-现行主题色核验：三皮肤明暗共六种组合，正文/页面底对比度12.20–15.31:1、辅助字/页面底5.32–8.93:1、主按钮文字/底色6.41–9.16:1、链接/内容面6.41–9.38:1。数值来自`src/domain/appearance.ts`的实际色值；不能替代焦点、布局及设备截图验收。
+现行主题色核验：三皮肤明暗共六种组合，正文/页面底对比度12.20–15.31:1、辅助字/页面底5.32–8.93:1、主按钮文字/底色6.41–9.16:1、链接/内容面6.41–9.38:1。数值来自`src/utils/account/appearance.ts`的实际色值；不能替代焦点、布局及设备截图验收。
 
 微信避开状态栏和胶囊，底栏实色，授权使用平台按钮。H5 尊重浏览器返回与字体缩放。Capacitor 处理系统安全区、Android 返回、原生权限与号码认证页面。宽屏保持正文阅读宽度，地图可和列表并排。
 

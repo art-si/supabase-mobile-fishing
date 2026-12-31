@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { reportDecisions, type ContentReportReview } from '../src/domain/content-reports'
+import { reportDecisions, type ContentReportReview } from '../src/utils/content/content-reports'
 const item = {
   report: { status: 'pending' },
   content: { status: 'published' },

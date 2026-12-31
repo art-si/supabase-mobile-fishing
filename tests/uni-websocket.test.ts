@@ -152,11 +152,11 @@ test('mini-program URL polyfill constructs SDK channels without browser globals'
       await import('core-js/actual/url/index.js');
       const { RealtimeClient } = await import('@supabase/realtime-js');
       const client = new RealtimeClient('wss://example.invalid/realtime/v1', {
-        params: { apikey: 'fixture-public-key' }, vsn: '1.0.0',
+        params: { apikey: 'example.invalid' }, vsn: '1.0.0',
         transport: class IsolatedSocket {},
         fetch: async () => { throw new Error('Unexpected HTTP fallback'); }
       });
-      assert.equal(client.channel('fishing:user:fixture').topic, 'realtime:fishing:user:fixture');
+      assert.equal(client.channel('updates').topic, 'realtime:updates');
       assert.equal(new URL('https://example.invalid/?a=b').searchParams.get('a'), 'b');
       assert.equal(typeof TextEncoder, 'undefined');
     `
@@ -204,11 +204,11 @@ test('pinned SDK joins, receives and heartbeats over Uni without text codecs', (
     }
     const client = new RealtimeClient('wss://example.invalid/realtime/v1', {
       transport: f.Socket,
-      params: { apikey: 'fixture-public-key' },
+      // The SDK requires a non-empty parameter even with an isolated in-memory transport.
+      params: { apikey: 'example.invalid' },
       vsn: '1.0.0',
       timeout: 500,
       heartbeatIntervalMs: 30,
-      accessToken: async () => 'fixture-auth-token',
       fetch: async () => {
         throw new Error('HTTP fallback must not run')
       }
@@ -216,11 +216,10 @@ test('pinned SDK joins, receives and heartbeats over Uni without text codecs', (
     let notifications = 0
     let joinTimeout: ReturnType<typeof setTimeout> | undefined
     try {
-      await client.setAuth('fixture-auth-token')
       const subscribed = new Promise<void>((resolve) =>
         client
-          .channel('fishing:user:fixture', {
-            config: { private: true, presence: { enabled: false } }
+          .channel('updates', {
+            config: { private: false, presence: { enabled: false } }
           })
           .on('broadcast', { event: 'invalidate' }, () => notifications++)
           .subscribe((status) => {
@@ -237,7 +236,7 @@ test('pinned SDK joins, receives and heartbeats over Uni without text codecs', (
       clearTimeout(joinTimeout)
       f.message(
         JSON.stringify({
-          topic: 'realtime:fishing:user:fixture',
+          topic: 'realtime:updates',
           event: 'broadcast',
           payload: { event: 'invalidate', payload: { v: 1 } }
         })

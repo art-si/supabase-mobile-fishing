@@ -1,6 +1,8 @@
 # Video covers and shared preview
 
-The shared implementation lives in `supabase-mobile-pro/packages/mobile-core/src/video-poster.ts`, `MobileMediaGallery.vue`, and `MobileMediaUploader.vue`. Fishing passes its session boundary through `FishingPhotos`; comment uploads use `posterScope` when their upload queue is scoped to a post as well as an account.
+Current checks are listed in the [README](../README.md#构建与验证). Names of retired isolated test scripts below identify historical results.
+
+The shared implementation lives in `supabase-mobile-pro/packages/mobile-core/src/utils/media/video/video-poster.ts`, `MobileMediaGallery.vue`, and `MobileMediaUploader.vue`. Fishing passes its session boundary through `FishingPhotos`; comment uploads use `posterScope` when their upload queue is scoped to a post as well as an account.
 
 - H5 decodes an actual frame after metadata and a short seek (up to 0.25 seconds). The decoder listens for data, canplay, and seek completion, with a 12-second deadline starting only when one of two decoder slots becomes available.
 - Successful covers are kept in session memory for up to ten minutes, bounded to 32 entries and approximately 8 MB. The key includes the account/session and media id, so renewing a signed video URL does not discard a valid frame. Nothing is stored in localStorage, IndexedDB, or a public media URL. Reloading the app decodes again.

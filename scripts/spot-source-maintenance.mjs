@@ -23,7 +23,7 @@ if (operation === 'bundle') {
   await include(resolve(base, 'deno.json'))
   console.log(JSON.stringify({ entrypoint_path, files: [...files.values()] }))
 } else {
-  const cities = JSON.parse(await readFile(resolve(root, 'src/domain/data/cities.json'), 'utf8')).map(city => city.name)
+  const cities = JSON.parse(await readFile(resolve(root, 'src/assets/data/cities.json'), 'utf8')).map(city => city.name)
   const sources = JSON.parse(await readFile(resolve(root, value), 'utf8'))
   if (!Array.isArray(sources) || !sources.length || sources.length > 100) throw new Error('Expected 1–100 source URLs')
   const seen = new Set()

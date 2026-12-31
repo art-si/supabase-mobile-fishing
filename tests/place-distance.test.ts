@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spotDistanceLabel, fishingDistanceOrigin, fishingMapPoint, placeDistanceLabel } from '../src/domain/place-distance'
+import { spotDistanceLabel, fishingDistanceOrigin, fishingMapPoint, placeDistanceLabel } from '../src/utils/map/place-distance'
 import { distanceMeters } from '../src/_mobile-core/coordinates'
 test('distance uses the current fix, preserves zero and never invents a denied location', () => {
   const origin = { longitude:120, latitude:30 }

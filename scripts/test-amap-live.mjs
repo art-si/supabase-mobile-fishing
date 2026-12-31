@@ -1,4 +1,5 @@
-// Real provider smoke check. No user location, phone, login or fishing data is submitted.
+import { allowDeviceLocation, savePublicMapScreenshot } from './ui-contract-target.mjs'
+// Real provider smoke check. Uses public map queries and the browser location only if the operator enables it.
 // Do not log request URLs/query strings: map SDK URLs contain a public API key.
 import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -13,10 +14,9 @@ const output = resolve(
 mkdirSync(output, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true, proxy: process.env.FISHING_BROWSER_PROXY ? { server: process.env.FISHING_BROWSER_PROXY, bypass: '127.0.0.1,localhost' } : undefined })
 const context = await browser.newContext({
-  viewport: { width: 375, height: 812 }, locale: 'zh-CN',
-  geolocation: { longitude: 120.69, latitude: 31.31, accuracy: 20 }
+  viewport: { width: 375, height: 812 }, locale: 'zh-CN'
 })
-await context.grantPermissions(['geolocation'], { origin: new URL(base).origin })
+await allowDeviceLocation(context, base)
 const page = await context.newPage()
 const searchInput = page.locator('input[aria-label="搜索高德地点"]')
 page.setDefaultTimeout(20000)
@@ -97,7 +97,7 @@ try {
   await page.evaluate(async () => {
     await document.fonts.ready
   })
-  await page.screenshot({ path: resolve(output, 'map-375.png'), fullPage: true })
+  await savePublicMapScreenshot(page, { path: resolve(output, 'map-375.png'), fullPage: true })
   for (const [label, width, height, colorScheme] of [
     ['320-dark', 320, 720, 'dark'],
     ['440', 440, 956, 'light'],
@@ -111,7 +111,7 @@ try {
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       `${label} overflow`
     )
-    await page.screenshot({ path: resolve(output, `map-${label}.png`), fullPage: true })
+    await savePublicMapScreenshot(page, { path: resolve(output, `map-${label}.png`), fullPage: true })
   }
   const proxy = new URL(await page.evaluate(() => window._AMapSecurityConfig?.serviceHost))
   const secured = proxy.pathname === '/_AMapService' &&
@@ -136,14 +136,13 @@ try {
     })
   )
 } catch (error) {
-  await page.screenshot({ path: resolve(output, 'map-failed.png'), fullPage: true }).catch(() => {})
+  await savePublicMapScreenshot(page, { path: resolve(output, 'map-failed.png'), fullPage: true }).catch(() => {})
   // Only app-owned messages, never SDK console errors that might contain keys.
   console.log(
     JSON.stringify({
       check: 'live-amap-search-select',
       passed: false,
       error: String(error?.message || error).replace(/https?:\/\/\S+/g, '[URL withheld]').slice(0, 400),
-      messages: await page.locator('body').innerText().then(text => text.slice(0, 300)),
       issued,
       responses,
       failures

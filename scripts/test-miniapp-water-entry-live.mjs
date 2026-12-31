@@ -6,13 +6,13 @@ import { createRequire } from 'node:module'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { readBuildFiles } from './miniapp-package.mjs'
-import { nativeBindings, mapScreenshot } from './miniapp-map-audit.mjs'
+import { nativeBindings } from './miniapp-map-audit.mjs'
 import { confirmedAppId, confirmedProjectUrl, isLiveConfig } from './miniapp-release-config.mjs'
 
 const build = resolve(process.env.MINIAPP_BUILD_DIR || 'dist/build/mp-weixin')
 const output = resolve(process.env.MINIAPP_ENTRY_OUTPUT || 'artifacts/mini-water-entry-20261124/devtools-live')
-const miniTemplate = await readFile(resolve(build, 'pages/map/components/MiniWaterMap.wxml'), 'utf8')
-const nativeTemplate = await readFile(resolve(build, 'pages/map/components/NativeWaterMap.wxml'), 'utf8')
+const miniTemplate = await readFile(resolve(build, 'pages/map/modules/MiniWaterMap.wxml'), 'utf8')
+const nativeTemplate = await readFile(resolve(build, 'pages/map/modules/NativeWaterMap.wxml'), 'utf8')
 const miniTag = miniTemplate.match(/<view\b[^>]*mini-water-map__selection[^>]*>/)?.[0]
 const bindings = { confirmation: miniTag?.match(/wx:if="{{(\w+)}}"/)?.[1], native: nativeBindings(nativeTemplate) }
 assert.ok(bindings.confirmation, 'Current compiled native confirmation binding must be present')
@@ -24,7 +24,7 @@ const require = createRequire(resolve('artifacts/miniapp-tools/package.json'))
 const client = await require('miniprogram-automator').connect({ wsEndpoint: process.env.WECHAT_AUTOMATOR_WS || 'ws://127.0.0.1:9440' })
 await mkdir(output, { recursive: true })
 const result = { checkedAt: new Date().toISOString(), cases: [], passed: false, physicalPhone: false,
-  boundary: 'Existing real formal DevTools session, mandatory gate position and WeChat native map. Navigation plus public MapContext camera reads only; no search/locate gesture, injected position/account/provider, upload, confirmation or business writes. Structured logs omit coordinates, request URLs and credentials; screenshots preserve the visible app UI.' }
+  boundary: 'Existing real formal DevTools session, mandatory gate position and WeChat native map. Navigation plus public MapContext camera reads only; no search/locate gesture, injected position/account/provider, upload, confirmation or business writes. Structured logs omit coordinates, request URLs and credentials.' }
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const status = () => client.evaluate(() => getApp().__waterEntryAudit.status())
 async function until(predicate, description, timeout = 45000) {
@@ -180,10 +180,9 @@ try {
       assert.ok(layout.confirmation); assert.ok(layout.confirmation.top > layout.map.top)
       assert.ok(layout.confirmation.bottom <= layout.map.bottom + 1)
     }
-    result.stage = `${mode}-screenshot`
-    await mapScreenshot(client, resolve(output, `${mode}-initial.png`))
+    result.stage = `${mode}-measured`
     result.cases.push({ mode, state: value, layout })
-    await writeFile(resolve(output, 'progress.json'), JSON.stringify(result, null, 2) + '\n')
+    await writeFile(resolve(output, 'progress.json'), JSON.stringify({ passed: result.passed, cases: result.cases.length, stage: result.stage }, null, 2) + '\n')
     await client.callWxMethod('navigateBack', { delta: 1 })
     await until(value => value.route === 'pages/home/index', `returning from ${mode} mode without confirmation`)
     await sleep(500)
@@ -192,11 +191,10 @@ try {
 } catch (error) {
   result.error = String(error.message).replace(/https?:\/\/\S+/g, '[URL omitted]')
   result.lastState = await status().catch(() => ({ unavailable: true }))
-  await client.screenshot({ path: resolve(output, 'failure.png') }).catch(() => {})
   process.exitCode = 1
 } finally {
   await client.evaluate(() => getApp().__waterEntryAudit?.restore()).catch(() => {})
-  await writeFile(resolve(output, 'result.json'), JSON.stringify(result, null, 2) + '\n')
-  console.log(JSON.stringify(result, null, 2))
+  await writeFile(resolve(output, 'result.json'), JSON.stringify({ passed: result.passed, cases: result.cases.length, stage: result.stage }, null, 2) + '\n')
+  console.log(JSON.stringify({ passed: result.passed, cases: result.cases.length, stage: result.stage }, null, 2))
   await client.disconnect()
 }

@@ -6,18 +6,18 @@ import MobileControlRow from '@mobile-core/components/MobileControlRow.vue'
 
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { onHide, onShow } from '@dcloudio/uni-app'
-import FishingShell from '@/components/FishingShell.vue'
-import FishMark from '@/components/FishMark.vue'
+import FishingShell from '@/components/layout/FishingShell/index.vue'
+import FishMark from '@/components/layout/FishMark/index.vue'
 import MobileField from '@mobile-core/components/MobileField.vue'
 import MobileCheckbox from '@mobile-core/components/MobileCheckbox.vue'
 import { revealControl, nativeFieldOf, usePageFieldKeyboard, type ElementTarget } from '@mobile-core/form-focus'
 import { useAuthStore } from '@/stores/auth'
-import { config, backendReady } from '@/config'
-import { errorText, normalizePhone } from '@/domain/rules'
-import { ApiError } from '@/services/http'
-import { operatorPhoneLogin, operatorEntryAvailable } from '@/services/phone-login'
-import { accountPasswordConfigured, passwordLogin } from '@/services/account-security'
-import { normalizeLoginIdentifier } from '@/domain/account-security'
+import { config, backendReady } from '@/config/index'
+import { errorText, normalizePhone } from '@/utils/shared/rules'
+import { ApiError } from '@/api/http'
+import { operatorPhoneLogin, operatorEntryAvailable } from '@/api/account/phone-login'
+import { accountPasswordConfigured, passwordLogin } from '@/api/account/account-security'
+import { normalizeLoginIdentifier } from '@/utils/account/account-security'
 import {
   rememberedLogin,
   rememberLoginLabel,
@@ -25,13 +25,19 @@ import {
   prefersPasswordLogin,
   saveLoginMemory,
   displayLoginIdentifier
-} from '@/services/login-memory'
-import { sessionNotice } from '@/services/session'
-import type { LoginReturnState } from '@/services/login-return-state'
+} from '@/stores/login/login-memory'
+import { sessionNotice } from '@/api/account/session'
+import type { LoginReturnState } from '@/stores/login/login-return-state'
 // #ifdef H5
-import { rememberLoginReturn, takeLoginReturn, clearLoginReturn } from '@/services/login-return-state'
+import { rememberLoginReturn, takeLoginReturn, clearLoginReturn } from '@/stores/login/login-return-state'
 // #endif
 const auth = useAuthStore()
+const inlineLinkStyle = {
+  // #ifdef APP-HARMONY
+  // Inline links already have their own gap. Override the native text button's insets.
+  paddingLeft: '0px', paddingRight: '0px'
+  // #endif
+}
 let returning: LoginReturnState | undefined
 // #ifdef H5
 returning = takeLoginReturn(auth.context)
@@ -236,7 +242,7 @@ function validate(withCode: boolean) {
   passwordError.value = ''
   if (withCode && passwordMode.value && !visible.password) passwordError.value = '请输入登录密码'
   if (withCode && !passwordMode.value && !/^\d{6}$/.test(visible.code.trim()))
-    codeError.value = '请输入短信中的 6 位验证码'
+    codeError.value = '请输入 6 位验证码'
   if (!agreed.value) consentError.value = '请先阅读并同意用户协议与隐私说明'
   const invalid = phoneError.value
     ? 'phone'
@@ -324,15 +330,11 @@ async function finishPhoneLogin(started: number) {
   const configured = await accountPasswordConfigured()
   if (!active || started !== pageVersion || auth.context !== scope) return
   if (configured) {
-    try {
-      preferPasswordLogin()
-    } catch {
-      sessionNotice.value = '已登录，设备暂时无法记住登录方式。'
-    }
+    preferPasswordLogin()
     done()
   } else {
     uni.redirectTo({
-      url: '/pages/account/password?mode=set&from=login',
+      url: '/pages/account/Password?mode=set&from=login',
       fail() {
         if (active && started === pageVersion && auth.context === scope)
           error.value = '密码设置页未能打开，请点「继续登录」重试。'
@@ -376,8 +378,8 @@ async function login() {
       try {
         await rememberedLogin.forgetOtherOwners(auth.userId)
       } catch {
-        if (auth.context === signedInScope)
-          sessionNotice.value = '本次已登录，设备未能记住登录信息。'
+        if (auth.context === signedInScope && !sessionNotice.value)
+          sessionNotice.value = '设备未能清除之前保存的登录信息，请检查本机存储。'
       }
     }
     password.value = ''
@@ -443,7 +445,7 @@ function switchPassword() {
 </script>
 <template>
   <view class="login-page">
-    <FishingShell title="" back narrow without-session-wait hide-session-notice>
+    <FishingShell title="" back narrow without-session-wait hide-session-notice owns-bottom-inset>
       <view class="fishing-content login-content">
         <view class="login-brand">
           <FishMark :size="44" />
@@ -466,7 +468,7 @@ function switchPassword() {
             <text v-if="showCredentials && canSendSms && phoneLoginScope === null" class="login-mode-heading"
               role="heading" aria-level="1">{{ passwordMode ? '密码登录' : '手机号登录' }}</text>
             <!-- #endif -->
-            <MobileSegmented v-if="showCredentials && canSendSms && phoneLoginScope === null"
+            <MobileSegmented surface="hybrid" v-if="showCredentials && canSendSms && phoneLoginScope === null"
               class="login-method-row" label="登录方式" single-row :disabled="busy" keyboard-activation="manual"
               :model-value="passwordMode ? 'password' : 'phone'"
               :options="[{ value: 'phone', label: '手机号登录', actionLabel: '使用短信验证码登录' }, { value: 'password', label: '密码登录', actionLabel: '使用密码登录' }]"
@@ -480,19 +482,21 @@ function switchPassword() {
                   ? canSendSms
                     ? '新用户请用短信验证码注册。'
                     : '支持钓友号、手机号或已验证邮箱。'
-                  : '新手机号验证后自动注册，下一步设置登录密码。'
+                  : '新手机号验证后自动注册，再设置登录密码。'
                 : '授权后验证本机号码，首次登录自动注册。'
             }}</text>
           </view>
 
           <view class="login-form-stack">
-            <view v-if="showCredentials" id="login-fields" class="login-fields">
+            <view v-if="showCredentials" id="login-fields" class="login-fields mobile-auth-fields">
               <view class="login-identifier">
                 <MobileField
                   :key="passwordMode ? 'password-identifier' : 'sms-phone'"
                   ref="phoneControl"
                   v-model="phone"
                   field="phone"
+                  auth-support
+                  native-form-layout
                   :label="passwordMode ? '登录账号' : '手机号码'"
                   :inputmode="passwordMode ? 'text' : 'tel'"
                   :autocomplete="passwordMode ? 'username' : 'tel'"
@@ -525,6 +529,7 @@ function switchPassword() {
                     class="login-code-field"
                     :class="{ 'login-code-field--filled': code.length > 0 }"
                     field="code"
+                    auth-support
                     label="短信验证码"
                     :show-label="false"
                     inputmode="numeric"
@@ -564,6 +569,7 @@ function switchPassword() {
                   ref="passwordControl"
                   v-model="password"
                   field="login-password"
+                  auth-support
                   label="登录密码"
                   autocomplete="current-password"
                   placeholder="请输入密码"
@@ -595,8 +601,9 @@ function switchPassword() {
                   <MobileAction
                     v-if="canSendSms"
                     class="text-action login-forgot"
+                    :style="inlineLinkStyle"
                     :disabled="busy"
-                    @click="openLoginHelp('/pages/account/password?mode=reset')"
+                    @click="openLoginHelp('/pages/account/Password?mode=reset')"
                     >忘记密码</MobileAction>
                 </view>
                 <text v-if="restoringMemory" class="caption login-field-status" role="status"
@@ -631,13 +638,15 @@ function switchPassword() {
                 <view class="login-consent-copy">
                   <MobileAction
                     class="text-action login-terms-link"
+                    :style="inlineLinkStyle"
                     :disabled="busy"
-                    @click="openLoginHelp('/pages/settings/legal?type=terms')"
+                    @click="openLoginHelp('/pages/settings/Legal?type=terms')"
                     >用户协议</MobileAction>
                   <MobileAction
                     class="text-action login-privacy-link"
+                    :style="inlineLinkStyle"
                     :disabled="busy"
-                    @click="openLoginHelp('/pages/settings/legal?type=privacy')"
+                    @click="openLoginHelp('/pages/settings/Legal?type=privacy')"
                     >隐私说明</MobileAction>
                 </view>
               </view>
@@ -653,11 +662,12 @@ function switchPassword() {
               v-if="showCredentials"
               id="login-submit"
               class="primary login-submit" tone="primary" block
+              :class="{ 'login-submit--loading': activity === 'login' }"
               :disabled="busy || verifyRemaining > 0"
               :loading="activity === 'login'"
               :aria-busy="activity === 'login' || undefined"
               @click="login"
-              ><text class="login-submit__label">{{
+              ><text class="login-submit__label" :class="{ 'login-submit__label--loading': activity === 'login' }">{{
                 activity === 'login'
                   ? '正在登录…'
                   : verifyRemaining
@@ -712,11 +722,13 @@ function switchPassword() {
           >
             <MobileAction
               class="text-action login-terms-link"
-              @click="openLoginHelp('/pages/settings/legal?type=terms')"
+              :style="inlineLinkStyle"
+              @click="openLoginHelp('/pages/settings/Legal?type=terms')"
               >用户协议</MobileAction>
             <MobileAction
               class="text-action login-privacy-link"
-              @click="openLoginHelp('/pages/settings/legal?type=privacy')"
+              :style="inlineLinkStyle"
+              @click="openLoginHelp('/pages/settings/Legal?type=privacy')"
               >隐私说明</MobileAction>
           </view>
         </view>
@@ -962,5 +974,15 @@ function switchPassword() {
 .login-privacy-note { margin-top: 8px; font-size: var(--mobile-type-label, 13px); }
 .login-support { margin-top: 14px; }
 .login-support-link { margin-left: 24px; }
+/* #endif */
+/* #ifdef APP-HARMONY */
+.login-fields { --mobile-auth-field-inner-gap: 8px; }
+/* Match the H5 disabled primary action and its gap next to the spinner. */
+.login-submit--loading { background-color: var(--inset); opacity: 1; }
+.login-submit__label--loading { margin-left: 8px; color: var(--reed); }
+/* The native checkbox paints its rim and shadow beyond the indicator. */
+.login-agreement, .login-consent-row, .login-consent,
+.login-password-options, .login-remember,
+.login-heading-group, .login-actions { overflow: visible; }
 /* #endif */
 </style>

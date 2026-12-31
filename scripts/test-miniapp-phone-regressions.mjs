@@ -55,25 +55,21 @@ try {
     await sleep(400)
   }
   result.feed = { videos: home.videos, note: 'Only already-rendered feed items; no new post was created.' }
-  await client.screenshot({ path: `${output}/feed.png` })
-  await client.callWxMethod('navigateTo', { url: '/pages/post/compose' })
-  const compose = await waitFor('pages/post/compose', value => value.fields.some(field => field.label === '标题'))
+  await client.callWxMethod('navigateTo', { url: '/pages/post/Compose' })
+  const compose = await waitFor('pages/post/Compose', value => value.fields.some(field => field.label === '标题'))
   assert.ok(compose.fields.some(field => field.label === '今天的渔获'))
   result.compose = { rendered: true, titleAndBody: true }
-  await client.screenshot({ path: `${output}/compose.png` })
   await client.callWxMethod('reLaunch', { url: '/pages/home/index' })
   await waitFor('pages/home/index')
   await client.callWxMethod('navigateTo', { url: '/pages/water-report/index?tabbed=1' })
   const report = await waitFor('pages/water-report/index', value => value.fields.some(field => field.label === 'incident-region' && field.valueFilled))
   result.report = { rendered: true, incidentRegionFilled: true, note: 'Existing owner draft preserved. New-draft and overwrite guards are separately covered by isolated page tests.' }
-  await client.screenshot({ path: `${output}/report.png` })
-  await writeFile(`${output}/result.json`, JSON.stringify(result, null, 2))
-  console.log(JSON.stringify(result, null, 2))
+  await writeFile(`${output}/result.json`, JSON.stringify({ completed: !result.error, measurement: 'phone-regressions' }, null, 2))
+  console.log(JSON.stringify({ completed: !result.error, measurement: 'phone-regressions' }, null, 2))
 } catch (error) {
-  await client.screenshot({ path: `${output}/failure.png` }).catch(() => {})
   result.error = error.message
-  await writeFile(`${output}/result.json`, JSON.stringify(result, null, 2))
-  console.error(JSON.stringify(result)); process.exitCode = 1
+  await writeFile(`${output}/result.json`, JSON.stringify({ completed: !result.error, measurement: 'phone-regressions' }, null, 2))
+  console.error(JSON.stringify({ completed: !result.error, measurement: 'phone-regressions' })); process.exitCode = 1
 } finally {
   await client.callWxMethod('reLaunch', { url: '/pages/home/index' }).catch(() => {})
   client.disconnect()

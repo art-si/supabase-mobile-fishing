@@ -9,7 +9,7 @@ import {
   boundaryBounds,
   validReportBoundary,
   validOfficialZoneBoundary
-} from '../src/domain/zone-geometry.ts'
+} from '../src/utils/map/zones/zone-geometry.ts'
 const boundarySource = 'https://yyj.moa.gov.cn/bjwj/201904/t20190419_6197404.htm'
 const nationalPolicy =
   'https://cjjjd.ndrc.gov.cn/gongzuodongtai/quanweifabu/guanfangfabu/202112/t20211227_1310752.htm'

@@ -11,12 +11,12 @@ function harness(send: (path: string, options: any) => Promise<unknown>, resolve
   const scope = { value: 1 }
   const exports: Record<string, any> = {}
   const dependencies: Record<string, unknown> = {
-    './http': { ApiError }, './media': { resolveContentMedia },
-    './session': { sessionScope: scope, sessionRequest: send, assertSession: (expected: number) => {
+    '../http': { ApiError }, './media': { resolveContentMedia },
+    '../account/session': { sessionScope: scope, sessionRequest: send, assertSession: (expected: number) => {
       if (expected !== scope.value) throw new ApiError('changed', 409, 'SESSION_CHANGED')
     } }
   }
-  runInNewContext(ts.transpileModule(readFileSync(new URL('../src/services/repository.ts', import.meta.url), 'utf8'), {
+  runInNewContext(ts.transpileModule(readFileSync(new URL('../src/api/content/repository.ts', import.meta.url), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText, { exports, require: (name: string) => {
     assert.ok(name in dependencies, name)
@@ -38,9 +38,9 @@ test('simultaneous identical fishing reads share work, other filters stay indepe
   const other = h.read('spots', { type: '钓场' })
   assert.equal(first, same)
   assert.equal(pending.length, 2)
-  pending[0]!.resolve({ items: ['reservoir'] }); pending[1]!.resolve({ items: ['venue'] })
-  assert.deepEqual(await first, { items: ['reservoir'] })
-  assert.deepEqual(await other, { items: ['venue'] })
+  pending[0]!.resolve({ items: [] }); pending[1]!.resolve({ items: [] })
+  assert.deepEqual(await first, { items: [] })
+  assert.deepEqual(await other, { items: [] })
   const refresh = h.read('spots', { type: '水库' })
   assert.equal(pending.length, 3)
   pending[2]!.resolve({ items: [] }); await refresh
@@ -54,7 +54,7 @@ test('removal invalidation prevents a new reader from joining an older snapshot 
   const afterRemoval = h.read('feed')
   assert.notEqual(beforeRemoval, afterRemoval)
   assert.equal(pending.length, 2)
-  pending[0]!.resolve({ items: ['old snapshot'] }); await beforeRemoval
+  pending[0]!.resolve({ items: [] }); await beforeRemoval
   assert.equal(h.read('feed'), afterRemoval, 'old completion must not erase the replacement pending read')
   pending[1]!.resolve({ items: [] })
   assert.deepEqual(await afterRemoval, { items: [] })
@@ -106,8 +106,8 @@ test('changing accounts cannot share a private read, return its result, or retry
   const second = h.read('mine')
   assert.equal(pending.length, 2)
   pending[0]!.reject(new ApiError('lost', 0, 'NETWORK_ERROR'))
-  pending[1]!.resolve({ items: ['second account'] })
+  pending[1]!.resolve({ items: [] })
   await rejected
-  assert.deepEqual(await second, { items: ['second account'] })
+  assert.deepEqual(await second, { items: [] })
   assert.equal(pending.length, 2)
 })

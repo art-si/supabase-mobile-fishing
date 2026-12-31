@@ -25,7 +25,7 @@ Uni 编译包保持参考项目的同一发行版本，采用 Vue 3.4.21、@wot-
 
 ### 具体可复用文件
 
-- `packages/mobile-core/src/components/MobileWorkspace.vue`、`MobileTopBar.vue`、`MobileBottomNav.vue`：工作区与安全区。
+- `packages/mobile-core/src/components/layouts/MobileWorkspace/index.vue`、`MobileTopBar.vue`、`MobileBottomNav.vue`：工作区与安全区。
 - `MobileBottomSheet.vue`、`MobileField.vue`、`MobileSelect.vue`：编辑与选择。
 - `MobileEmptyState.vue`、`MobileLoadError.vue`、`MobileListFooter.vue`：数据状态。
 - `MobileImagePreview.vue`、`overlay-focus.ts`、`visible-viewport.ts`：预览、焦点与键盘。

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { regionId,regionNames,regionLabel } from '../src/domain/regions'
+import { regionId,regionNames,regionLabel } from '../src/utils/map/regions/regions'
 test('one region value resolves counties, municipalities and direct province-administered cities',()=>{
  assert.deepEqual(regionNames('420222'),{province:'湖北省',city:'黄石市',district:'阳新县'})
  assert.equal(regionId({province:'北京市',city:'北京市',district:'朝阳区'}),'110105')

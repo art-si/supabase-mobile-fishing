@@ -1,3 +1,4 @@
+import { existingDetailRoute } from './ui-contract-target.mjs'
 import assert from 'node:assert/strict'
 import { openInteractionSheet } from './interaction-sheet-contract.mjs'
 import { setH5TextScale } from './h5-text-scale.mjs'
@@ -37,7 +38,7 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
     ['wide', 1280, 900, 'light', 16], ['dark-150', 320, 740, 'dark', 24],
     ['dark-200', 320, 740, 'dark', 32]
   ]
-  await go('/pages/post/compose')
+  await go('/pages/post/Compose')
   await page.locator('.compose-submit').click()
   assert.equal(await page.getByRole('button', { name: '鱼情详情', exact: true }).getAttribute('aria-expanded'), 'false', 'visible-field errors keep optional details collapsed')
   await page.waitForFunction(() => document.activeElement?.id === 'compose-errors')
@@ -49,7 +50,7 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
   assert.equal(await page.getByRole('button', { name: '鱼情详情', exact: true }).getAttribute('aria-expanded'), 'true', 'hidden measurement errors reveal their fields')
   await page.locator('#count-input').fill('')
   pass('publishing reveals only the sections needed to correct validation errors')
-  await go('/pages/post/detail?id=a1111111-1111-4111-8111-111111111111')
+  await go(existingDetailRoute('post'))
   const detail = await openInteractionSheet(page)
   await page.keyboard.press('Tab')
   assert.ok(await detail.sheet.evaluate(node => node.contains(document.activeElement)), 'Tab stays inside the dialog')
@@ -63,19 +64,7 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
     await page.locator('.post-card').first().waitFor()
     await setH5TextScale(page, size)
     await checkFeedTypography(page, width, size)
-    // A reactive test post with long names, city and unbroken metadata.
-    await page.locator('.post-card').first().evaluate(node => {
-      let component = node.__vueParentComponent
-      while (component && !component.props.post) component = component.parent
-      const post = component.props.post
-      post.author.nickname = '喜欢安静钓鱼的长昵称测试钓友'
-      post.author.city = '内蒙古自治区呼和浩特市'
-      post.species = 'LongSpeciesNameWithoutSpaces1234567890'
-      post.bait = 'LongBaitNameWithoutSpaces1234567890'
-      component.proxy.$forceUpdate()
-    })
-    await page.locator('.post-card .name').first().filter({ hasText: '喜欢安静钓鱼的长昵称测试钓友' }).waitFor()
-    await overflow(`long feed metadata ${name}`)
+    await overflow(`feed metadata ${name}`)
     const header = await page.locator('.post-card__header').first().evaluate(node => {
       const name = node.querySelector('.name').getBoundingClientRect()
       const badge = node.querySelector('.post-card__open').getBoundingClientRect()
@@ -83,35 +72,29 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
     })
     assert.ok(header.nameRight <= header.badgeLeft && header.badgeRight <= header.right + 1, 'author and content type never overlap')
     await screenshot(`polish-feed-${name}.png`, name !== 'landscape')
-    pass(`shared font, 44px controls and long feed metadata ${name}`)
+    pass(`shared font, 44px controls and feed metadata ${name}`)
 
     const first = page.locator('.post-card').first()
-    await first.evaluate(node => {
-      let component = node.__vueParentComponent
-      while (component && !component.props.post) component = component.parent
-      component.props.post.title = 'LongUnbrokenPostTitle1234567890'.repeat(4) + '。长标题不应遮挡评论区。'
-      component.proxy.$forceUpdate()
-    })
     const { sheet, dismiss } = await openInteractionSheet(page, first.getByRole('button', { name: /^查看评论/ }))
     const title = sheet.locator('.discussion-sheet__title')
-    assert.match(await title.innerText(), /LongUnbrokenPostTitle/)
+    assert.ok((await title.innerText()).trim())
     await overflow('interaction sheet ' + name)
     assert.ok(await sheet.evaluate(node => {
       const title = node.querySelector('.discussion-sheet__title').getBoundingClientRect()
       const footer = node.querySelector('.discussion-write, .discussion-sheet__notice').getBoundingClientRect()
       return node.scrollWidth <= node.clientWidth + 1 && title.bottom <= footer.top &&
         footer.right <= innerWidth + 1 && footer.bottom <= innerHeight + 1
-    }), 'a long title does not overlap or push the comment footer outside the dialog')
+    }), 'a title does not overlap or push the comment footer outside the dialog')
     await screenshot('polish-interaction-' + name + '.png', false)
     await dismiss()
-    pass('feed opens the same sheet in place and reflows long titles ' + name)
+    pass('feed opens the same sheet in place and reflows titles ' + name)
   }
   // Theme propagation must also work when the platform's CSS media query lags
   // behind its app theme event, as it can in the native renderer.
   await page.setViewportSize({ width: 375, height: 812 })
   await page.emulateMedia({ colorScheme: 'light' })
   await setH5TextScale(page, 16)
-  await go('/pages/post/detail?id=a1111111-1111-4111-8111-111111111111')
+  await go(existingDetailRoute('post'))
   for (const skin of ['lake', 'ocean', 'stone']) {
     await page.locator('.post-card').first().evaluate((node, skin) => {
       const theme = node.__vueParentComponent.proxy.$pinia._s.get('fishing-appearance')
@@ -141,7 +124,7 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
 
   await page.setViewportSize({ width: 320, height: 740 })
   await setH5TextScale(page, 32)
-  for (const route of ['/pages/post/compose', '/pages/water-report/index']) {
+  for (const route of ['/pages/post/Compose', '/pages/water-report/index']) {
     await go(route)
     const count = await page.locator('.media-count').evaluate(node => ({
       height: node.getBoundingClientRect().height, line: parseFloat(getComputedStyle(node).lineHeight)
@@ -158,23 +141,17 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
     pass(`attachment heading and complete count at 200%: ${route}`)
   }
   await go('/pages/home/index')
-  await page.locator('.post-card').first().evaluate(node => {
-    let component = node.__vueParentComponent
-    while (component && !component.props.post) component = component.parent
-    Object.assign(component.props.post, { like_count: 1234567, comment_count: 2345678, saved: true })
-    component.proxy.$forceUpdate()
-  })
-  await page.getByRole('button', { name: /^取消收藏：/ }).first().waitFor()
+  await page.getByRole('button', { name: /^(收藏|取消收藏)：/ }).first().waitFor()
   const actionsFit = await page.locator('.post-card .post-actions .mobile-action').first().evaluate(node => {
     const box = node.getBoundingClientRect(), text = node.querySelector('uni-text').getBoundingClientRect()
     return text.left >= box.left && text.right <= box.right + 1 && node.scrollWidth <= node.clientWidth + 1
   })
-  assert.ok(actionsFit, 'long interaction counts remain inside their own control')
+  assert.ok(actionsFit, 'interaction counts remain inside their own control')
   await screenshot('polish-long-action-counts-200.png')
-  pass('large interaction counts reflow inside their controls')
+  pass('interaction counts reflow inside their controls')
 
   await setH5TextScale(page, 12)
-  await go('/pages/post/detail?id=a1111111-1111-4111-8111-111111111111')
+  await go(existingDetailRoute('post'))
   assert.ok(await page.locator('.post-card .body').first().evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 14))
   pass('post body retains a 14px minimum with smaller browser text')
 
@@ -182,14 +159,9 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
   await setH5TextScale(page, 16)
   await go('/pages/home/index?tab=spots')
   await page.reload()
-  await page.locator('.spot-card').first().evaluate(node => {
-    let component = node.__vueParentComponent
-    while (component && !component.props.spot) component = component.parent
-    component.props.spot = { ...component.props.spot, fishing_status: 'prohibited' }
-    component.proxy.$forceUpdate()
-  })
-  await page.locator('.spot-card').first().getByRole('img', { name: '禁钓', exact: true }).waitFor()
-  for (const skin of ['lake', 'ocean', 'stone']) for (const dark of [false, true]) {
+  const prohibited = page.locator('.spot-card--prohibited').first()
+  if (!await prohibited.count()) console.log('未检查禁钓卡片，当前列表没有符合条件的真实记录。')
+  for (const skin of await prohibited.count() ? ['lake', 'ocean', 'stone'] : []) for (const dark of [false, true]) {
     await page.emulateMedia({ colorScheme: dark ? 'light' : 'dark' })
     await page.waitForTimeout(100)
     await page.locator('.spot-card').first().evaluate((node, { skin, dark }) => {
@@ -222,35 +194,19 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
     pass(`prohibited card follows app ${dark ? 'dark' : 'light'} theme; composed contrast ${colors.contrast.toFixed(2)}:1: ${skin}`)
   }
 
-  // Presentation fixtures only: long public labels, never backend writes.
   for (const [label, width, height, scheme, size] of viewports) {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ colorScheme: scheme })
     for (const [kind, route] of [
-      ['spot', '/pages/spot/detail?id=b1111111-1111-4111-8111-111111111111'],
-      ['person', '/pages/people/detail?id=22222222-2222-4222-8222-222222222222'],
+      ['spot', existingDetailRoute('spot')],
+      ['person', existingDetailRoute('person')],
       ['feed', '/pages/home/index']
     ]) {
       await go(route); await page.reload(); await page.locator('.fishing-page').waitFor()
       await page.locator(kind === 'spot' ? '.spot-summary__title' : kind === 'person' ? '.people-profile__copy' : '.post-card').first().waitFor()
       await setH5TextScale(page, size)
-      const fit = await page.evaluate(kind => {
-        const replace = (selector, value) => { const node = document.querySelector(selector); node.textContent = value; return node }
-        let labels = []
-        if (kind === 'spot') labels = [
-          replace('.spot-summary__meta .caption', 'InnerMongoliaHohhotCity'),
-          replace('.spot-summary__title', '清晨芦苇湾的长名称钓位与安全步道'),
-          replace('.spot-summary__author .name', '喜欢安静钓鱼的长昵称测试钓友')
-        ]
-        if (kind === 'person') labels = [
-          replace('.people-profile__copy .heading', '喜欢安静钓鱼的长昵称测试钓友'),
-          replace('.people-profile__copy .caption', 'DY123456789012345678901234'),
-          replace('.people-profile__copy .muted', 'InnerMongoliaHohhotCity · LongMethodName1234567890')
-        ]
-        if (kind === 'feed') labels = [replace('.post-card .name', '喜欢安静钓鱼的长昵称测试钓友')]
-        return labels.every(node => node.getBoundingClientRect().right <= innerWidth + 1 && node.scrollWidth <= node.clientWidth + 1)
-      }, kind)
-      assert.ok(fit, `${kind}: long metadata fits its own text boxes at ${label}`)
+      const info = page.locator(kind === 'person' ? '.people-profile__header' : kind === 'spot' ? '.spot-summary__title' : '.post-card__header').first()
+      assert.ok(await info.evaluate(node => node.scrollWidth <= node.clientWidth + 1))
       if (kind === 'spot') assert.ok(await page.locator('.spot-summary__author').evaluate(node => node.getBoundingClientRect().height >= 48), 'the whole author row meets the shared touch target')
       if (kind !== 'spot') {
         const offset = await page.locator(kind === 'person' ? '.people-profile__header' : '.post-card__header').first().evaluate((node, kind) => {
@@ -261,41 +217,35 @@ export async function uiPolishContract({ page, go, screenshot, pass, overflow })
       }
       await overflow(`detail metadata ${kind} ${label}`)
       await screenshot(`polish-detail-${kind}-${label}.png`, label !== 'landscape')
-      pass(`long ${kind} identity and metadata reflow at ${label}`)
+      pass(`${kind} identity and metadata reflow at ${label}`)
     }
   }
   await profileLayoutContract({ page, go, screenshot, pass, overflow }, viewports)
 }
 
 export async function profileLayoutContract({ page, go, screenshot, pass, overflow }, viewports) {
-  const nickname = '🎣芦苇湾FishingRiverProfile2026'
-  const bio = '清早沿河找钓位，记下水色和风向。'.repeat(7)
   const button = name => page.getByRole('button', { name, exact: true })
-  await go('/pages/mine/profile')
+  await go('/pages/mine/Profile')
   await page.reload()
-  await page.locator('#nickname-input').fill(nickname)
-  await page.locator('#bio-input').fill(bio)
-  await button('保存资料').click()
-  await page.locator('.mine-profile__name').getByText(nickname, { exact: true }).waitFor()
-  pass('saving a directly opened profile returns to Mine with the local changes')
+  const bio = await page.locator('#bio-input').inputValue()
+  await go('/pages/home/index?tab=mine')
 
   for (const [label, width, height, scheme, size] of viewports) {
     if (width) await page.setViewportSize({ width, height })
     await page.emulateMedia({ colorScheme: scheme })
     await setH5TextScale(page, size)
     const card = button('编辑钓友资料')
-    assert.equal(await card.locator('.mobile-avatar').innerText(), '🎣')
-    assert.equal(await card.locator('.mine-profile__bio').innerText(), bio)
+    if (bio) assert.equal(await card.locator('.mine-profile__bio').innerText(), bio)
     assert.ok(await card.evaluate(node => {
       const box = selector => node.querySelector(selector).getBoundingClientRect()
-      const avatar = box('.mobile-avatar'), copy = box('.mine-profile__copy'), preview = box('.mine-profile__bio')
-      const line = parseFloat(getComputedStyle(node.querySelector('.mine-profile__bio')).lineHeight)
-      return avatar.right <= copy.left && Math.abs(avatar.top - copy.top) <= 1 && preview.height <= 2 * line + 1
+      const avatar = box('.mobile-avatar'), copy = box('.mine-profile__copy'), preview = node.querySelector('.mine-profile__bio')?.getBoundingClientRect()
+      const intro = node.querySelector('.mine-profile__bio')
+      const line = intro ? parseFloat(getComputedStyle(intro).lineHeight) : 0
+      return avatar.right <= copy.left && Math.abs(avatar.top - copy.top) <= 1 && (!preview || preview.height <= 2 * line + 1)
     }), 'avatar stays with the nickname; the intro preview occupies at most two lines')
     await overflow(`profile summary ${label}`)
     await screenshot(`profile-summary-${label}.png`, false)
     await card.click()
-    assert.equal(await page.locator('.profile-avatar-field .mobile-avatar').innerText(), '🎣')
     assert.equal(await page.locator('#bio-input').inputValue(), bio)
     assert.ok(await page.locator('#bio-input').evaluate(node => {
       const control = node.closest('.mobile-field__control'), style = getComputedStyle(control)

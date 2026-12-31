@@ -1,7 +1,3 @@
-/// <reference types="vite/client" />
+/// <reference types="supabase-mobile-pro/templates/starter/src/env" />
+
 declare const __FISHING_SUPABASE_URL__: string
-declare module '*.vue' {
-  import type { DefineComponent } from 'vue'
-  const component: DefineComponent
-  export default component
-}

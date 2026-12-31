@@ -3,10 +3,11 @@ import getPort, { portNumbers } from 'get-port'
 import { loadMobilePro } from 'supabase-mobile-pro/scripts/consumer.mjs'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { FISHING_SKINS, SKIN_STORAGE_KEY } from './src/domain/appearance.ts'
+import { FISHING_SKINS, SKIN_STORAGE_KEY } from './src/utils/account/appearance.ts'
 import { amapProxy } from './scripts/amap-proxy.ts'
+import { miniappComponents } from './scripts/miniapp-components.mjs'
 import { buildBundledWaterIndex } from './scripts/bundled-water-index.ts'
-import project from './src/project.json'
+import project from './src/config/project.json'
 
 const applicationRoot = import.meta.dirname
 
@@ -47,6 +48,7 @@ export default defineConfig(async ({ mode, isPreview }) => {
   mobileConfig.plugins.push(
     amapProxy(env.VITE_AMAP_KEY || '', serverEnv.AMAP_SECURITY_JS_CODE || '')
   )
+  if (process.env.UNI_PLATFORM === 'mp-weixin') mobileConfig.plugins.push(miniappComponents())
   if (process.env.UNI_PLATFORM === 'h5') {
     mobileConfig.plugins.push({
       name: 'fishing-h5-chunks',
@@ -62,7 +64,7 @@ export default defineConfig(async ({ mode, isPreview }) => {
       name: 'fishing-map-service-worker',
       generateBundle() {
         const fileName = 'amap-service-worker.js'
-        const worker = readFileSync(resolve(applicationRoot, 'src/platforms', fileName), 'utf8')
+        const worker = readFileSync(resolve(applicationRoot, 'src/utils/platform/map', fileName), 'utf8')
         const source = `const projectOrigin = ${JSON.stringify(project.supabaseUrl)}\n${worker}`
         this.emitFile({ type: 'asset', fileName, source })
       }
@@ -74,7 +76,7 @@ export default defineConfig(async ({ mode, isPreview }) => {
       apply: 'serve',
       handleHotUpdate({ file, server, modules, timestamp }) {
         const ownsSession = (file: string) =>
-          /\/src\/(services\/(session|native-credentials)|stores\/auth|config)\.ts$/.test(
+          /\/src\/(api\/account\/session|utils\/auth\/native-credentials|stores\/auth|config\/index)\.ts$/.test(
             file.replaceAll('\\', '/')
           )
         const pending = [...modules],
@@ -116,7 +118,7 @@ export default defineConfig(async ({ mode, isPreview }) => {
           const fish = read('assets/brand/fish-symbol.svg')
             .replace('style="color:#0f6b5b"', 'class="fish-mark__vector" aria-hidden="true"')
             .replace('id="fish-tail"', 'id="fish-tail" class="fish-mark__tail"')
-          const boot = read('src/brand/h5-boot.html').replace(
+          const boot = read('src/assets/brand/h5-boot.html').replace(
             '<!-- fishing-fish-symbol -->',
             () => fish
           )
@@ -127,7 +129,7 @@ export default defineConfig(async ({ mode, isPreview }) => {
                 tag: 'style',
                 children:
                   read('src/styles/fish-identity.css') +
-                  read('src/brand/h5-boot.css') +
+                  read('src/styles/h5-boot.css') +
                   skins +
                   `@media(prefers-color-scheme:dark){${darkSkins}}`,
                 injectTo: 'head' as const

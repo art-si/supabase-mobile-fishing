@@ -31,7 +31,7 @@ try {
       if (!vm) return done([])
       const timer = setTimeout(() => done([]), 2000)
       wx.createSelectorQuery().in(vm.$scope).selectAll('.report-records__line').boundingClientRect().exec(items => {
-        clearTimeout(timer); done(items?.[0] || [])
+        clearTimeout(timer); done((items?.[0] || []).map(({ width, height, top, bottom }) => ({ width, height, top, bottom })))
       })
     }))
     if (lines.length >= 4) break
@@ -48,8 +48,7 @@ try {
   await writeFile(resolve(output, 'geometry.json'), JSON.stringify({
     checkedAt: new Date().toISOString(), environment: 'WeChat DevTools simulator', lines
   }, null, 2) + '\n')
-  await client.screenshot({ path: resolve(output, 'report-records.png') })
-  console.log(`PASS ${lines.length / 4} real report cards: four separate rows; screenshot still requires visual review`)
+  console.log(`PASS ${lines.length / 4} real report cards: four separate rows`)
 } finally {
   clearTimeout(watchdog)
   await client.disconnect()

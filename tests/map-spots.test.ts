@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { sameMapBounds, mapSpotsHint } from '../src/domain/map-spots'
-import type { MapSpot } from '../src/domain/map-spots'
-import { groupMapSpots, groupExpansionZoom } from '../src/domain/map-clusters'
+import { sameMapBounds, mapSpotsHint } from '../src/utils/map/spots/map-spots'
+import type { MapSpot } from '../src/utils/map/spots/map-spots'
+import { groupMapSpots, groupExpansionZoom } from '../src/utils/map/map-clusters'
 test('map viewport comparison tolerates numerical jitter but not a new waterbody', () => {
   const box = { west: 120, east: 121, south: 31, north: 32 }
   assert.equal(sameMapBounds(box, { ...box }), true)

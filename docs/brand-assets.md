@@ -19,10 +19,10 @@
 | `src/static/web/brand/logo-horizontal.png` | 864 × 288 | 备用透明底横版 Logo，等比例导出 |
 | `src/static/brand/apple-touch-icon.png` | 180 × 180 | H5 添加到主屏幕时的图标 |
 | `src/static/brand/favicon.png` | 64 × 64 | H5 标签页图标 |
-| `android/app/src/main/res/mipmap-*/ic_launcher*.png` | 图标 48 / 72 / 96 / 144 / 192；前景 108 / 162 / 216 / 324 / 432 | 对应五档密度的方形、圆形及自适应前景图标 |
-| `android/app/src/main/res/drawable*/splash.png` | 保留各现有画布尺寸 | 同源静态原生启动资源，含 night 明暗变体 |
-| `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` | 1024 × 1024 | iOS 安装图标 |
-| `ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png` | 2732 × 2732，共 6 张 | 同源静态原生启动资源，含 3 张 dark 变体 |
+| `src/assets/packaging/android/res/mipmap-*/ic_launcher*.png` | 图标 48 / 72 / 96 / 144 / 192；前景 108 / 162 / 216 / 324 / 432 | 对应五档密度的方形、圆形及自适应前景图标 |
+| `src/assets/packaging/android/res/drawable*/splash.png` | 保留各现有画布尺寸 | 同源静态原生启动资源，含 night 明暗变体 |
+| `src/assets/packaging/ios/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` | 1024 × 1024 | iOS 安装图标 |
+| `src/assets/packaging/ios/Assets.xcassets/Splash.imageset/splash-2732x2732*.png` | 2732 × 2732，共 6 张 | 同源静态原生启动资源，含 3 张 dark 变体 |
 
 表中尺寸以 `scripts/generate-brand.mjs` 的导出配置为准。源码静态访问路径为 `/static/brand/文件名`，H5 网页图标在 `index.html` 引用。`FishMark` 使用同源主题 PNG 分层，覆盖首页、登录、加载、空状态、鱼情字段、默认头像、钓友圈底栏和设置版本区；H5 启动直接内联同一 SVG，均跟随皮肤与系统外观，详见 [鱼形视觉系统](fish-visual-system.md)。横版 PNG 供项目介绍和其他品牌展示使用。
 
@@ -30,7 +30,7 @@
 
 高清原图和上传头像保存在项目根目录的 `assets/brand`，不放入页面静态资源目录，避免重复进入小程序包。
 
-小程序头像文件可在微信小程序管理后台手动上传。仓库内保存图片不会自动修改微信后台头像。Android / iOS 品牌资源由同一脚本写入现有原生工程，仍需重新打包并在真机检查，文件导出不代表安装或发布已完成。
+小程序头像文件可在微信小程序管理后台手动上传。Android 和 iOS 的 Vapor 项目从 `mobile-x.json` 读取打包图标，品牌脚本将对应资源写入 `src/assets/packaging`。iOS 离线工程的深浅色启动资源接入方式见[原生与发布](setup.md#原生与发布设备验收)。
 
 头像保留了圆形显示所需的边缘留白，不要再把鱼形放大到图片边缘。横版 Logo 适合浅色底；深色页面使用浅色承载面。所有生产图形从 SVG 源导出，不单独重画某个平台的鱼形。
 

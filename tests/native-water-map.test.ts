@@ -4,17 +4,20 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as vue from 'vue'
-import { boundaryAnchor, boundaryPaths } from '../src/domain/zone-geometry'
-import { waterTapRadiusM, waterDistance } from '../src/domain/water-geometry'
-import * as projection from '../src/domain/map-screen-point'
+import { boundaryAnchor, boundaryPaths } from '../src/utils/map/zones/zone-geometry'
+import { containsWaterPoint, waterTapRadiusM, waterDistance } from '../src/utils/reports/water-geometry'
+import * as projection from '../src/utils/map/map-screen-point'
+import { platformSfc } from './platform-sfc'
 
-const component = readFileSync(new URL('../src/pages/map/components/NativeWaterMap.vue', import.meta.url), 'utf8')
+const component = readFileSync(new URL('../src/pages/map/modules/NativeWaterMap.vue', import.meta.url), 'utf8')
+const nativeTargets = ['android', 'harmony'] as const
 const region = (lng = 114, lat = 30) => ({ southwest: { longitude: lng - .02, latitude: lat - .01 }, northeast: { longitude: lng + .02, latitude: lat + .01 } })
 const detail = (lng = 114, lat = 30, scale = 15) => ({ centerLocation: { longitude: lng, latitude: lat }, scale, region: region(lng, lat) })
-function adapter(options: { defer?: boolean; invalid?: boolean; clearOnInteract?: boolean; projection?: boolean; harmonySimulator?: boolean } = {}) {
+function adapter(options: { platform?: 'android' | 'harmony'; defer?: boolean; invalid?: boolean; clearOnInteract?: boolean; projection?: boolean; harmonySimulator?: boolean; overview?: boolean } = {}) {
   const props: any = vue.reactive({ center: { longitude: options.invalid ? NaN : 114, latitude: 30 }, zoom: 15,
-    size: { width: 390, height: 693 }, active: true, selected: { longitude: 114, latitude: 30, name: 'Selected water' },
+    size: { width: 390, height: 693 }, active: true, selected: { longitude: 114, latitude: 30, name: 'Selected water', kind: 'water' },
     water: undefined, zones: [], operationPending: false })
+  if (options.overview) Object.assign(props, { overview: true, cameraRequest: 0, selected: null, zoom: 4 })
   const auth = vue.reactive({ context: 1 }), appearance = vue.reactive({ palette: { danger: '#B42331' } })
   const exports: any = {}, events: any[] = [], calls: any[] = [], contexts: any[] = [], timers = new Map<number, () => void>(), stops: (() => void)[] = []
   let mounted: (() => void) | undefined, unmounted: (() => void) | undefined, timer = 0
@@ -35,22 +38,30 @@ function adapter(options: { defer?: boolean; invalid?: boolean; clearOnInteract?
     calls.push({ method, ...callbacks })
     if (!options.defer) void Promise.resolve().then(() => callbacks.success(native[method]))
   }
-  const source = component.match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]!
+  const target: Record<string, boolean> = options.platform
+    ? { APP: true, APP_ANDROID: options.platform === 'android', APP_HARMONY: options.platform === 'harmony', VUE3_VAPOR: true }
+    : { MP_WEIXIN: true, VUE3: true }
+  const source = platformSfc(component, target).match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]!
+    + (options.platform ? '\nnativeMap.value = { getMapContext: () => mockMap };' : '')
     + '\nexports.api={onRegionChange,onUpdated,onTap,onZoneTap,onError,readViewport,startPinDrag,movePin,endPinDrag,state:()=>({pinPosition:pinPosition.value,pinDragging:pinDragging.value,camera:observedCamera,commandCamera:camera.value,ready:ready.value,error:error.value,busy:busy.value,mapId,mapKey:mapKey.value,markers:markers.value,overlays:overlays.value,generation,readRevision,userGesture,publishingRead,pendingReads:pendingReads.size})};'
   const modules: Record<string, any> = {
     vue: { ...vue, getCurrentInstance: () => ({ uid: 37, proxy: { nativeScope: true } }),
       onMounted: (callback: () => void) => { mounted = callback }, onUnmounted: (callback: () => void) => { unmounted = callback },
       watch: (...args: any[]) => { const stop = (vue.watch as any)(...args); stops.push(stop); return stop } },
     '@/stores/auth': { useAuthStore: () => auth }, '@/stores/appearance': { useAppearanceStore: () => appearance },
-    '@/platforms/map-trace': { traceMap() {} },
+    '@/utils/platform/map/map-trace': { traceMap() {} },
+    '@mobile-core/native-map': { nativeOverviewZoom: (width: number, zoom: number, west: number, east: number) => {
+      assert.deepEqual([width, zoom, west, east], [390, 4, 90, 138])
+      return 4.5
+    } },
     '@/uni_modules/mobile-pro-harmony': { isX64HarmonyEmulator: () => !!options.harmonySimulator },
-    '@/domain/rules': { validCoordinates: (lng: number, lat: number) => Number.isFinite(lng) && Number.isFinite(lat) && lng >= -180 && lng <= 180 && lat > -85 && lat < 85 },
-    '@/brand/no-fishing-pin.png': { __esModule: true, default: '/assets/test-no-fishing.png' },
-    '@/domain/zone-geometry': { boundaryAnchor, boundaryPaths }, '@/domain/water-geometry': { waterTapRadiusM, waterDistance },
-    '@/domain/map-screen-point':projection
+    '@/utils/shared/rules': { validCoordinates: (lng: number, lat: number) => Number.isFinite(lng) && Number.isFinite(lat) && lng >= -180 && lng <= 180 && lat > -85 && lat < 85 },
+    '@/assets/brand/no-fishing-pin.png': { __esModule: true, default: '/assets/test-no-fishing.png' },
+    '@/utils/map/zones/zone-geometry': { boundaryAnchor, boundaryPaths }, '@/utils/reports/water-geometry': { containsWaterPoint, waterTapRadiusM, waterDistance },
+    '@/utils/map/map-screen-point':projection
   }
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
-    exports, require: (id: string) => { assert.ok(id in modules, id); return modules[id] }, defineOptions() {}, defineProps: () => props,
+    exports, mockMap: map, require: (id: string) => { assert.ok(id in modules, id); return modules[id] }, defineOptions() {}, defineProps: () => props,
     defineExpose: (exposed: { retry: () => void }) => { exports.exposed = exposed },
     defineEmits: () => (name: string, value: any) => {
       events.push({ name, value })
@@ -71,19 +82,127 @@ function adapter(options: { defer?: boolean; invalid?: boolean; clearOnInteract?
   }
 }
 const eventsOf = (state: ReturnType<typeof adapter>, name: string) => state.events.filter(event => event.name === name)
+function countryView() {
+  const view = detail(114, 30, 4)
+  view.region.southwest.longitude = 90
+  view.region.northeast.longitude = 138
+  return view
+}
+for (const platform of nativeTargets) test(`${platform} only fits the Harmony country overview once after rendering`, async () => {
+  const state = adapter({ platform, overview: true, defer: true })
+  try {
+    await state.mount()
+    await state.respond(0, countryView())
+    assert.equal(state.api.state().commandCamera.zoom, 4)
+    const start = state.calls.length
+    state.api.onUpdated()
+    await state.respond(start, countryView())
+    const command = state.api.state().commandCamera
+    assert.equal(command.zoom, platform === 'harmony' ? 4.5 : 4)
+    assert.equal(state.api.state().camera.zoom, 4)
+    const update = state.calls.length
+    state.api.onRegionChange({ type: 'end', causedBy: 'update', detail: countryView() })
+    await state.respond(update, countryView())
+    assert.equal(state.api.state().commandCamera, command)
+    assert.equal(state.api.state().mapKey, 0)
+    assert.equal(eventsOf(state, 'interact').length, 0)
+    assert.equal(eventsOf(state, 'pan').length, 0)
+  } finally { await state.dispose() }
+})
+test('a late Harmony overview reading preserves user actions and existing targets', async () => {
+  for (const change of [{ overview: false }, { previewLabel: '范围' }, { threeDimensional: true },
+    { operationPending: true }, { selected: { longitude: 114, latitude: 30 } }, { cameraRequest: 1 }]) {
+    const state = adapter({ platform: 'harmony', overview: true, defer: true })
+    try {
+      await state.mount()
+      state.api.onUpdated()
+      Object.assign(state.props, change)
+      await state.drain()
+      await state.respond(0, countryView())
+      assert.equal(state.api.state().commandCamera.zoom, 4)
+    } finally { await state.dispose() }
+  }
+})
+
 test('an unsupported Harmony emulator exposes search recovery without retrying the unavailable map', async () => {
-  const state = adapter({ harmonySimulator: true })
+  const state = adapter({ platform: 'harmony', harmonySimulator: true })
   try {
     const before = state.api.state()
     assert.match(before.error, /模拟器.*搜索水域/)
     assert.equal(before.busy, false)
     assert.equal(state.api.canRetry, false)
     assert.equal(eventsOf(state, 'failure').at(-1).value, before.error)
+    await state.mount()
     state.api.retry()
     await state.drain()
     assert.equal(state.api.state().error, before.error)
     assert.equal(state.api.state().mapKey, before.mapKey)
     assert.equal(state.calls.length, 0)
+  } finally { await state.dispose() }
+})
+
+for (const platform of nativeTargets) test(`${platform} never makes a device marker, temporary pin or ordinary place draggable`, async () => {
+  const state = adapter({ platform, projection: true })
+  try {
+    state.props.staticPin = true
+    await state.mount()
+    for (const kind of ['water', undefined]) {
+      state.props.selected.kind = kind
+      state.props.staticPin = kind === 'water'
+      await state.drain()
+      state.api.startPinDrag()
+      assert.equal(state.api.state().pinDragging, false)
+      assert.equal(state.api.state().markers[0].id, 1)
+    }
+    state.props.selected.kind = 'water'
+    await state.drain()
+    state.api.startPinDrag()
+    assert.equal(state.api.state().pinDragging, true)
+  } finally { await state.dispose() }
+})
+
+for (const platform of nativeTargets) test(`${platform} routes overlap to the front fence, skips holes and ignores taps on read-only previews`, async () => {
+  const state = adapter({ platform })
+  try {
+    await state.mount()
+    const outer = [[113,29], [115,29], [115,31], [113,31], [113,29]]
+    const island = [[113.8,29.8], [114.2,29.8], [114.2,30.2], [113.8,30.2], [113.8,29.8]]
+    const boundary = { type:'Polygon', coordinates:[outer, island] }
+    state.props.zones = [{ id:'rear', boundary }, { id:'front', boundary }, { id:'released', boundary, feedback:{ released:true } }]
+    state.props.selectedZone = 'front'
+    const tap = (longitude: number) => state.api.onTap({ detail:{ longitude, latitude:30 } })
+    await tap(114.5)
+    assert.deepEqual(eventsOf(state,'zone').map(e => e.value), ['front'])
+    assert.equal(eventsOf(state,'point').length, 0)
+    const highlighted = state.api.state().overlays.polygons[1]
+    assert.equal(state.api.state().overlays.polygons.length, 2)
+    assert.equal(highlighted.strokeWidth, 4)
+    assert.equal(highlighted.fillColor, '#00000000')
+    await tap(114)
+    assert.equal(eventsOf(state,'point').length, 1)
+    state.props.previewLabel = '禁钓水域边界地图'
+    await tap(114.5)
+    await tap(114)
+    assert.equal(eventsOf(state,'point').length, 1)
+    assert.equal(eventsOf(state,'zone').length, 1)
+  } finally { await state.dispose() }
+})
+
+test('Android awaits the rendered map and keeps its native surface when the requested camera changes', async () => {
+  const state = adapter({ platform: 'android', harmonySimulator: true })
+  try {
+    await state.mount()
+    assert.equal(state.api.state().ready, false)
+    assert.equal(state.api.state().error, '')
+    state.api.onUpdated()
+    await state.drain()
+    assert.equal(state.api.state().ready, true)
+    state.props.center = { longitude: 115, latitude: 31 }
+    state.props.zoom = 16
+    await state.drain()
+    assert.equal(state.api.state().mapKey, 0)
+    assert.equal(state.api.state().commandCamera.longitude, 115)
+    assert.equal(eventsOf(state, 'interact').length, 0)
   } finally { await state.dispose() }
 })
 
@@ -291,6 +410,78 @@ test('real geometry is passed in GCJ-02 unchanged and multi-ring holes are never
   } finally { await state.dispose() }
 })
 
+for (const platform of nativeTargets) test(`${platform} retries a zero-width initial region once when the map first renders`, async () => {
+  const state = adapter({ platform, defer: true })
+  try {
+    await state.mount()
+    const empty = detail()
+    empty.region.northeast.longitude = empty.region.southwest.longitude
+    await state.respond(0, empty)
+    assert.equal(state.calls.length, 3)
+    assert.equal(eventsOf(state, 'bounds').length, 0)
+    assert.equal(state.api.state().ready, false)
+    for (let i = 0; i < 100; i++) state.api.onUpdated()
+    assert.deepEqual(state.calls.slice(3).map(call => call.method), ['center', 'scale', 'region'])
+    await state.respond(3)
+    state.api.onUpdated()
+    assert.equal(state.calls.length, 6)
+    assert.equal(eventsOf(state, 'bounds').length, 1)
+    assert.equal(state.api.state().mapKey, 0)
+    assert.equal(eventsOf(state, 'interact').length, 0)
+    assert.equal(eventsOf(state, 'zoom').length, 0)
+  } finally { await state.dispose() }
+})
+
+for (const platform of nativeTargets) test(`${platform} handles the first render during a pending read and stops after one failed retry`, async () => {
+  const state = adapter({ platform, defer: true })
+  try {
+    await state.mount()
+    state.api.onUpdated()
+    assert.equal(state.calls.length, 3, 'keep the pending read')
+    for (const call of state.calls) call.fail()
+    await state.drain()
+    assert.equal(state.calls.length, 6, 'the only render event already arrived')
+    for (const call of state.calls.slice(3)) call.fail()
+    await state.drain()
+    for (let i = 0; i < 100; i++) state.api.onUpdated()
+    await state.drain()
+    assert.equal(state.calls.length, 6)
+    assert.equal(state.api.state().pendingReads, 0)
+    assert.equal(eventsOf(state, 'bounds').length, 0)
+    assert.equal(state.api.state().ready, true)
+  } finally { await state.dispose() }
+})
+
+for (const platform of nativeTargets) test(`${platform} discards a late initial failure after a gesture owns the camera`, async () => {
+  const state = adapter({ platform, defer: true })
+  try {
+    await state.mount()
+    state.api.onUpdated()
+    state.api.onRegionChange({ type: 'begin', causedBy: 'gesture' })
+    state.api.onRegionChange({ type: 'end', causedBy: 'scale' })
+    for (const call of state.calls.slice(0, 3)) call.fail()
+    await state.drain()
+    assert.equal(state.calls.length, 6)
+    await state.respond(3, detail(115, 31, 16.5))
+    assert.equal(eventsOf(state, 'bounds').length, 1)
+    assert.equal(eventsOf(state, 'zoom').at(-1)?.value, 16.5)
+    assert.equal(state.api.state().commandCamera.zoom, 15)
+  } finally { await state.dispose() }
+})
+
+test('WeChat keeps its existing render notification behavior after a failed initial read', async () => {
+  const state = adapter({ defer: true })
+  try {
+    await state.mount()
+    for (const call of state.calls) call.fail()
+    await state.drain()
+    state.api.onUpdated()
+    await state.drain()
+    assert.equal(state.calls.length, 3)
+    assert.equal(state.api.state().ready, true)
+  } finally { await state.dispose() }
+})
+
 test('tile updates do not produce continuous viewport reads after readiness; native errors remain retryable', async () => {
   const state = await initialized()
   try {
@@ -351,9 +542,11 @@ test('a background initialization failure survives readable camera coordinates o
   } finally { await state.dispose() }
 })
 
-test('a layout measurement during pinch does not invalidate it or restore the requested camera afterwards', async () => {
-  const state = await initialized()
+for (const platform of nativeTargets) test(`${platform} keeps pinch zoom across layout changes until an explicit request restores the same target`, async () => {
+  const state = await initialized({ platform })
   try {
+    state.api.onUpdated()
+    await state.drain()
     state.api.onRegionChange({ type: 'begin', causedBy: 'gesture' })
     state.props.size.height = 700; await state.drain()
     assert.equal(state.api.state().userGesture, true)
@@ -366,8 +559,18 @@ test('a layout measurement during pinch does not invalidate it or restore the re
     assert.equal(state.api.state().camera.zoom, 18.25, 'size changes must not replay initial zoom 15')
     assert.equal(state.api.state().camera.longitude, 114.3)
     assert.equal(state.props.zoom, 15, 'observed scale is not fed back as a new navigation request')
+    assert.equal(state.api.state().mapKey, 0)
+    const reads = state.calls.length
     state.props.cameraRequest = 1; await state.drain()
+    assert.equal(state.api.state().mapKey, 1)
     assert.equal(state.api.state().camera.longitude, 114, 'an explicit recenter to the same original target still works')
+    assert.equal(state.api.state().camera.zoom, 15)
+    assert.equal(state.calls.length, reads, 'do not sample the old native surface while the new one mounts')
+    state.native.center = { longitude:114, latitude:30 }
+    state.native.scale = { scale:15 }
+    state.api.onUpdated(); await state.drain()
+    assert.equal(state.calls.length, reads + 3, 'the replacement map supplies its center, zoom and bounds')
+    assert.equal(state.api.state().camera.longitude, 114)
     assert.equal(state.api.state().camera.zoom, 15)
   } finally { await state.dispose() }
 })

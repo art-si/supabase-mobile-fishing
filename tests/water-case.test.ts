@@ -5,8 +5,8 @@ import {
   waterCaseSource,
   waterCaseSummaryError,
   type WaterCase
-} from '../src/domain/water-case'
-import type { WaterReport } from '../src/domain/water-report'
+} from '../src/utils/reports/water-case'
+import type { WaterReport } from '../src/utils/reports/water-report'
 
 const report: WaterReport = {
   id: 'private-record',

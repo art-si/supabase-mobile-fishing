@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { resolveMobileProRoot } from '../scripts/mobile-pro.mjs'
+import { applicationRoot } from '../scripts/mobile-pro.mjs'
 
 function harness(refresh: () => unknown | Promise<unknown>, enabled = () => true) {
   const events: Record<string, () => unknown> = {}
   let stops = 0
   const exports: Record<string, any> = {}
-  const source = readFileSync(resolve(resolveMobileProRoot(), 'packages/mobile-core/src/pull-down-refresh.ts'), 'utf8')
+  const source = readFileSync(resolve(applicationRoot, 'src/_mobile-core/pull-down-refresh.ts'), 'utf8')
   runInNewContext(ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
   }).outputText, { exports, require: (id: string) => id === 'vue'
@@ -61,12 +61,12 @@ test('fishing list refresh requires privacy consent and a restored session, with
   const theme = { dark: false, palette: { mist: '#f5f7f3' } }
   const events: Record<string, () => void> = {}, paints: Record<string, unknown>[] = []
   const exports: Record<string, any> = {}
-  const source = readFileSync(new URL('../src/composables/useListRefresh.ts', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../src/composables/lists/useListRefresh.ts', import.meta.url), 'utf8')
   runInNewContext(ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }
   }).outputText, { exports, require: (id: string) => {
-    if (id === '@/services/entry-privacy') return { entryPrivacyReady: privacy }
-    if (id === '@/services/session') return { sessionReady: session }
+    if (id === '@/stores/entry/entry-privacy') return { entryPrivacyReady: privacy }
+    if (id === '@/api/account/session') return { sessionReady: session }
     if (id === '@/stores/appearance') return { useAppearanceStore: () => theme }
     if (id === 'vue') return { watch: (_: unknown, fn: () => void) => { events.theme = fn }, ref: (value: boolean) => ({ value }), readonly: (value: unknown) => value,
       provide: (_: unknown, value: { value: boolean }) => { indicator = value }, onScopeDispose() {}, nextTick: () => Promise.resolve() }

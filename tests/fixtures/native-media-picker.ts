@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import { resolveMobileProRoot } from '../../scripts/mobile-pro.mjs'
+import { applicationRoot } from '../../scripts/mobile-pro.mjs'
 
 /** Exercise the installed Pro picker and its real page owner against the WeChat callback API. */
 export function nativePicker(harmony = false) {
-  const root = resolve(resolveMobileProRoot(), 'packages/mobile-core/src')
+  const root = resolve(applicationRoot, 'src/_mobile-core')
   const calls: any[] = []
   const listeners = new Set<() => void>()
-  let page = { route: 'pages/post/detail' }
+  let page = { route: 'pages/post/Detail' }
   const uni = {
     chooseMedia: (options: any) => calls.push(options),
     chooseImage: (options: any) => calls.push(options),

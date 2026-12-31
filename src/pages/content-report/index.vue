@@ -1,25 +1,25 @@
 <script setup lang="ts">
 import MobileGlassBadge from '@mobile-core/components/MobileGlassBadge.vue'
-import FishingShell from '@/components/FishingShell.vue'
+import FishingShell from '@/components/layout/FishingShell/index.vue'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
-import FishingEmptyState from '@/components/FishingEmptyState.vue'
-import ReviewLogin from '@/components/ReviewLogin.vue'
+import FishingEmptyState from '@/components/layout/FishingEmptyState/index.vue'
+import ReviewLogin from '@/components/account/ReviewLogin/index.vue'
 import MobileAction from '@mobile-core/components/MobileAction.vue'
 import MobileSegmented from '@mobile-core/components/MobileSegmented.vue'
 import MobileLoadError from '@mobile-core/components/MobileLoadError.vue'
 import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 
-import { contentReports } from '@/services/content-reports'
-import { relativeTime } from '@/domain/rules'
+import { contentReports } from '@/api/content/content-reports'
+import { relativeTime } from '@/utils/shared/rules'
 import {
   reportStatusLabels,
   reportTypeLabels,
   type ContentReport,
   type ContentReportPage,
   type ContentReportCursor
-} from '@/domain/content-reports'
-import { useReviewQueue } from '@/composables/useReviewQueue'
+} from '@/utils/content/content-reports'
+import { useReviewQueue } from '@/composables/review/useReviewQueue'
 import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 
@@ -57,8 +57,9 @@ onLoad(options => { review.value = options?.review === '1' })
       </template>
       <template v-else>
         <view class="section-head row--wrap">
-          <MobileSegmented
+          <MobileSegmented surface="hybrid"
             v-if="review" label="举报处理状态" fit single-row
+            native-fit-size="lg"
             :model-value="section" :options="sections"
             @update:model-value="change"
           />
@@ -76,9 +77,9 @@ onLoad(options => { review.value = options?.review === '1' })
               class="list-row report-queue__row"
               :class="{ 'report-queue__row--divided': index < items.length - 1 }"
               :aria-label="`处理举报：${item.title || reportTypeLabels[item.type]}`"
-              @click="uni.navigateTo({ url: `/pages/content-report/detail?id=${item.id}` })"
+              @click="uni.navigateTo({ url: `/pages/content-report/Detail?id=${item.id}` })"
             >
-              <view class="stack stack--tight grow">
+              <view class="stack stack--tight grow report-queue__copy">
                 <text class="caption"
                   >{{ reportTypeLabels[item.type] }} · {{ reportStatusLabels[item.status] }}</text
                 >
@@ -176,6 +177,9 @@ onLoad(options => { review.value = options?.review === '1' })
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* #ifdef APP-HARMONY */
+.report-queue__copy { margin-right: 12px; }
+/* #endif */
 /* #ifdef APP && VUE3-VAPOR */
 .content-report-record__title,
 .content-report-record__reason,

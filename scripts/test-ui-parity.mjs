@@ -7,7 +7,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 import { chromium } from 'playwright'
 import { readBuildFiles } from './miniapp-package.mjs'
-import { assertLocalConfig, loginLocalH5, requireLocalWechat } from './ui-contract-target.mjs'
+import { existingDetailRoute, assertLocalConfig, loginLocalH5, requireLocalWechat } from './ui-contract-target.mjs'
 import { openInteractionSheet, openWechatComments } from './interaction-sheet-contract.mjs'
 
 const root = resolve(process.env.H5_BUILD_DIR || 'dist/ui-local/h5')
@@ -55,17 +55,17 @@ const browser = await chromium.launch({ headless: true, channel: 'chrome' })
 try {
   await native.reLaunch('/pages/home/index')
   await new Promise((done) => setTimeout(done, 1000))
-  const info = await native.evaluate(() => wx.getWindowInfo())
+  const info = await native.evaluate(() => { const { windowWidth, windowHeight } = wx.getWindowInfo(); return { windowWidth, windowHeight } })
   console.log(`Measuring both renderers at ${info.windowWidth}px`)
   const page = await browser.newPage({
     viewport: { width: info.windowWidth, height: info.windowHeight },
-    locale: 'zh-CN', permissions: ['geolocation'], geolocation: { longitude: 114.19, latitude: 30.51 },
+    locale: 'zh-CN',
     reducedMotion: 'reduce'
   })
   const errors = [],
     results = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  native.on('exception', (error) => errors.push(String(error.message || error.text)))
+  page.on('pageerror', () => errors.push('H5 页面运行异常'))
+  native.on('exception', () => errors.push('小程序页面运行异常'))
   const pause = (ms) => new Promise((done) => setTimeout(done, ms))
   const styles = [
     'font-size',
@@ -111,7 +111,7 @@ try {
     ],
     [
       'profile',
-      '/pages/mine/profile',
+      '/pages/mine/Profile',
       [
         ['ProfileAvatarEditor', '.profile-avatar-field'],
         ['ProfileAvatarEditor', '.caption'],
@@ -129,7 +129,7 @@ try {
     ],
     [
       'appearance',
-      '/pages/settings/appearance',
+      '/pages/settings/Appearance',
       [
         ['MobileThemePicker', '.theme-picker__choice'],
         ['MobileThemePicker', '.theme-picker__swatch']
@@ -137,7 +137,7 @@ try {
     ],
     [
       'compose',
-      '/pages/post/compose',
+      '/pages/post/Compose',
       [
         ['MobileField', '.mobile-field__control', 'title'],
         ['MobileField', '.mobile-field__control', 'body'],
@@ -158,7 +158,7 @@ try {
     ],
     [
       'spot',
-      '/pages/spot/detail?id=b1111111-1111-4111-8111-111111111111',
+      existingDetailRoute('spot'),
       [
         ['page', '.spot-summary'],
         ['page', '.spot-summary__author'],
@@ -168,7 +168,7 @@ try {
     ],
     [
       'person',
-      '/pages/people/detail?id=22222222-2222-4222-8222-222222222222',
+      existingDetailRoute('person'),
       [
         ['page', '.panel'],
         ['page', '.panel .row']
@@ -176,7 +176,7 @@ try {
     ],
     [
       'post',
-      '/pages/post/detail?id=a1111111-1111-4111-8111-111111111111',
+      existingDetailRoute('post'),
       [
         ['DiscussionComment', '.discussion-comment__identity'],
         ['DiscussionComment', '.discussion-comment__footer'],
@@ -280,7 +280,7 @@ try {
             component === 'page'
               ? getCurrentPages().at(-1)?.$vm
               : all.find(
-                  (vm) => vm.$options?.__name === component && (!field || vm.$props.field === field ||
+                  (vm) => (vm.$options?.name || vm.$options?.__name) === component && (!field || vm.$props.field === field ||
                     (field === 'comment' && vm.$props.field?.startsWith('comment-')))
                 )
           if (!vm) throw Error(`Missing component ${component}`)
@@ -318,18 +318,6 @@ try {
       resolve(output, 'measurements.json'),
       JSON.stringify({ info, results, errors }, null, 2)
     )
-    if (detailsState) {
-      await native.callWxMethod('pageScrollTo', { selector: '.compose-disclosure .glass-fold__head', duration: 0 })
-      await pause(200)
-    }
-    await page.screenshot({ path: resolve(output, `${name}-h5.png`), fullPage: true })
-    try {
-      await native.screenshot({ path: resolve(output, `${name}-weixin.png`) })
-    } catch (error) {
-      console.log(`Retrying simulator screenshot for ${name}: ${error.message}`)
-      await pause(700)
-      await native.screenshot({ path: resolve(output, `${name}-weixin.png`) })
-    }
   }
   assert.deepEqual(errors, [])
   assert.equal(

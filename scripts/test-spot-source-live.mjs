@@ -1,4 +1,5 @@
-// Live Supabase reads. Browser coordinates are injected only as device input.
+import { allowDeviceLocation, savePublicMapScreenshot } from './ui-contract-target.mjs'
+// Read the real Supabase catalog using the selected city.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -11,9 +12,9 @@ await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true,
   ...(process.env.FISHING_VERIFY_PROXY ? { proxy: { server: process.env.FISHING_VERIFY_PROXY, bypass: 'localhost,127.0.0.1' } } : {}) })
 try {
-  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: 'zh-CN',
-    geolocation: { longitude: 114.06, latitude: 30.59, accuracy: 20 }, permissions: ['geolocation'], reducedMotion: 'reduce' })
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: 'zh-CN', reducedMotion: 'reduce' })
   await context.addInitScript(() => localStorage.setItem('dyj.feed.city', '武汉市'))
+  await allowDeviceLocation(context, base)
   const page = await context.newPage()
   const errors = [], reads = []
   page.on('pageerror', error => errors.push(error.message))
@@ -50,17 +51,17 @@ try {
     assert.equal(actual.status(), 200)
     assert.match(actual.headers()['content-type'], /^image\/jpeg/)
     assert.equal(createHash('sha256').update(await actual.body()).digest('hex') + '.jpg', videoSpot.catchFrame.key)
-    await page.screenshot({ path: output + '/video-search.png' })
+    await savePublicMapScreenshot(page, { path: output + '/video-search.png' })
     await frameButton.click()
     await page.getByRole('dialog').waitFor()
-    await page.screenshot({ path: output + '/video-catch.png' })
+    await savePublicMapScreenshot(page, { path: output + '/video-catch.png' })
     await page.keyboard.press('Escape')
     await page.getByRole('dialog').waitFor({ state: 'hidden' })
     await videoTitle.click()
     const sheet = page.getByRole('dialog', { name, exact: true })
     await sheet.getByText(/原视频\s*\d+:\d+/).waitFor()
     if (videoSpot.locationScope) await sheet.getByText(/经度.+纬度/).waitFor()
-    await page.screenshot({ path: output + '/video-spot-detail.png' })
+    await savePublicMapScreenshot(page, { path: output + '/video-spot-detail.png' })
     await page.keyboard.press('Escape')
     await sheet.waitFor({ state: 'hidden' })
     for (const item of catalog) {
@@ -76,7 +77,7 @@ try {
     await page.setViewportSize({ width, height })
     await title.scrollIntoViewIfNeeded()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
-    await page.screenshot({ path: output + `/list-${label}.png` })
+    await savePublicMapScreenshot(page, { path: output + `/list-${label}.png` })
   }
   await page.setViewportSize({ width: 375, height: 812 })
   await title.focus()
@@ -84,17 +85,17 @@ try {
   const detail = page.getByRole('dialog', { name: '杉野灵溪', exact: true })
   await detail.getByText(/原文核验/).waitFor()
   await detail.getByRole('button', { name: '打开武汉市生态环境局原文', exact: true }).waitFor()
-  await page.screenshot({ path: output + '/detail-focus.png' })
+  await savePublicMapScreenshot(page, { path: output + '/detail-focus.png' })
   await page.emulateMedia({ colorScheme: 'dark' })
   await setH5TextScale(page, 28)
-  await page.screenshot({ path: output + '/detail-dark-large.png' })
+  await savePublicMapScreenshot(page, { path: output + '/detail-dark-large.png' })
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
   await page.keyboard.press('Escape')
   await detail.waitFor({ state: 'hidden' })
   assert.equal(await title.evaluate(el => el === document.activeElement), true)
   assert.deepEqual(errors, [])
-  const result = { mode: 'live-supabase-read-only', simulatedDeviceCoordinates: true, listTotal, checkedFrame,
-    readings: reads.map(({ status, city, items }) => ({ status, city, count: items?.length })), screenshots: videoSpot ? 10 : 7, errors }
+  const result = { mode: 'live-supabase-read-only', simulatedDeviceCoordinates: false, listTotal, checkedFrame,
+    readings: reads.map(({ status, city, items }) => ({ status, city, count: items?.length })), errors }
   await writeFile(output + '/result.json', JSON.stringify(result, null, 2))
   console.log(JSON.stringify(result))
 } finally { await browser.close() }

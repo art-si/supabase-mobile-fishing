@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeReportEmailContact, validateReportEmailContact } from '../src/domain/report-email'
-import { privateStorageKey } from '../src/domain/private-storage'
+import { normalizeReportEmailContact, validateReportEmailContact } from '../src/utils/reports/report-email'
+import { privateStorageKey } from '../src/utils/account/private-storage'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
-import * as contactRules from '../src/domain/report-email'
+import * as contactRules from '../src/utils/reports/report-email'
 
 test('private email contact validates human name and a single reply mailbox', () => {
   assert.deepEqual(normalizeReportEmailContact({ name: ' 钓友 ', email: ' person+report@example.com ' }), { name: '钓友', email: 'person+report@example.com' })
@@ -23,7 +23,7 @@ test('mailbox contact is removed with current account private drafts only', () =
 test('mailbox storage remains owner-scoped and reports storage failures without replacing contact', () => {
   const storage = new Map<string, unknown>(), exports: Record<string, any> = {}
   let fail = false
-  runInNewContext(ts.transpileModule(readFileSync(new URL('../src/services/report-email-contact.ts', import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText, {
+  runInNewContext(ts.transpileModule(readFileSync(new URL('../src/utils/reports/report-email-contact.ts', import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText, {
     exports,
     require:(id:string)=>contactRules,
     uni:{getStorageSync:(key:string)=>storage.get(key),setStorageSync:(key:string,value:unknown)=>{if(fail)throw new Error('storage full');storage.set(key,value)},removeStorageSync:(key:string)=>storage.delete(key)}

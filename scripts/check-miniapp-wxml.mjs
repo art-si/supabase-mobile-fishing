@@ -2,7 +2,7 @@
 // It does not build the app, connect to DevTools, or publish anything.
 // Example (repeat --file for more targets):
 // node scripts/check-miniapp-wxml.mjs --compiler <wcc.exe> --root dist/build/mp-weixin \
-//   --file pages/map/components/NativeWaterMap.wxml
+//   --file pages/map/modules/NativeWaterMap.wxml
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'

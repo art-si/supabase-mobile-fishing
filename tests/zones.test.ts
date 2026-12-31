@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { validReportBoundary, validOfficialZoneBoundary } from '../src/domain/zone-geometry'
+import { validReportBoundary, validOfficialZoneBoundary } from '../src/utils/map/zones/zone-geometry'
 import { readFileSync } from 'node:fs'
 import {
   validZoneCircle,
@@ -8,7 +8,7 @@ import {
   safeSourceUrl,
   fishingPolicy,
   chinaDate
-} from '../src/domain/zones'
+} from '../src/utils/map/zones/zones'
 test('community circles reject invalid radius, swapped/invalid coordinates and non-finite values', () => {
   const circle = { longitude: 120.5, latitude: 31.5, radius_m: 300 }
   assert.ok(validZoneCircle(circle))

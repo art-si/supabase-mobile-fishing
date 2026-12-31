@@ -6,7 +6,7 @@
 
 - 微信的组件样式隔离挡住了部分复合组件传入 `MobileAction` 的局部样式。地点行、个人资料卡、皮肤选项、文章内容、地点选择行、线索记录在自己的模板内渲染原生按钮，继续复用 Pro 的 `.mobile-action`、图标和键盘处理。保留按钮名称、禁用状态、焦点和原有业务动作。
 - 单行图标与文字居中，多行列表以文字组居中，长提示对齐首行。地点文字占剩余宽度，箭头留在行尾；不使用页面级负边距或逐个图标的像素补丁。
-- 公共地图选择器的实现归属 `supabase-mobile-pro/packages/mobile-core/src/components/MobileMapChooser.vue`。按钮局部样式落在原生节点上；弹层位于底部导航上方，避免遮住“复制地点”。生成的 `_mobile-core` 由同步脚本更新。
+- 公共地图选择器的实现归属 `supabase-mobile-pro/packages/mobile-core/src/components/map/MobileMapChooser/index.vue`。按钮局部样式落在原生节点上；弹层位于底部导航上方，避免遮住“复制地点”。生成的 `_mobile-core` 由同步脚本更新。
 - 同轮修复普通页面标题的空插槽、登录与账号页容器的盒模型，以及 WXSS 不支持的重复全局通配选择器。
 
 ## 依据
