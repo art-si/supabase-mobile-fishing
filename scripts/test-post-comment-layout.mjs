@@ -1,4 +1,4 @@
-// Layout measurements from the local Supabase QA account.
+// Measure the comment editor on a post visible to the signed-in account.
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {mkdir,writeFile} from 'node:fs/promises'
@@ -23,7 +23,7 @@ async function op({name,kind,event,values,selector,field}){
   const vm=all.find(x=>(x.$options?.name || x.$options?.__name)===name&&(!field||x.$props.field?.startsWith(field+'-')))
   if(!vm)throw Error('Missing '+name)
   if(kind==='emit'){vm.$emit(event,...values);return true}
-  if(kind==='props')return {plain:vm.$props.plain,adjustPosition:vm.$props.adjustPosition,value:vm.$props.modelValue}
+  if(kind==='props')return {plain:vm.$props.plain,adjustPosition:vm.$props.adjustPosition,draftIntact:vm.$props.modelValue==='a'}
   if(kind==='rects')return new Promise(done=>{setTimeout(()=>done(null),1500);const q=wx.createSelectorQuery().in(vm.$scope);q.selectAll(selector).boundingClientRect();q.exec(x=>done((x?.[0]||[]).map(({left,top,right,bottom,width,height})=>({left,top,right,bottom,width,height}))))})
   return false
  },{name,kind,event,values,selector,field})
@@ -64,7 +64,7 @@ try{
  console.log('CLOSE keyboard height')
  await op({name:'MobileField',field:'comment',kind:'emit',event:'keyboard',values:[0]})
  await pause(300)
- assert.equal((await op({name:'MobileField',field:'comment',kind:'props'})).value,'a')
+ assert.equal((await op({name:'MobileField',field:'comment',kind:'props'})).draftIntact,true)
 
  results.push({name:'comment-layout',passed:true,before,box,send,scope:'simulated keyboard height; not physical phone acceptance'})
  assert.deepEqual(exceptions,[])

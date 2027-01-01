@@ -1,7 +1,7 @@
-import project from '../src/config/project.json' with { type: 'json' }
+import { confirmedProjectUrl } from './project.mjs'
 
 export const confirmedAppId = 'wx9f631f76bb1543e0'
-export const confirmedProjectUrl = project.supabaseUrl
+export { confirmedProjectUrl }
 
 // These are distinct attestations. A simulator, contract test, or successful build
 // cannot establish any of them; this script never sets them on the user's behalf.

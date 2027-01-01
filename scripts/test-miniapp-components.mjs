@@ -121,6 +121,6 @@ try{
   assert.deepEqual(exceptions,[])
 }catch{results.push({name:'failure',passed:false});console.error('组件布局未通过');process.exitCode=1}
 finally{
-  await writeFile(resolve(output,'manifest.json'),JSON.stringify({scope:'local Supabase QA account; no hosted production writes',results,exceptions},null,2))
+  await writeFile(resolve(output,'manifest.json'),JSON.stringify({scope:'existing local Supabase account, layout only',results,exceptions},null,2))
   clearTimeout(watchdog);await client.disconnect()
 }

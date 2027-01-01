@@ -66,6 +66,7 @@
     "get-port": "7.1.0",
     "polygon-clipping": "0.15.7",
     "prettier": "3.6.2",
+    "terser": "5.51.2",
     "tsx": "4.20.6"
   }
 }

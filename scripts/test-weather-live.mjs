@@ -4,14 +4,24 @@ import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { setH5TextScale } from './h5-text-scale.mjs'
+import { guardMapReads } from './live-h5.mjs'
+import { confirmedProjectUrl } from './project.mjs'
 const base = process.env.FISHING_H5_URL || 'http://127.0.0.1:5179'
 const cloud = process.env.FISHING_AMAP_CLOUD === '1'
-const output = resolve('artifacts/weather', cloud ? 'live-hosted' : 'live-local')
+const output = resolve(
+  process.env.FISHING_LIVE_OUTPUT || 'artifacts/weather',
+  cloud ? 'live-hosted' : 'live-local'
+)
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-const context = await browser.newContext({ viewport: { width: 375, height: 812 }, locale: 'zh-CN' })
+const context = await browser.newContext({
+  viewport: { width: 375, height: 812 },
+  locale: 'zh-CN',
+  serviceWorkers: 'block'
+})
+const blocked = await guardMapReads(context)
 await context.addInitScript(
-  ({ cloud }) => {
+  ({ cloud, serviceHost }) => {
     Object.defineProperty(navigator.permissions, 'query', {
       value: async () => ({ state: 'denied' })
     })
@@ -30,14 +40,13 @@ await context.addInitScript(
         set: (value) => {
           configuration = {
             ...value,
-            serviceHost:
-              'https://jupuypvmgjpnpntfetqv.supabase.co/functions/v1/amap-js/_AMapService'
+            serviceHost
           }
         }
       })
     }
   },
-  { cloud }
+  { cloud, serviceHost: confirmedProjectUrl + '/functions/v1/amap-js/_AMapService' }
 )
 const page = await context.newPage()
 page.setDefaultTimeout(30000)
@@ -89,7 +98,7 @@ try {
   assert.match(await weather.locator('.weather-time').innerText(), /高德天气.*北京时间/)
   const provider = responses.find((r) => r.path.endsWith('/weatherInfo'))
   assert.equal(provider?.status, 200)
-  if (cloud) assert.equal(provider.host, 'jupuypvmgjpnpntfetqv.supabase.co')
+  if (cloud) assert.equal(provider.host, new URL(confirmedProjectUrl).host)
   checks.push(
     'real search → coordinate selection → district geocoder → actual weather through configured proxy'
   )
@@ -109,7 +118,8 @@ try {
     await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' })
     await setH5TextScale(page, font)
     // A viewport change is allowed to invalidate the target; reopen explicitly, never auto-fetch.
-    if (await button('查看天气').getAttribute('aria-expanded') === 'false') await button('查看天气').click()
+    if ((await button('查看天气').getAttribute('aria-expanded')) === 'false')
+      await button('查看天气').click()
     await weather.locator('.weather-temperature').waitFor()
     await weather.scrollIntoViewIfNeeded()
     await page.screenshot({ path: resolve(output, `${name}-visible.png`) })
@@ -129,21 +139,25 @@ try {
   assert.equal(await page.evaluate(() => window.__weatherGpsRequests), 0)
   assert.deepEqual(errors, [])
   assert.deepEqual(writes, [])
+  assert.deepEqual(blocked, [])
   const report = {
     passed: true,
     evidence: cloud ? 'real AMap via hosted Supabase JS proxy' : 'real AMap via local JS proxy',
     checkedAt: new Date().toISOString(),
-    realCity,
     checks,
     responses
   }
   await writeFile(resolve(output, 'report.json'), JSON.stringify(report, null, 2))
-  console.log(JSON.stringify({ passed: checks.length, realCity, output }))
+  console.log(JSON.stringify({ passed: checks.length, output }))
 } catch (error) {
   await page.screenshot({ path: resolve(output, 'failure.png') })
   await writeFile(
     resolve(output, 'failure-report.json'),
-    JSON.stringify({ passed: false, responses, errors, writes, error: error.name }, null, 2)
+    JSON.stringify(
+      { passed: false, responses, errors, writes, blocked, error: error.name },
+      null,
+      2
+    )
   )
   throw error
 } finally {

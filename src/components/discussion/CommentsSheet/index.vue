@@ -61,7 +61,8 @@ const discussionTabs = computed(() => [
 ])
 const isPost = computed(() => props.target.startsWith('post:'))
 const access = ref<CommentAccess>()
-const enabled = computed(() => access.value?.write && !(props.privatePost && access.value.review))
+const enabled = computed(() => access.value?.enabled === true && access.value.write === true &&
+  !(props.privatePost && access.value.review))
 const canReply = computed(() => enabled.value && access.value?.reply === true)
 const ownOnly = computed(() => access.value?.enabled && !access.value.read)
 const likesTab = ref(false)

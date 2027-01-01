@@ -1,3 +1,4 @@
+import { isRecordId } from '@mobile-core/record-id'
 import type { DiscussionPerson } from '../shared/models'
 export type NotificationCategory = 'interaction' | 'system'
 export interface NotificationCounts {
@@ -51,7 +52,7 @@ export function hasNewNotification(latest: string | null, first?: string) {
 }
 export function notificationUrl(item: InboxNotification): string | null {
   const target = item.available ? item.target : null
-  if (!target || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(target.id))
+  if (!target || !isRecordId(target.id))
     return null
   switch (target.type) {
     case 'post':

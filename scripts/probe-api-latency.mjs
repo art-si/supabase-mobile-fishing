@@ -1,9 +1,10 @@
 // Read-only public API timing. Never print keys, sessions, coordinates or response bodies.
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
+import { confirmedProjectRef, confirmedProjectUrl } from './project.mjs'
 const env = Object.fromEntries((await readFile('.env.local', 'utf8')).split(/\r?\n/)
   .map(line => line.match(/^([A-Z_]+)=(.*)$/)).filter(Boolean).map(match => [match[1], match[2].trim()]))
-if (env.VITE_SUPABASE_URL !== 'https://jupuypvmgjpnpntfetqv.supabase.co' ||
+if (env.VITE_SUPABASE_URL !== confirmedProjectUrl ||
     !env.VITE_SUPABASE_KEY?.startsWith('sb_publishable_')) throw new Error('Confirmed project and public key required')
 const observations = []
 for (const action of ['feed', 'spots', 'spots']) {
@@ -32,4 +33,4 @@ for (const action of ['feed', 'spots', 'spots']) {
 }
 await mkdir('artifacts/network', { recursive: true })
 await writeFile('artifacts/network/public-api-latency.json', JSON.stringify({ checkedAt: new Date().toISOString(),
-  mode: 'live-anonymous-read-only', project: 'jupuypvmgjpnpntfetqv', observations }, null, 2))
+  mode: 'live-anonymous-read-only', project: confirmedProjectRef, observations }, null, 2))

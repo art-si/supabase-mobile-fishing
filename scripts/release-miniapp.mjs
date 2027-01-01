@@ -2,6 +2,7 @@ import { loadEnv } from 'vite'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { confirmedProjectRef } from './project.mjs'
 import { auditMiniapp, readBuildFiles } from './miniapp-package.mjs'
 import {
   confirmedAppId,
@@ -75,7 +76,7 @@ const report = {
   checkedAt: new Date().toISOString(),
   target: 'mp-weixin',
   appId: confirmedAppId,
-  project: 'jupuypvmgjpnpntfetqv',
+  project: confirmedProjectRef,
   localChecksPassed: failures.length === 0,
   readyToSubmit: failures.length === 0 && pending.length === 0,
   failures: [...new Set(failures)],

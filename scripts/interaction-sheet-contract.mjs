@@ -1,13 +1,5 @@
 import assert from 'node:assert/strict'
 
-export async function openCommentEditor(page) {
-  const { sheet, enabled, footer } = await openInteractionSheet(page)
-  assert.equal(enabled, true, 'the editing fixture must enable comments')
-  await footer.click()
-  await sheet.getByRole('textbox').waitFor()
-  return sheet
-}
-
 // Mini-program automation sends component events because the sheet uses root-portal.
 export async function openWechatComments(client, mode = 'read') {
   for (const step of ['open', mode, ...(mode === 'read' ? [] : ['editor'])]) {
@@ -69,7 +61,7 @@ export async function openInteractionSheet(page, trigger = page.getByRole('butto
   const close = sheet.getByRole('button', { name: '关闭评论', exact: true })
   await close.and(page.locator(':focus')).waitFor()
   await close.click({ trial: true })
-  assert.equal(page.url(), url, 'opening interactions must not navigate')
+  assert.ok(page.url() === url, 'opening interactions must not navigate')
   assert.equal(await sheet.locator('input, textarea, [contenteditable=true]').count(), 0)
   assert.equal(await page.locator('.mobile-comment-composer, .discussion-composer .mobile-media-uploader').count(), 0)
   assert.ok(await close.evaluate(el => {
@@ -82,7 +74,7 @@ export async function openInteractionSheet(page, trigger = page.getByRole('butto
       await page.keyboard.press('Escape')
       await sheet.waitFor({ state: 'hidden' })
       await trigger.and(page.locator(':focus')).waitFor()
-      assert.equal(page.url(), url)
+      assert.ok(page.url() === url, 'closing interactions must return to the same detail page')
     }
   }
 }

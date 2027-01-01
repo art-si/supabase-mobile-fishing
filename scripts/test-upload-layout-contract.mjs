@@ -11,17 +11,22 @@ import { parse, compileScript, compileStyle } from '@vue/compiler-sfc'
 import ts from 'typescript'
 import * as sass from 'sass'
 import { chromium } from 'playwright'
-import { resolveMobileProRoot } from './mobile-pro.mjs'
+import { loadMobilePro } from 'supabase-mobile-pro/scripts/consumer.mjs'
+import { applicationRoot, resolveMobileProRoot } from './mobile-pro.mjs'
 
 const argument = name => { const index = process.argv.indexOf(name); return index < 0 ? undefined : process.argv[index + 1] }
 const wcc = argument('--compiler') || process.env.WECHAT_WXML_COMPILER
 const wcsc = argument('--style-compiler') || process.env.WECHAT_WXSS_COMPILER
 assert.ok(wcc && wcsc, 'Provide the official wcc and wcsc paths with --compiler and --style-compiler.')
-const output = resolve(argument('--artifacts') || 'artifacts/upload-layout-20261124'), core = resolve(resolveMobileProRoot(), 'packages/mobile-core/src').replaceAll('\\', '/')
+const output = resolve(argument('--artifacts') || 'artifacts/upload-layout')
+// Use the same public IDs and rebased imports as the actual consumer build.
+const { prepareMobileCore } = await loadMobilePro(applicationRoot)
+const core = prepareMobileCore(applicationRoot).replaceAll('\\', '/')
 await mkdir(output, { recursive: true })
 const css = [], nativeStyles = [], nativeTemplates = [], nativeWrites = [], errors = [], checks = [], requests = []
-const require = createRequire(import.meta.url)
-const compiler = require(resolve('node_modules/.pnpm/@dcloudio+uni-mp-compiler@3_cfc7dde158b5167038cb537ac70bff8a/node_modules/@dcloudio/uni-mp-compiler/dist/index.js'))
+const pro = createRequire(resolve(resolveMobileProRoot(), 'package.json'))
+const wechat = createRequire(pro.resolve('@dcloudio/uni-mp-weixin/package.json'))
+const compiler = wechat('@dcloudio/uni-mp-compiler')
 function platform(source, name) {
  const enabled = [true]
  return source.split('\n').filter(line => {
@@ -69,7 +74,10 @@ assert.match(trayStyle,/height:\s*112px/)
 const evidenceStyle = await readFile(resolve(output,'MobileEvidence.wxss'),'utf8')
 assert.match(evidenceStyle,/flex:\s*0 0 112px/); assert.doesNotMatch(evidenceStyle,/(?:top|right):\s*-\d/)
 const interaction = await readFile('src/components/discussion/CommentsSheet/index.vue', 'utf8')
-assert.match(interaction, /v-if="enabled === false"[^>]*>[\s\S]*?评论和回复已关闭/)
+assert.match(interaction, /access\?\.enabled === false \? '评论区已关闭'/)
+assert.match(interaction, /v-if="access\?\.enabled && !enabled"[^>]*>[\s\S]*?当前仅可查看评论/)
+assert.match(interaction, /access\.value\?\.enabled === true && access\.value\.write === true/,
+  'the composer requires both the comment switch and write permission')
 assert.match(interaction, /enabled\.value === true &&/, 'sending requires an enabled comment switch')
 const editor = interaction.match(/<MobileCommentComposer v-else-if="enabled && editing"[\s\S]*?<\/MobileCommentComposer>/)?.[0]
 assert.ok(editor, 'the editor is mounted only while writing with commenting enabled')
@@ -88,7 +96,7 @@ const props=(items,dense)=>({modelValue:items.value,'onUpdate:modelValue':v=>{it
 createApp({render(){return h('main',{},[h('section',{class:'card',id:'form'},[h('div',{class:'heading'},[h('strong',{},'图片 / 视频'),h('span',{},normal.value.length+' / 9')]),h(Uploader,props(normal,false)),h('p',{class:'caption'},'照片和视频可混合添加，最多9项。')]),h('section',{class:'card',id:'comment'},[h(Composer,{showCamera:true,sendDisabled:false,showMeta:true,onMedia:()=>{window.fixture.choices++;picker.value.choose('album')},onCamera:()=>{window.fixture.choices++;picker.value.choose('camera')}},{default:()=>h('textarea',{value:'分享有用的经验，友善交流',style:'display:block;width:100%;height:68px;border:0;resize:none;background:transparent;color:inherit;font:inherit'}),attachments:()=>h(Uploader,{...props(compact,true),ref:picker}),meta:()=>h('span',{},'附件 '+compact.value.length+'/6')})])]);}}).component('scroll-view',{props:{scrollX:Boolean,scrollY:Boolean},setup(props,{slots,attrs}){return()=>h('div',{...attrs,'data-native-scroll':true,style:{overflowX:props.scrollX?'auto':'hidden',overflowY:'hidden',scrollbarWidth:'none'}},slots.default?.())}}).component('image',{props:['src'],setup(p,{attrs}){return()=>h('img',{...attrs,src:p.src})}}).component('wd-icon',{setup(){return()=>h('span',{'aria-hidden':true,class:'fixture-video-icon'},'▶')}}).mount('#app');`)
 css.push(sass.compileString(await readFile(`${core}/styles/icons.scss`,'utf8')+'\n@include embed();').css)
 css.push(sass.compileString('@use "actions"; @include actions.apply("tms");',{loadPaths:[`${core}/styles`]}).css)
-const bundle=await build({configFile:false,logLevel:'error',resolve:{alias:{vue:import.meta.resolve('vue/dist/vue.esm-bundler.js').replace('file:///','')}},
+const bundle=await build({configFile:false,logLevel:'error',resolve:{alias:{vue:pro.resolve('vue/dist/vue.esm-bundler.js')}},
  define:{'process.env.NODE_ENV':JSON.stringify('production'),__VUE_OPTIONS_API__:true,__VUE_PROD_DEVTOOLS__:false,__VUE_PROD_HYDRATION_MISMATCH_DETAILS__:false},
  plugins:[{name:'isolated-upload-source',enforce:'pre',async transform(source,id){
   if(/\/(?:MobileImagePreview|MobileVideoViewer|MobileBottomSheet)\.vue$/.test(id))return `import {h,watch} from 'vue';export default {props:['modelValue'],setup(p,{expose}){expose({open(){window.fixture.previews++}});watch(()=>p.modelValue,v=>{if(v)window.fixture.previews++});return()=>null}}`
@@ -103,9 +111,12 @@ const bundle=await build({configFile:false,logLevel:'error',resolve:{alias:{vue:
   return ts.transpileModule(script.content+`\n__component.__scopeId=${JSON.stringify(scope)};export default __component;`,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
  }}],build:{write:false,minify:false,lib:{entry,name:'UploadLayoutContract',formats:['iife']}}})
 const code=(Array.isArray(bundle)?bundle[0]:bundle).output.find(value=>value.type==='chunk').code
-const browser=await chromium.launch({channel:'chrome',headless:true}),page=await browser.newPage({viewport:{width:375,height:1000}})
-page.on('pageerror',error=>errors.push(error.message));await page.route('**/*',route=>{requests.push(route.request().url());return route.abort()})
+const browser = await chromium.launch({channel:'chrome',headless:true})
+let page
 try {
+ page = await browser.newPage({viewport:{width:375,height:1000}})
+ page.on('pageerror', error => errors.push(error.message))
+ await page.route('**/*', route => { requests.push(route.request().url()); return route.abort() })
  await page.setContent(`<style>*{box-sizing:border-box}html{font-size:16px}body{margin:0;padding:16px;font:1rem Arial,sans-serif;background:#F5F7F5;color:#182D27}view{display:block}img{object-fit:cover}button{font:inherit}.card{padding:16px;margin:0 0 20px;border-radius:20px;background:#fff}.heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px}.heading span,.caption{font-size:.75rem;color:#536a63}.caption{margin:12px 0 0}.fixture-video-icon{display:block;font-size:24px;line-height:30px;text-align:center}#app{--mobile-workspace-line:#dae3dd;--mobile-workspace-accent:#116b5d;--mobile-workspace-ink:#182D27;--mobile-workspace-muted:#536a63;--mobile-workspace-on-accent:#fff;--tms-surface-muted:#edf3ef;--tms-surface-soft:#edf3ef;--tms-control-radius:12px}${css.join('\n')}</style><div id="app"></div>`)
  await page.addScriptTag({content:code})
  for(const [size,width,height,large] of [['320',320,812,false],['375',375,812,false],['440',440,956,false],['landscape',844,390,false],['wide',1280,900,false],['large',320,812,true],['dark-large',320,812,true]]) {
@@ -155,5 +166,5 @@ try {
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[])
  await writeFile(resolve(output,'result.json'),JSON.stringify({checks,errors,requests,interactive:{deleteDidNotPreviewOrChoose:true,lastHorizontalItemRemovable:true,emptyPickerStayedMounted:true},boundary:'Actual shared source SFC/browser geometry and official WXML/WXSS parser. Native chooser callbacks, physical keyboard and phone rendering remain device acceptance.'},null,2))
  console.log(JSON.stringify({passed:true,layouts:checks.length,errors,requests,officialParsers:true},null,2))
-} catch(error) { await page.screenshot({path:resolve(output,'failure.png'),fullPage:true}).catch(()=>{}); throw error }
+} catch(error) { await page?.screenshot({path:resolve(output,'failure.png'),fullPage:true}).catch(()=>{}); throw error }
 finally { await browser.close() }

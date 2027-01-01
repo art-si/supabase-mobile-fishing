@@ -50,7 +50,7 @@ console.log('Connecting to WeChat automation')
 const native = await require('miniprogram-automator').connect({
   wsEndpoint: process.env.MINIAPP_ENDPOINT || 'ws://127.0.0.1:9423'
 })
-console.log('Connected; opening the local QA page')
+console.log('Connected to the local app')
 const browser = await chromium.launch({ headless: true, channel: 'chrome' })
 try {
   await native.reLaunch('/pages/home/index')

@@ -1,3 +1,5 @@
+import { isRecordId } from '@mobile-core/record-id'
+
 const authMessages: Record<string, string> = {
   otp_expired: '验证码错误或已过期，请重新获取',
   invalid_credentials: '手机号或验证码不正确，请重新填写',
@@ -85,8 +87,7 @@ function parseAuthSession(
   if (!data.user || typeof data.user !== 'object') return null
   const user = data.user as Record<string, unknown>
   if (
-    typeof user.id !== 'string' ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(user.id) ||
+    !isRecordId(user.id) ||
     (user.phone !== undefined && typeof user.phone !== 'string')
   )
     return null

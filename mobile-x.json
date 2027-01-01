@@ -1,4 +1,5 @@
 {
+  "weixinSubpackageComponents": true,
   "androidDebug": {
     "bundle": "com.diaoyouji.fishing",
     "icon": "src/static/brand/app-mark.png",

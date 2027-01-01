@@ -4,8 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { compileString } from 'sass'
 import { createHash } from 'node:crypto'
-import { auditMiniapp, packageOwner, pageManifest } from '../scripts/miniapp-package.mjs'
-import { placeMiniappComponents } from '../scripts/miniapp-components.mjs'
+import { auditMiniapp, packageOwner, pageManifest, placeMiniappComponents } from '../scripts/miniapp-package.mjs'
 import { applicationRoot } from '../scripts/mobile-pro.mjs'
 
 const root = resolve(import.meta.dirname, '..')
@@ -307,6 +306,8 @@ test('Pro default font remains unchanged and system-font opt-out keeps all contr
   const system = css(', $embed-body-font: false')
   const bodyFace = /@font-face\{font-family:["']?TMS Sans SC["']?;[^}]*\}/
   assert.ok(bodyFace.test(bundled), 'default retains body font')
+  assert.match(bundled, /--tms-font-family:\s*["']?TMS Sans SC/)
+  assert.ok(!system.includes('TMS Sans SC'), 'system opt-out removes all references to the body font')
   assert.ok(!bodyFace.test(system), 'opt-out omits body font')
   assert.ok(
     /@font-face\{font-family:["']?Mobile Pro Icons["']?;/.test(system),
@@ -314,9 +315,9 @@ test('Pro default font remains unchanged and system-font opt-out keeps all contr
   )
   assert.ok(/--tms-font-family:\s*-apple-system/.test(system), 'platform font is first')
   assert.ok(Buffer.byteLength(bundled) - Buffer.byteLength(system) > 1_000_000)
-  // Sass includes both the App and browser token scopes before uni removes the inactive platform.
+  // Raw Sass contains both WeChat and H5 font declarations until Uni selects a target.
   const omitFont = (value: string) =>
-    value.replace(bodyFace, '').replace(/--tms-font-family:[^;]+;/g, '--tms-font-family:FONT;')
+    value.replace(bodyFace, '').replace(/--tms-font-family:[^;]+;/g, '')
   assert.equal(
     hash(omitFont(bundled)),
     hash(omitFont(system)),

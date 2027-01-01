@@ -3,9 +3,35 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setH5TextScale } from './h5-text-scale.mjs'
+import { confirmedProjectUrl as project } from './project.mjs'
 
-const project = 'https://jupuypvmgjpnpntfetqv.supabase.co'
 const readPath = '/rest/v1/rpc/fishing_read'
+
+// Only the anonymous queries used by the public map. Provider traffic is
+// handled separately. An unexpected RPC must never turn a check into a vote.
+export function isPublicMapRead(url, method, action) {
+  const rpc = project + '/rest/v1/rpc/'
+  if (!url.startsWith(rpc)) return false
+  if (method !== 'POST' && method !== 'OPTIONS') return false
+  const name = url.slice(rpc.length)
+  return name === 'fishing_dictionaries' || name === 'fishing_map_spots' ||
+    (name === 'fishing_zones_read' && (method === 'OPTIONS' || action === 'nearby')) ||
+    (name === 'fishing_zone_feedback' && (method === 'OPTIONS' || action === 'state'))
+}
+
+export async function guardMapReads(context) {
+  const blocked = []
+  await context.route('**/rest/v1/rpc/**', route => {
+    const request = route.request()
+    const url = request.url()
+    const method = request.method()
+    const action = method === 'POST' ? request.postDataJSON()?.action : undefined
+    if (isPublicMapRead(url, method, action)) return route.continue()
+    blocked.push(new URL(url).pathname)
+    return route.abort()
+  })
+  return blocked
+}
 
 export async function allowPublicReads(context, base) {
   await context.route('**/*', route => {

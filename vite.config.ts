@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { FISHING_SKINS, SKIN_STORAGE_KEY } from './src/utils/account/appearance.ts'
 import { amapProxy } from './scripts/amap-proxy.ts'
-import { miniappComponents } from './scripts/miniapp-components.mjs'
 import { buildBundledWaterIndex } from './scripts/bundled-water-index.ts'
 import project from './src/config/project.json'
 
@@ -48,7 +47,6 @@ export default defineConfig(async ({ mode, isPreview }) => {
   mobileConfig.plugins.push(
     amapProxy(env.VITE_AMAP_KEY || '', serverEnv.AMAP_SECURITY_JS_CODE || '')
   )
-  if (process.env.UNI_PLATFORM === 'mp-weixin') mobileConfig.plugins.push(miniappComponents())
   if (process.env.UNI_PLATFORM === 'h5') {
     mobileConfig.plugins.push({
       name: 'fishing-h5-chunks',
