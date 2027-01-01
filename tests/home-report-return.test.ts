@@ -31,6 +31,7 @@ test('returning from the web reports tab keeps later pages only for the same for
     '@/composables/lists/useListRefresh': { useListRefresh: (f: Hook) => { pull = f } },
     '@/stores/auth': { useAuthStore: () => auth },
     '@/stores/entry/app-activity': { appForeground: foreground },
+    '@/stores/entry/entry-privacy': { entryPrivacyReady: vue.ref(true) },
     '@/utils/navigation/primary-navigation': {
       homeTabs: ['feed', 'spots', 'mine'],
       takeHomeTab: () => { const next = target; target = ''; return next }
@@ -53,6 +54,7 @@ test('returning from the web reports tab keeps later pages only for the same for
     return exports
   }
   modules['@mobile-core/page-activity'] = run(activity)
+  modules['@mobile-core/use-native-entry-overlay'] = run(readFileSync('src/_mobile-core/use-native-entry-overlay.ts', 'utf8'))
   const source = parse(platformSfc(home, { H5: true })).descriptor.scriptSetup!.content
   const page = scope.run(() => run(source + '\nexport { openReports, feed, spots, mine }')) as {
     openReports: Hook

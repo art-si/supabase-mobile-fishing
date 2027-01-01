@@ -130,12 +130,10 @@ function detailZoom(polygon?: MapPoint[][]) {
   return metres > 0 ? Math.min(18, Math.max(16, Math.ceil(Math.log2(156543.034 * scale * 48 / metres)))) : 16
 }
 // #endif
+let fitSearchKeyboard = false
 // #ifdef APP-HARMONY
 const appearance = useAppearanceStore()
-const fitSearchKeyboard = true
-// #endif
-// #ifndef APP-HARMONY
-const fitSearchKeyboard = false
+fitSearchKeyboard = true
 // #endif
 const searchSurfaceColor = computed(() => {
   // #ifdef APP-HARMONY

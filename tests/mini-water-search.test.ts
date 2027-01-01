@@ -235,9 +235,12 @@ test('the native template wires the same focused/live/first-preview contract exe
   assert.match(search, /:live="!focusedPlace"/); assert.match(search, /:auto-select-first="!focusedPlace"/)
   assert.match(search, /@preview="previewPlace"/); assert.match(search, /@select="choosePlace"/)
   assert.match(search, /:fit-keyboard="fitSearchKeyboard" :clear-focus-active="zonesActive && signedIn"/)
+  // vue-tsc sees both sides of platform guards before the uni-app preprocessor runs.
+  assert.equal(source.match(/\b(?:const|let)\s+fitSearchKeyboard\b/g)?.length, 1)
   for (const platform of ['APP_HARMONY', 'APP_ANDROID', 'MP_WEIXIN']) {
     const target = platformSfc(source, { [platform]: true, VUE3: true, VUE3_VAPOR: true })
-    assert.match(target, new RegExp('const fitSearchKeyboard = ' + (platform === 'APP_HARMONY')))
+    assert.match(target, /let fitSearchKeyboard = false/)
+    assert.equal(/^fitSearchKeyboard = true$/m.test(target), platform === 'APP_HARMONY')
     assert.doesNotMatch(target, /<MobileSearch native-trigger[^>]+clear-focus-active/)
   }
 })

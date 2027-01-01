@@ -58,7 +58,7 @@
     "libheif-js": "1.23.7",
     "mediabunny": "1.66.8",
     "pbf": "5.2.1",
-    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/f530df75e83ed54d1eb6be91114a6294835b2fe0.tar.gz"
+    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/f7785bad6db1835b7c3fbca658505b2a93d77434.tar.gz"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
