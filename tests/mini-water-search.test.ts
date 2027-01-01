@@ -213,6 +213,12 @@ test('the native template wires the same focused/live/first-preview contract exe
   assert.match(search, /:model-value="focusedPlace \|\| query"/)
   assert.match(search, /:live="!focusedPlace"/); assert.match(search, /:auto-select-first="!focusedPlace"/)
   assert.match(search, /@preview="previewPlace"/); assert.match(search, /@select="choosePlace"/)
+  assert.match(search, /:fit-keyboard="fitSearchKeyboard" :clear-focus-active="zonesActive && signedIn"/)
+  for (const platform of ['APP_HARMONY', 'APP_ANDROID', 'MP_WEIXIN']) {
+    const target = platformSfc(source, { [platform]: true, VUE3: true, VUE3_VAPOR: true })
+    assert.match(target, new RegExp('const fitSearchKeyboard = ' + (platform === 'APP_HARMONY')))
+    assert.doesNotMatch(target, /<MobileSearch native-trigger[^>]+clear-focus-active/)
+  }
 })
 
 test('editing a selected search invalidates its pending water resolution before a newer query', async () => {

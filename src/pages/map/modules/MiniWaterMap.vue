@@ -132,6 +132,10 @@ function detailZoom(polygon?: MapPoint[][]) {
 // #endif
 // #ifdef APP-HARMONY
 const appearance = useAppearanceStore()
+const fitSearchKeyboard = true
+// #endif
+// #ifndef APP-HARMONY
+const fitSearchKeyboard = false
 // #endif
 const searchSurfaceColor = computed(() => {
   // #ifdef APP-HARMONY
@@ -539,6 +543,7 @@ watch(surfaceError, message => {
   <view class="mini-water-map" :style="{ height: frameHeight + 'px' }">
     <view v-if="!surfaceError" class="mini-water-map__search" :style="layout.search">
       <MobileSearch v-if="signedIn" :model-value="focusedPlace || query" name="water-map-search" liquid label="搜索高德地点" :placeholder="searchPlaceholder" :harmony-surface-color="searchSurfaceColor"
+        :fit-keyboard="fitSearchKeyboard" :clear-focus-active="zonesActive && signedIn"
         action-label="" :live="!focusedPlace" :auto-select-first="!focusedPlace" suggestion-icon="location-fill"
         :maxlength="80" :suggestions="suggestions" :suggestion-status="searching ? '' : searchHint"
         :loading="mapBusy || searching || selecting || locating" :disabled="!zonesActive"

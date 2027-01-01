@@ -27,7 +27,7 @@ for (const [target, platform] of Object.entries(targets)) {
   test(target + ' keeps the disabled host fill correction specific to plain H5 actions', () => {
     const styles = platformSfc('<template><view /></template><style lang="scss">' + read('styles/fishing.scss') + '</style>', platform)
     const reset = /\.mobile-action\.text-action\[aria-disabled="true"\]:not\(\[data-material\]\),\s*\.mobile-action\.list-row\[aria-disabled="true"\]:not\(\.panel, \[data-material\]\)\s*\{\s*background-color: transparent;/
-    const rail = /\.login-method-row:not\(\.mobile-segmented--enabled\)\s*\{\s*gap: 0;/
+    const rail = /\.login-method-row:not\(\.mobile-segmented--enabled\)\s*\{\s*gap: 0;\s*--mobile-pill-radius: 999px;/
     assert.equal(reset.test(styles), target === 'H5')
     assert.equal(rail.test(styles), target === 'H5')
   })
@@ -130,6 +130,16 @@ test('spot ranks keep one accessible medal and the water type badge on every pla
         assert.equal(image[25], 6, 'transparent RGBA medal')
       }
     } else assert.match(card, /\{\{ medal \}\}<\/text>/)
+  }
+})
+
+test('the empty discussion keeps its message above the expanded composer without the large illustration', () => {
+  for (const platform of Object.values(targets)) {
+    const sheet = platformSfc(read('components/discussion/CommentsSheet/index.vue'), platform)
+    assert.match(sheet, /'discussion-empty--editing': editing/)
+    assert.match(sheet, /v-if="!editing" class="discussion-empty__icon"/)
+    assert.match(sheet, /\.discussion-empty--editing\s*\{\s*padding: 12px 16px;/)
+    assert.match(sheet, /还没有评论/)
   }
 })
 

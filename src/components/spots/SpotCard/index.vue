@@ -129,7 +129,8 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
 </script>
 <template>
   <view
-    ref="card" @longpress="longPress.hold" @touchend="longPress.release" @touchcancel="longPress.release"
+    ref="card" @touchstart="longPress.begin" @touchmove="longPress.track"
+    @longpress="longPress.hold" @touchend="longPress.release" @touchcancel="longPress.cancel"
     :class="[
       'panel stack spot-card mobile-list-card',
       { 'spot-card--prohibited': spot.fishing_status === 'prohibited' }

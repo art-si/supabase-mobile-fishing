@@ -67,7 +67,8 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
 </script>
 <template>
   <view ref="card" class="panel post-card" :class="{ 'mobile-list-card': !full }"
-    @longpress="longPress.hold" @touchend="longPress.release" @touchcancel="longPress.release">
+    @touchstart="longPress.begin" @touchmove="longPress.track"
+    @longpress="longPress.hold" @touchend="longPress.release" @touchcancel="longPress.cancel">
     <MobileGlassCardLight />
     <view class="row post-card__header" :class="{ 'post-card__header--textless': showDetailLink }">
       <MobileAction class="post-card__byline"

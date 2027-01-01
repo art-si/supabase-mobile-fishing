@@ -27,7 +27,9 @@ function edit() { if (longPress.allowClick()) uni.navigateTo({ url: editRoute('t
 function use(intent: 'repeat' | 'share') { if (longPress.allowClick()) emit('use', intent) }
 </script>
 <template>
-  <view ref="card" class="panel stack mobile-list-card trip-card" @longpress="longPress.hold" @touchend="longPress.release" @touchcancel="longPress.release">
+  <view ref="card" class="panel stack mobile-list-card trip-card"
+    @touchstart="longPress.begin" @touchmove="longPress.track"
+    @longpress="longPress.hold" @touchend="longPress.release" @touchcancel="longPress.cancel">
     <!-- #ifdef APP-ANDROID || APP-HARMONY -->
     <MobileGlassCardLight />
     <!-- #endif -->

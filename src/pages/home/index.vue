@@ -76,6 +76,12 @@ let scrollTop = 0
 let switchVersion = 0
 let restoring = false
 let reportsOpen = false
+// #ifdef H5
+// Reports is a route on the web, but a tab on Vapor. Returning from that
+// tab must not replace a paginated list with its first page.
+let keepReportList = false
+watch([appForeground, () => auth.context], () => { keepReportList = false }, { flush: 'sync' })
+// #endif
 onPageScroll((event) => {
   if (!restoring) scrollTop = event.scrollTop
 })
@@ -105,6 +111,9 @@ function openReports() {
   if (reportsOpen) return
   rememberPosition()
   reportsOpen = true
+  // #ifdef H5
+  keepReportList = appForeground.value
+  // #endif
   const cancelTurn = tabNavigationFailed('reports')
   uni.navigateTo({
     url: reportsRoute,
@@ -112,6 +121,9 @@ function openReports() {
     fail: () => {
       cancelTurn()
       reportsOpen = false
+      // #ifdef H5
+      keepReportList = false
+      // #endif
       showMobileNotice({ title: '暂时无法打开举报页面，请重试', icon: 'none' })
     }
   })
@@ -251,7 +263,19 @@ onShow(() => {
   if (active.value === 'mine') void mine.value?.restoreSettingsFocus()
   // #endif
 })
+// #ifdef H5
+function resumeHome() {
+  if (keepReportList) {
+    keepReportList = false
+    if (active.value === 'feed' || active.value === 'spots') return
+  }
+  return refresh()
+}
+usePageActivity(appForeground, resumeHome, () => {})
+// #endif
+// #ifndef H5
 usePageActivity(appForeground, refresh, () => {})
+// #endif
 const panels = useTabPanels(() => active.value, panelsInHome, {
   header: true, panelHost: 'home-panels', scroll: key => positions[key] ?? 0,
   // #ifdef APP && VUE3-VAPOR

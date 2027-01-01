@@ -754,7 +754,7 @@ flex-shrink: 1;
   // Keep the two equal slots when the moving glass indicator is suspended.
   .mobile-glass-controls:not(.mobile-glass-off) .login-method-row:not(.mobile-segmented--enabled) {
     gap: 0;
-    border-radius: 999px;
+    --mobile-pill-radius: 999px;
     box-shadow: var(--lens-rim);
   }
   /* #endif */

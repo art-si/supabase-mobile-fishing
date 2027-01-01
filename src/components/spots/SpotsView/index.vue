@@ -423,6 +423,7 @@ defineExpose({ refresh, reachBottom, rememberCity })
       v-model="query"
       name="spot-search"
       fit-keyboard
+      :clear-focus-active="props.panelVisible && canSearch"
       @keyboard="$emit('keyboard', $event)"
       liquid
       label="按水域、城市或鱼种搜索钓位"

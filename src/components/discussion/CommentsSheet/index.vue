@@ -428,8 +428,8 @@ async function remove() {
           </view>
         </MobileSkeleton>
       </view>
-      <view v-else-if="!items.length && !error" class="discussion-empty">
-        <view class="discussion-empty__icon"><MobileIcon name="message" :size="30" color="var(--lake)" /></view>
+      <view v-else-if="!items.length && !error" class="discussion-empty" :class="{ 'discussion-empty--editing': editing }">
+        <view v-if="!editing" class="discussion-empty__icon"><MobileIcon name="message" :size="30" color="var(--lake)" /></view>
         <text class="heading">{{ access?.enabled === false ? '评论区已关闭' : ownOnly ? '你还没有发表评论' : '还没有评论' }}</text>
         <text v-if="enabled" class="muted discussion-empty__hint">来聊聊你的垂钓经验吧</text>
       </view>
@@ -539,6 +539,8 @@ async function remove() {
   /* #endif */
 }
 .discussion-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 16px; text-align: center; }
+/* The expanded composer stays open after dismissing the emoji picker. */
+.discussion-empty--editing { padding: 12px 16px; }
 .discussion-empty__hint { margin-top: 6px; }
 .discussion-empty__icon { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 32px; background-color: var(--inset); margin-bottom: 12px; }
 .discussion-row { min-width: 0; }

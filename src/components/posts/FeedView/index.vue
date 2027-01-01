@@ -230,6 +230,7 @@ defineExpose({ refresh, reachBottom })
       v-model="query"
       name="feed-search"
       fit-keyboard
+      :clear-focus-active="props.panelVisible"
       @keyboard="$emit('keyboard', $event)"
       liquid
       label="搜索鱼情与心得"
