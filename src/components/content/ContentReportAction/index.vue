@@ -97,7 +97,7 @@ async function submit() {
       >
     </template>
     <MobileBottomSheet
-      v-model="open"
+      content-insets v-model="open"
       :keyboard-height="keyboardHeight"
       :body-scroll-target="keyboardHeight > 0 ? `content-report-reason-${type}-${id}` : undefined"
       :title="type === 'spot' ? '钓位纠错' : type === 'comment' ? '举报评论' : '举报内容'"

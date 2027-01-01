@@ -3,7 +3,7 @@
   "specifiers": {
     "npm:@mapbox/vector-tile@3.0.0": "3.0.0",
     "npm:jpeg-js@0.4.4": "0.4.4",
-    "npm:pbf@5.2.0": "5.2.0",
+    "npm:pbf@5.2.1": "5.2.1",
     "npm:pngjs@7.0.0": "7.0.0",
     "npm:standardwebhooks@1.0.0": "1.0.0"
   },
@@ -37,13 +37,13 @@
       "integrity": "sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg==",
       "tarball": "https://registry.npmmirror.com/jpeg-js/-/jpeg-js-0.4.4.tgz"
     },
-    "pbf@5.2.0": {
-      "integrity": "sha512-R6YptaRZl0t9SVO6MllszYq1IkaOQawzprndmvQxEoFrtvX7fT+oNIPoVD152NOllmLWEC3ThxzUTqBX12q5FQ==",
+    "pbf@5.2.1": {
+      "integrity": "sha512-5s6y6g3akGMF98eemb+3QZAWTCUHyox40TJOwcY4M1w40RvoXrfbRUVmY02RlRiEPyE6KVaM0xxfF4+4vjSJTQ==",
       "dependencies": [
         "protocol-buffers-schema"
       ],
       "bin": true,
-      "tarball": "https://registry.npmmirror.com/pbf/-/pbf-5.2.0.tgz"
+      "tarball": "https://registry.npmmirror.com/pbf/-/pbf-5.2.1.tgz"
     },
     "pngjs@7.0.0": {
       "integrity": "sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==",
@@ -65,7 +65,7 @@
   "workspace": {
     "dependencies": [
       "npm:@mapbox/vector-tile@3.0.0",
-      "npm:pbf@5.2.0"
+      "npm:pbf@5.2.1"
     ]
   }
 }

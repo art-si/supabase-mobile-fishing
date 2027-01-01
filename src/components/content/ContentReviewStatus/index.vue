@@ -60,7 +60,7 @@ onUnmounted(() => {
 <template>
   <view v-if="baseShown" class="notice stack stack--tight" role="status">
     <text class="name">{{ reviewLabels[status!] }}</text>
-    <text class="caption">{{
+    <text class="caption" :class="{ 'comment-review-copy': type === 'comment' }">{{
       reason ||
       (status === 'pending'
         ? type === 'comment' ? '审核通过后，评论会在原动态下展示。' : '通过后，按你选择的分享范围展示。'
@@ -85,6 +85,9 @@ onUnmounted(() => {
   </view>
 </template>
 <style scoped>
+/* #ifdef APP-ANDROID */
+.comment-review-copy { margin-top: var(--fishing-gap-small, 8px); }
+/* #endif */
 /* #ifdef APP-HARMONY */
 .post-update-notice { margin-bottom: var(--mobile-stack-gap, 12px); }
 .post-update-copy { margin-top: var(--mobile-stack-gap-tight, 8px); align-self: stretch; }

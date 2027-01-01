@@ -48,6 +48,9 @@ test('location privacy applies to all returned fields and navigation', () => {
     access_note: 'secret'
   }
   const area = safeSpot(original)
+  const missing = safeSpot({ ...original, longitude: undefined, latitude: undefined } as unknown as typeof original)
+  assert.equal(missing.longitude, null)
+  assert.equal(missing.latitude, null)
   assert.ok(Math.abs(area.longitude! - 120.52) < 0.000001)
   assert.ok(Math.abs(area.latitude! - 31.28) < 0.000001)
   assert.equal(area.access_note, '')

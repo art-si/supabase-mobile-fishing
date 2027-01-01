@@ -23,7 +23,54 @@ const targets = {
   Harmony: { APP: true, APP_HARMONY: true, VUE3_VAPOR: true },
   Android: { APP: true, APP_ANDROID: true, VUE3_VAPOR: true }
 }
+test('Android keeps both content and fixed layers off the outgoing privacy page', () => {
+  const home = platformSfc(read('pages/home/index.vue'), targets.Android)
+  const shell = platformSfc(read('components/layout/FishingShell/index.vue'), targets.Android)
+  assert.match(home, /const homeReady = useNativeEntryOverlay\(entryPrivacyReady,/)
+  assert.match(home, /prepare: \(\) => homeReady\.value &&/)
+  assert.match(home, /<FishingShell\s+[^>]*:entry-pending="!homeReady"/)
+  assert.match(shell, /entryBlocked = computed\(\(\) => !!props\.entryPending \|\|/)
+  assert.match(shell, /<FishingPrivacyGate v-if="entryBlocked"\s*\/>\s*<template v-if="!entryBlocked">/)
+  assert.match(shell, /<slot v-if="!entryBlocked" name="overlay"/)
+})
+
+test('hidden prepared native panels keep search state without mounting a focusable editor', () => {
+  for (const platform of [targets.Android, targets.Harmony]) {
+    for (const name of ['posts/FeedView', 'spots/SpotsView']) {
+      const panel = platformSfc(read('components/' + name + '/index.vue'), platform)
+      assert.match(panel, /<MobileSearch\b[^>]*v-model="query"[^>]*:native-trigger="!props\.panelVisible"/)
+    }
+  }
+})
+
+test('native login groups own field spacing and keep link padding outside the checkbox', () => {
+  for (const platform of [targets.Android, targets.Harmony]) {
+    const shell = platformSfc(read('components/layout/FishingShell/index.vue'), platform)
+    assert.match(shell, /'--mobile-header-back-color': lake/)
+    const login = platformSfc(read('pages/login/index.vue'), platform)
+    assert.match(login, /\.login-fields\s*\{[^}]*--mobile-auth-field-gap:\s*0px/)
+    assert.match(login, /const inlineLinkStyle = \{[^}]*paddingLeft: '0px', paddingRight: '0px'/)
+    assert.match(login, /const forgotLinkStyle = \{[^}]*\.\.\.inlineLinkStyle, minHeight: '44px'/)
+    assert.match(login, /login-forgot"[^>]*:style="forgotLinkStyle"/)
+    for (const link of ['login-terms-link', 'login-privacy-link']) {
+      assert.match(login, new RegExp(link + '"[^>]*:style="inlineLinkStyle"'))
+    }
+  }
+})
+
 for (const [target, platform] of Object.entries(targets)) {
+  test(target + ' shares the workbench control across sign-in, consent and password recovery', () => {
+    for (const [file, count] of [['pages/login/index.vue', 2], ['pages/account/Password.vue', 1]] as const) {
+      const source = platformSfc(read(file), platform)
+      const choices = source.match(/<MobileCheckbox\b[^>]*>/g) ?? []
+      assert.equal(choices.length, count)
+      for (const choice of choices) {
+        assert.match(choice, /\bworkbench\b/)
+        assert.doesNotMatch(choice, /(?:indicator-size|checked-color|unchecked-color)=/)
+      }
+    }
+  })
+
   test(target + ' keeps the disabled host fill correction specific to plain H5 actions', () => {
     const styles = platformSfc('<template><view /></template><style lang="scss">' + read('styles/fishing.scss') + '</style>', platform)
     const reset = /\.mobile-action\.text-action\[aria-disabled="true"\]:not\(\[data-material\]\),\s*\.mobile-action\.list-row\[aria-disabled="true"\]:not\(\.panel, \[data-material\]\)\s*\{\s*background-color: transparent;/

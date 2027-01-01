@@ -22,7 +22,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <MobileBottomSheet v-model="open" title="选择举报机构" close-label="关闭机构选择"
+  <MobileBottomSheet content-insets v-model="open" title="选择举报机构" close-label="关闭机构选择"
     dialog-id="report-agency-sheet" trigger-id="report-choose-agency" :tall="agencies.length > 3">
     <view class="agency-picker">
       <view class="agency-picker__place">

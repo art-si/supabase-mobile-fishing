@@ -220,7 +220,7 @@ onBeforeUnmount(() => {
     </view>
     <!-- #endif -->
     <MobileBottomSheet
-      v-model="sheetOpen"
+      content-insets v-model="sheetOpen"
       :hide-toolbar="sheetView !== 'detail' || !listOrigin"
       :keyboard-height="keyboardHeight"
       :body-scroll-target="keyboardHeight > 0 ? 'zone-sheet-feedback' : undefined"

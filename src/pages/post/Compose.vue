@@ -79,6 +79,7 @@ const auth = useAuthStore(),
   restored = ref(false),
   transferNotice = ref(''),
   saved = ref(false),
+  showSaved = ref(false),
   savedNotice = ref(''),
   missingMedia = ref(0),
   awaitingReceipt = ref(false)
@@ -248,6 +249,7 @@ const { owner, available, resetting } = useDraftOwner(() => {
   submitted.value = false
   detailsOpen.value = false
   saved.value = false
+  showSaved.value = false
   savedNotice.value = ''
   savedDestination = undefined
   missingMedia.value = 0
@@ -514,6 +516,22 @@ function viewConfirmedPost() {
   if (receipt.value === 'found' && available.value)
     uni.navigateTo({ url: `/pages/post/Detail?id=${draft.value.id}` })
 }
+// Let the outgoing page own the live editors until it unmounts. Replacing the
+// form and popping the native page in one render can tear down a field twice.
+function openSaved(target: 'post' | 'trips' | 'feed', id = '') {
+  const fallback = () => { if (active && saved.value) showSaved.value = true }
+  savedDestination = () => {
+    if (!active || !pageVisible.value) return fallback()
+    if (target === 'feed') return uni.reLaunch({ url: '/pages/home/index?tab=feed', fail: fallback })
+    const url = target === 'trips' ? '/pages/mine/Library?type=trips' : `/pages/post/Detail?id=${id}`
+    const replace = () => uni.redirectTo({ url, fail: fallback })
+    const previous = getCurrentPages().at(-2)
+    if (target === 'post' && editor.id.value === id && previous?.route === 'pages/post/Detail') {
+      uni.navigateBack({ fail: replace })
+    } else replace()
+  }
+  savedDestination()
+}
 function finishConfirmedPost() {
   if (receipt.value !== 'found' || !available.value || busy.value || uploading.value) return
   try {
@@ -528,9 +546,7 @@ function finishConfirmedPost() {
   }
   saved.value = true
   awaitingReceipt.value = false
-  const id = draft.value.id
-  savedDestination = () => uni.redirectTo({ url: `/pages/post/Detail?id=${id}` })
-  savedDestination()
+  openSaved('post', draft.value.id)
 }
 async function submit() {
   if (saved.value || awaitingReceipt.value || attachmentMessage.value || busy.value) return
@@ -576,12 +592,8 @@ async function submit() {
     }
     const review = !trip && result.status && !isPublished(result.status) ? reviewLabels[result.status] : ''
     savedNotice.value = review ? `鱼情已保存，${review}` : editing ? '已保存修改' : trip ? '已保存日志' : '鱼情已保存'
-    savedDestination = trip ? () => uni.redirectTo({ url: '/pages/mine/Library?type=trips' })
-      : editing || review || privatePost ? () => uni.redirectTo({ url: `/pages/post/Detail?id=${result.id}` })
-      : () => uni.reLaunch({ url: '/pages/home/index?tab=feed' })
-    if (!active || !pageVisible.value) return
-    uni.showToast({ title: savedNotice.value, icon: 'none' })
-    savedDestination()
+    if (active && pageVisible.value) uni.showToast({ title: savedNotice.value, icon: 'none' })
+    openSaved(trip ? 'trips' : editing || review || privatePost ? 'post' : 'feed', result.id)
   })
 }
 function tripDeleted() {
@@ -589,11 +601,13 @@ function tripDeleted() {
   const key = `dyj.live.draft.${owner.value}.edit.trip.${editor.id.value}`
   editor.reset()
   try { uni.removeStorageSync(key) } catch { /* the deleted record cannot be saved again */ }
-  uni.redirectTo({ url: '/pages/mine/Library?type=trips' })
+  openSaved('trips')
 }
 async function confirmBack() {
   if (saved.value || !available.value) return true
   if (busy.value || (editor.editing.value && uploading.value)) return false
+  if (editor.editing.value)
+    return !editor.dirty.value && !attachmentMessage.value ? true : askDraftChoice('leave')
   if (
     !draft.value.title &&
     !draft.value.body &&
@@ -606,7 +620,7 @@ async function confirmBack() {
     !draft.value.catches?.some((row) => row.species || row.count || row.weight)
   )
     return true
-  if (!editor.editing.value && !persistDraft()) {
+  if (!persistDraft()) {
     void revealControl('compose-save-error', { scrollBodyId })
     return false
   }
@@ -643,7 +657,7 @@ async function confirmBack() {
         :audience="draft.audience"
         @reload="loadEdit"
       />
-      <view v-if="saved" class="panel stack" role="status">
+      <view v-if="showSaved" class="panel stack" role="status">
         <text class="name">{{ savedNotice || (mode === 'trip' ? '日志已保存' : '鱼情已保存') }}</text>
         <MobileAction class="primary" @click="savedDestination ? savedDestination() : openLibrary()">查看已保存的内容</MobileAction>
       </view>
@@ -710,8 +724,8 @@ async function confirmBack() {
                         : '今天的渔获'
                   "
                   multiline
-                  :multiline-min-height="catchPost ? 88 : 202"
-                  :multiline-rows="catchPost ? 2 : 5"
+                  :multiline-min-height="catchPost ? 108 : 202"
+                  :multiline-rows="catchPost ? 3 : 5"
                   :maxlength="compositionLimits.body"
                   show-count
                   :placeholder="
@@ -993,7 +1007,7 @@ async function confirmBack() {
         <MobileAction
           v-if="!awaitingReceipt || (busy && !checking)"
           class="primary mobile-primary-action compose-submit" block
-          :disabled="busy || !!attachmentMessage || awaitingReceipt || editor.conflict.value"
+          :disabled="busy || saved || !!attachmentMessage || awaitingReceipt || editor.conflict.value"
           :aria-busy="busy || undefined"
           @click="submit"
           >{{

@@ -302,6 +302,7 @@ async function selectPoint(point: MapPoint, action: 'tap' | 'drag' | 'location' 
         action === 'tap' ? (viewportScale.value < 14 ? zoom : viewportScale.value) : waterFocusZoom,
         action === 'tap' && viewportScale.value >= 14)
     }
+    if (selected.value) query.value = ''
     focusedPlace.value = selected.value?.name || ''
   } catch (error) {
     traceMap('select-error', { action, version, current: current(version) })
@@ -471,7 +472,10 @@ function choosePlace(id: string) {
   const place = places.value.find(item => item.id === id)
   if (!place || !validCoordinates(place.longitude, place.latitude) || !auth.requireLogin()) return
   interacted()
-  dismissSearch(); focusedPlace.value = place.name
+  dismissSearch()
+  // Once a result replaces the input, a later map miss must not run that old search again.
+  query.value = ''
+  focusedPlace.value = place.name
   moveCamera({ longitude: place.longitude, latitude: place.latitude }, props.pick && !props.waterPick ? 14 : waterFocusZoom)
   void selectPoint([place.longitude, place.latitude], 'search', { place })
 }

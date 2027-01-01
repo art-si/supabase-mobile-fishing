@@ -164,6 +164,26 @@ test('drag within verified water keeps the exact point; failed land drops restor
  }finally{h.dispose()}
 })
 
+test('a map miss after choosing a result never places the old suggestions under the hint', async () => {
+  const h = runtime()
+  try {
+    await results(h)
+    h.searchState().select(place.id)
+    await h.tick()
+    h.waters[0].resolve(water)
+    await h.flush()
+    h.state().tapMap({ longitude: 114.32, latitude: 30.55, radius: 100 })
+    await h.tick()
+    h.waters.at(-1).resolve(undefined)
+    await h.flush()
+    assert.match(h.state().hint, /附近未识别到水域/)
+    assert.equal(h.state().focusedPlace, '')
+    assert.equal(h.state().query, '')
+    assert.equal(h.state().places.length, 0)
+    assert.equal(h.requests.length, 1)
+  } finally { h.dispose() }
+})
+
 test('selected search result keeps the resolved water and never reopens POI results after the debounce', async () => {
   const h = runtime()
   try {
@@ -186,7 +206,8 @@ test('a missing water hit never confirms the land POI and lookup failures retain
       await results(h); h.searchState().select(place.id); await h.tick()
       if (failure) h.waters[0].reject(new Error('契约水域读取失败'))
       else h.waters[0].resolve(undefined)
-      await h.tick()
+      await h.flush()
+      assert.equal(h.requests.length, 1)
       assert.equal(h.state().selected, null); assert.equal(h.state().water, undefined)
       assert.equal(h.state().focusedPlace, ''); assert.equal(h.state().selecting, false)
       assert.match(h.state().hint, failure ? /读取失败/ : /附近未识别到水域/)

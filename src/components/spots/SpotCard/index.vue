@@ -217,7 +217,7 @@ onHide(() => { sourcesOpen.value = false; longPress.reset() })
       ref="deletion" :id="spot.id" type="spot" :owner="auth.userId" :title="spot.name"
       compact :show-button="false" :disabled="busy" />
   </view>
-  <MobileBottomSheet v-if="lead && sources.length" v-model="sourcesOpen" :title="spot.name"
+  <MobileBottomSheet content-insets v-if="lead && sources.length" v-model="sourcesOpen" :title="spot.name"
     close-label="关闭钓位详情" root-portal>
     <view class="stack stack--tight spot-source-details">
       <text v-if="primarySource && leadEvidence" class="body">{{ leadEvidence }}</text>

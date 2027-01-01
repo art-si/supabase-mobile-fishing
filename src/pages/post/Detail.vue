@@ -148,6 +148,9 @@ async function applyReaction(intent: Reaction, resumed = false) {
   </FishingShell>
 </template>
 <style scoped>
+/* #ifdef APP-ANDROID */
+.post-detail__delete { margin-top: 8px; }
+/* #endif */
 /* #ifdef APP-HARMONY */
 .post-detail__delete { margin-top: 16px; }
 .post-detail__report { margin-top: 12px; }

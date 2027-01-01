@@ -13,9 +13,10 @@ import { homeTabs, reportEnter, reportsRoute, takeHomeTab } from '@/utils/naviga
 import { useAuthStore } from '@/stores/auth'
 import { usePageActivity } from '@mobile-core/page-activity'
 import { useListRefresh } from '@/composables/lists/useListRefresh'
+import { useNativeEntryOverlay } from '@mobile-core/use-native-entry-overlay'
+import { entryPrivacyReady } from '@/stores/entry/entry-privacy'
 // #ifdef APP && VUE3-VAPOR
 import { onBackPress } from '@dcloudio/uni-app'
-import { entryPrivacyReady } from '@/stores/entry/entry-privacy'
 import { usePageCovers } from '@mobile-core/overlay-identity'
 import WaterReportPanel from '../../components/reports/WaterReportPanel/index.vue'
 const reports = ref<InstanceType<typeof WaterReportPanel>>()
@@ -38,14 +39,14 @@ function searchKeyboard(tab: Tab, height: number) {
 onHide(() => { keyboardOpen.value = false })
 const visited = ref<Partial<Record<Tab, boolean>>>({ feed: true })
 const auth = useAuthStore()
+// Android replaces the privacy page after consent. The outgoing page must
+// not mount native lists and glass controls while their host is being destroyed.
+const homeReady = useNativeEntryOverlay(entryPrivacyReady, () => `/pages/home/index?tab=${active.value}`)
 // #ifdef APP-ANDROID && VUE3-VAPOR
 import { provide, shallowRef } from 'vue'
 import CommentsSheet from '@/components/discussion/CommentsSheet/index.vue'
-import { useNativeEntryOverlay } from '@mobile-core/use-native-entry-overlay'
 import { postCaption } from '@/utils/content/composition'
 import { feedCommentsKey, type FeedComments } from '@/utils/events/feed-comments'
-
-const overlayReady = useNativeEntryOverlay(entryPrivacyReady, () => `/pages/home/index?tab=${active.value}`)
 
 // A rebuilt Vapor list item is not a stable owner for a native fixed layer.
 const discussion = shallowRef<FeedComments>()
@@ -256,7 +257,7 @@ const panels = useTabPanels(() => active.value, panelsInHome, {
   header: true, panelHost: 'home-panels', scroll: key => positions[key] ?? 0,
   // #ifdef APP && VUE3-VAPOR
   remount: ['reports'],
-  prepare: () => entryPrivacyReady.value && shown.value && !keyboardOpen.value && !covers.value,
+  prepare: () => homeReady.value && entryPrivacyReady.value && shown.value && !keyboardOpen.value && !covers.value,
   // #endif
 })
 // Non-prepared Vapor lists still release hidden descendants.
@@ -269,6 +270,7 @@ retainContent = false
   <FishingShell
     :title="title"
     tabbed
+    :entry-pending="!homeReady"
     :action="active === 'feed' ? '记录鱼情' : active === 'spots' ? '新增钓位' : undefined"
     @action="
       uni.navigateTo({ url: active === 'spots' ? '/pages/spot/Create' : '/pages/post/Compose' })
@@ -303,12 +305,12 @@ retainContent = false
     </view>
     <!-- #ifdef APP-ANDROID && VUE3-VAPOR -->
     <template #overlay>
-      <FishingPrimaryNav v-if="overlayReady && !keyboardOpen" :active="active" @navigate="change" />
+      <FishingPrimaryNav v-if="!keyboardOpen" :active="active" @navigate="change" />
       <!-- Keep the host mounted before the first native overlay is inserted. -->
-      <CommentsSheet v-if="overlayReady" v-model="commentsOpen" native-hosted
+      <CommentsSheet v-model="commentsOpen" native-hosted
         :target="discussion ? 'post:' + discussion.post.id : ''" :private-post="discussion?.post.audience === 'private'"
-        :title="discussion ? postCaption(discussion.post) : ''" :likes="discussion?.post.like_count"
-        :author-id="discussion?.post.author.id" @count="discussion?.onCount($event)" />
+        :title="discussion ? postCaption(discussion.post) : ''" :likes="discussion?.post.like_count" :comments="discussion?.post.comment_count"
+        :author="discussion?.post.author" @count="discussion?.onCount($event)" />
     </template>
     <!-- #endif -->
     <!-- #ifndef APP-ANDROID && VUE3-VAPOR -->

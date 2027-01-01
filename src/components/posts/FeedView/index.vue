@@ -228,6 +228,7 @@ defineExpose({ refresh, reachBottom })
     <MobileSearch
       :key="auth.context"
       v-model="query"
+      :native-trigger="!props.panelVisible"
       name="feed-search"
       fit-keyboard
       @keyboard="$emit('keyboard', $event)"

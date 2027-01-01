@@ -58,8 +58,8 @@ export function safeSpot(spot: Spot, isOwner = false): Spot {
     return { ...spot, longitude: null, latitude: null, access_note: '', location_label: '' }
   return {
     ...spot,
-    longitude: spot.longitude === null ? null : Math.round(spot.longitude / 0.02) * 0.02,
-    latitude: spot.latitude === null ? null : Math.round(spot.latitude / 0.02) * 0.02,
+    longitude: spot.longitude == null ? null : Math.round(spot.longitude / 0.02) * 0.02,
+    latitude: spot.latitude == null ? null : Math.round(spot.latitude / 0.02) * 0.02,
     access_note: '',
     location_label: ''
   }

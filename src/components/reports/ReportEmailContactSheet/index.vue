@@ -74,7 +74,7 @@ function clear() {
 }
 </script>
 <template>
-  <MobileBottomSheet v-model="visible" title="我的邮箱资料" close-label="关闭邮箱资料" initial-focus="#report-email-name-input"
+  <MobileBottomSheet content-insets v-model="visible" title="我的邮箱资料" close-label="关闭邮箱资料" initial-focus="#report-email-name-input"
     :body-scroll-target="bodyScrollTarget" :keyboard-height="keyboardHeight">
     <view class="stack fishing-sheet-content">
       <text class="caption">用于官方邮件中的联系与回信，仅保存在当前账号的本机，退出登录时清除，不公开到个人主页。</text>

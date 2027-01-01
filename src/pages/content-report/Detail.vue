@@ -270,7 +270,7 @@ onUnload(() => {
       </template>
     </view>
     <MobileBottomSheet
-      v-if="item"
+      content-insets v-if="item"
       v-model="sheet"
       :keyboard-height="keyboardHeight"
       :body-scroll-target="keyboardHeight > 0 ? 'report-resolution' : undefined"

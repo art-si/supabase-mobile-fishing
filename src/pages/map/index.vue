@@ -607,6 +607,7 @@ async function position(initial?: EntryLocation | null) {
 }
 // #ifdef H5
 async function displayPositionName(point: MapPoint, fallback: string, isCurrent: () => boolean) {
+  query.value = ''
   focusedPlace.value = fallback
   const name = await reversePlaceName(point).catch(() => '')
   if (name && isCurrent()) focusedPlace.value = name
@@ -748,7 +749,10 @@ async function focusNearbyWater(
     if (validCoordinates(...target)) void focusNearbyWater(target, 'drag')
   })
   selected.value = water
-  if (action !== 'preview') focusedPlace.value = water.name
+  if (action !== 'preview') {
+    query.value = ''
+    focusedPlace.value = water.name
+  }
   locationHint.value = nearby.nameUnavailable ? '水域名称暂时无法读取，可重新点按水面。' :
     !nearby.name && !waterPick.value && action !== 'preview' ? '已选中附近水面。' : ''
   waterAttribution.value = nearby.source === 'amap' ? '' : nearby.source

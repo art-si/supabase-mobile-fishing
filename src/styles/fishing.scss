@@ -504,16 +504,13 @@ $list-row-border: 1px;
   .post-card__facts {
     align-self: flex-start;
     box-sizing: border-box;
-    padding: 8px 12px;
+    // Each native FishFacts row already contributes 4px on either side.
+    padding: 4px 12px;
     background-color: var(--inset);
     border-left-width: 0;
     border-radius: 10px;
   }
-  /* #ifdef APP-HARMONY */
-  // Each native FishFacts row already contributes 4px on either side.
-  .post-card__facts { padding: 4px 12px; }
   .post-card__facts--compact { padding: 0 12px; }
-  /* #endif */
   /* #endif */
   .fish-facts__main {
     color: var(--ink);
@@ -826,13 +823,8 @@ flex-shrink: 1;
     min-height: 48px;
     background: var(--inset);
     border-radius: 24px;
-    /* #ifndef APP-HARMONY */
-    padding: 8px 16px;
-    /* #endif */
-    /* #ifdef APP-HARMONY */
     // The 48px minimum already includes room for the single-line draft.
     padding: 0 16px;
-    /* #endif */
     font-size: var(--fishing-text-size);
   }
   .discussion-option.mobile-action, .discussion-expand.mobile-action {
@@ -858,7 +850,7 @@ flex-shrink: 1;
     white-space: normal;
   }
   .discussion-option--reply.mobile-action { font-weight: 600; color: var(--ink); margin-left: 8px; }
-  .discussion-expand.mobile-action { margin-left: 44px; color: var(--lake); }
+  .discussion-expand.mobile-action { align-self: flex-start; justify-content: flex-start; margin-left: 34px; color: var(--lake); }
   .post-actions {
     /* #ifndef APP && VUE3-VAPOR */
     display: grid;
