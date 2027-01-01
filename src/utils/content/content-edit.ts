@@ -114,7 +114,8 @@ export function postEditDraft(item: Post | Trip): PostDraft {
     method: item.method,
     bait: item.bait,
     additives: 'additives' in item ? item.additives || '' : '',
-    weight: item.weight_kg === null ? '' : String(item.weight_kg),
+    // Vapor can omit a null numeric property from a response. Keep zero distinct.
+    weight: item.weight_kg == null ? '' : String(item.weight_kg),
     weight_unit: 'kg',
     count: item.count == null ? '' : String(item.count),
     length: 'kind' in item && item.length_cm != null ? String(item.length_cm) : '',

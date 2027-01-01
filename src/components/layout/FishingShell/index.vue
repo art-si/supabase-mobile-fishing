@@ -89,7 +89,7 @@ const nativePageStyle = computed(() => {
   return {
     ...style, ...tokens,
     ...resolveNativeStyleAliases({ ...nativeInsets.value, ...style, ...tokens }, nativeAliases),
-    // #ifdef APP-HARMONY
+    // #ifdef APP-HARMONY || APP-ANDROID
     '--mobile-header-back-color': lake,
     // #endif
     '--mist': mist, '--paper': paper, '--inset': inset, '--ink': ink, '--reed': reed,
@@ -113,12 +113,12 @@ const props = defineProps<{
   confirmBack?: () => Promise<boolean>
   withoutSessionWait?: boolean
   withoutPrivacy?: boolean
+  entryPending?: boolean
   hideSessionNotice?: boolean
   scrollBodyId?: string
   stickyHeader?: boolean
 }>()
-const privacyBlocked = computed(() => !entryPrivacyReady.value && !props.withoutPrivacy)
-const entryBlocked = privacyBlocked
+const entryBlocked = computed(() => !!props.entryPending || (!entryPrivacyReady.value && !props.withoutPrivacy))
 const appMark = brandAsset('app-mark.png')
 defineEmits<{ action: [] }>()
 </script>
@@ -178,7 +178,7 @@ defineEmits<{ action: [] }>()
       </view>
       <!-- #endif -->
       <!-- #ifdef APP && VUE3-VAPOR -->
-      <FishingPrivacyGate v-if="privacyBlocked" />
+      <FishingPrivacyGate v-if="entryBlocked" />
       <!-- #endif -->
       <template v-if="!entryBlocked">
         <view v-if="!hideSessionNotice && sessionNotice" class="session-notice notice stack stack--tight" role="status">

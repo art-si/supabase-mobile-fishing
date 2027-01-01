@@ -29,6 +29,12 @@ const trip: Trip = {
   created_at: '',
   catch_records: records
 }
+test('missing native fields never create a phantom catch or an invalid total', () => {
+  assert.deepEqual(tripCatches({ species: '' } as Trip), [])
+  const rows = tripCatches({ catch_records: [{ species: '鲫鱼', count: 0 }] } as Trip)
+  assert.deepEqual(rows, [{ species: '鲫鱼', count: 0, weight_kg: null }])
+  assert.deepEqual(catchSummary(rows), { species: '鲫鱼', count: 0, weight_kg: null })
+})
 test('catch entries preserve unknowns, zero and order, and discard only fully blank rows', () => {
   const draft = {
     ...freshDraft(),

@@ -20,6 +20,8 @@ import MobileListFooter from '@mobile-core/components/MobileListFooter.vue'
 import MobileMediaUploader from '@mobile-core/components/MobileMediaUploader.vue'
 import type { MediaUploadEntry } from '@mobile-core/media-upload'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
+import DiscussionAvatar from '../DiscussionAvatar/index.vue'
+import type { DiscussionPerson } from '@/utils/shared/models'
 import DiscussionComment from './modules/DiscussionComment.vue'
 import DiscussionLikes from './modules/DiscussionLikes.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -35,18 +37,8 @@ import { analyseSpotComments, type SpotCommunitySummary } from '@/api/map/spot-c
 
 defineOptions({ options: { styleIsolation: 'apply-shared' }, name: 'CommentsSheet' })
 const systemInsets = useSystemInsets()
-const nativeComposerStyle = computed(() => {
-  // #ifdef APP && VUE3-VAPOR
-  const height = Number.parseFloat(systemInsets.value['--mobile-window-height'])
-  if (height > 0) return {
-    maxHeight: Math.round(height * 0.46) + 'px',
-    '--mobile-comment-input-height': Math.min(84, Math.max(46, height * 0.11)) + 'px'
-  }
-  // #endif
-  return undefined
-})
 const open = defineModel<boolean>({ required: true })
-const props = defineProps<{ target: string; title: string; likes?: number; authorId?: string; privatePost?: boolean; nativeHosted?: boolean }>()
+const props = defineProps<{ target: string; title: string; likes?: number; comments?: number; author?: DiscussionPerson; privatePost?: boolean; nativeHosted?: boolean }>()
 const emit = defineEmits<{ summary: [value: SpotCommunitySummary]; count: [value: number] }>()
 const auth = useAuthStore()
 const theme = useAppearanceStore()
@@ -55,8 +47,9 @@ const emojiTrigger = `${field}-emoji`
 const items = ref<DiscussionItem[]>([])
 const next = ref<string | null>(null)
 const total = ref<number>()
+const commentCount = computed(() => total.value ?? props.comments)
 const discussionTabs = computed(() => [
-  { value: 'comments', label: total.value == null ? '评论' : '评论 ' + total.value },
+  { value: 'comments', label: commentCount.value == null ? '评论' : '评论 ' + commentCount.value },
   { value: 'likes', label: '点赞 ' + (props.likes || 0) }
 ])
 const isPost = computed(() => props.target.startsWith('post:'))
@@ -66,6 +59,7 @@ const enabled = computed(() => access.value?.enabled === true && access.value.wr
 const canReply = computed(() => enabled.value && access.value?.reply === true)
 const ownOnly = computed(() => access.value?.enabled && !access.value.read)
 const likesTab = ref(false)
+const readingStop = ref<number>()
 const likesList = ref<InstanceType<typeof DiscussionLikes>>()
 const editing = ref(false)
 const expanded = ref<string[]>([])
@@ -76,7 +70,8 @@ function toggleThread(id: string) {
 const rows = computed(() => threads.value.flatMap(({ root, replies }) => {
   const visible = expanded.value.includes(root.id) ? replies : replies.slice(0, 2)
   return [root, ...visible].map((item, i) => ({
-    item, root: root.id, nested: i > 0, more: i === visible.length ? Math.max(0, replies.length - 2) : 0
+    item, root: root.id, nested: i > 0, hasNext: i < visible.length,
+    more: i === visible.length ? Math.max(0, replies.length - 2) : 0
   }))
 }))
 const reporting = ref<DiscussionItem>()
@@ -87,12 +82,64 @@ const replyTarget = computed(() => reply.value && items.value.find(item => item.
 const replyName = computed(() => replyTarget.value?.author?.nickname || '钓友')
 const media = ref<MediaUploadEntry[]>([])
 const uploader = ref<InstanceType<typeof MobileMediaUploader>>()
-const showCamera = canUseCamera()
+// Native chooseMedia offers both album and capture. Keep WeChat's dedicated shortcut.
+let showCamera = false
+// #ifdef MP-WEIXIN
+showCamera = canUseCamera()
+// #endif
 const canSend = computed(() => enabled.value === true && (!reply.value || (canReply.value && !!replyTarget.value)) && !!(draft.value.trim() || media.value.length)
   && !uploader.value?.choosing && media.value.every(item => item.asset))
 const keyboardHeight = ref(0)
 const focus = ref(false)
 const emojiOpen = ref(false)
+const editorLines = ref(1)
+const viewportHeight = ref(0)
+// #ifndef APP && VUE3-VAPOR
+watch(open, (visible, _, cleanup) => {
+  if (!visible) return
+  const resize = () => { viewportHeight.value = uni.getWindowInfo().windowHeight }
+  resize()
+  uni.onWindowResize?.(resize)
+  cleanup(() => uni.offWindowResize?.(resize))
+}, { immediate: true })
+// #endif
+const windowHeight = computed(() => viewportHeight.value || Number.parseFloat(systemInsets.value['--mobile-window-height']) || 720)
+const shortWindow = computed(() => windowHeight.value < 580)
+const editorRows = computed(() => {
+  if (!draft.value) return 1
+  const compact = shortWindow.value || (keyboardHeight.value > 0 && (media.value.length > 0 || !!reply.value))
+  return Math.min(editorLines.value, compact ? 2 : 4)
+})
+const inputHeight = computed(() => {
+  // #ifdef APP-ANDROID
+  // Android's emoji fallback increases the native line box beyond the text leading.
+  const size = Number.parseFloat(systemInsets.value['--mobile-type-input']) || 16
+  if (editorRows.value > 1) return Math.ceil(size * 1.7 * editorRows.value + 22)
+  // #endif
+  return 44
+})
+const editorSnap = computed(() => {
+  if (!editing.value) {
+    if (readingStop.value) return readingStop.value
+    const count = likesTab.value ? props.likes ?? 0 : commentCount.value ?? 0
+    if (likesTab.value) return count > 5 ? 0.9 : count > 3 ? 0.75 : 0.6
+    if (count >= 3 || next.value || (count > 0 && shortWindow.value)) return 0.9
+    return count > 1 || items.value.some(item => item.media?.length) ? 0.75 : 0.6
+  }
+  if (keyboardHeight.value || emojiOpen.value || media.value.length || items.value.length) return 0.9
+  return shortWindow.value || editorRows.value > 2 ? 0.75 : 0.6
+})
+function rememberStop(value: number) {
+  if (!editing.value) readingStop.value = value
+}
+const emojiGridHeight = computed(() => {
+  const rows = Math.floor((windowHeight.value * 0.9 - 140 - editorRows.value * 23 -
+    (media.value.length ? 105 : 0) - (reply.value ? 56 : 0) - 160) / 44)
+  return Math.max(1, Math.min(4, rows)) * 44
+})
+const caret = ref<number>()
+let selection = { start: 0, end: 0 }
+const emojiLimitMessage = '评论最多 500 字，请先减少文字再添加表情。'
 const confirmOpen = ref(false)
 const deleting = ref('')
 const loading = ref(false)
@@ -101,7 +148,16 @@ const busy = ref(false)
 const error = ref('')
 const pageError = ref('')
 const actionError = ref('')
+watch(draft, text => {
+  if (!text) editorLines.value = 1
+  if (actionError.value === emojiLimitMessage) actionError.value = ''
+})
 const notice = ref('')
+watch(notice, (text, _, cleanup) => {
+  if (!text) return
+  const timer = setTimeout(() => { notice.value = '' }, 4000)
+  cleanup(() => clearTimeout(timer))
+})
 const showComposer = computed(() => !likesTab.value && Boolean(access.value?.enabled || notice.value || actionError.value))
 let version = 0
 let request: CommentAttempt | undefined
@@ -127,6 +183,9 @@ watch(open, (visible, _, onCleanup) => {
 onUnload(() => { open.value = false })
 
 function clearDraft() {
+  caret.value = undefined
+  emojiOpen.value = false
+  selection = { start: 0, end: 0 }
   for (const item of media.value) item.release?.()
   media.value = []
   draft.value = ''
@@ -209,6 +268,7 @@ watch([open, () => props.target], ([visible, target], previous) => {
   emojiOpen.value = confirmOpen.value = false
   actionError.value = notice.value = ''
   likesTab.value = editing.value = false
+  readingStop.value = undefined
   reporting.value = undefined
   access.value = undefined
   expanded.value = []
@@ -261,7 +321,7 @@ function signedIn(replyId?: string) {
 function switchTab(showLikes: boolean) {
   if (busy.value || uploader.value?.choosing || likesTab.value === showLikes) return
   if (editing.value) {
-    focus.value = editing.value = false
+    emojiOpen.value = focus.value = editing.value = false
     keyboardHeight.value = 0
     uni.hideKeyboard()
   }
@@ -279,9 +339,16 @@ async function report(item: DiscussionItem) {
 }
 async function focusComposer() {
   editing.value = true
+  emojiOpen.value = false
   focus.value = false
   await nextTick()
+  if (!editing.value || !open.value || !enabled.value || busy.value || emojiOpen.value) return
   focus.value = true
+  // #ifdef H5
+  const input = commentInput()
+  input?.focus({ preventScroll: true })
+  if (caret.value != null) input?.setSelectionRange(caret.value, caret.value)
+  // #endif
 }
 function selectReply(item: DiscussionItem) {
   if (busy.value || !canReply.value || !isPublished(item.status) || !signedIn(item.id)) return
@@ -294,37 +361,68 @@ function cancelReply() {
   actionError.value = ''
   void focusComposer()
 }
-function chooseMedia(source: 'camera' | 'album') {
+function chooseMedia(source?: 'camera' | 'album') {
   if (busy.value || !open.value || uploader.value?.choosing || media.value.length >= 6 || !signedIn()) return
   actionError.value = notice.value = ''
+  emojiOpen.value = focus.value = false
+  uni.hideKeyboard()
   void uploader.value?.choose(source)
 }
-let selection: { start: number; end: number }
-function showEmoji() {
-  selection = { start: draft.value.length, end: draft.value.length }
+// #ifdef H5
+function commentInput() {
+  return document.getElementById(`${field}-input`) as HTMLTextAreaElement | null
+    ?? document.getElementById(field)?.querySelector('textarea')
+}
+// #endif
+function fieldEditing(active: boolean, position?: number) {
+  if (active) {
+    emojiOpen.value = false
+    notice.value = ''
+    return
+  }
+  focus.value = false
+  // H5 retains a range selection on the textarea. Native blur can arrive
+  // after the tray opens, and is the only source of its current insertion point.
   // #ifdef H5
-  const input = document.getElementById(`${field}-input`) as HTMLTextAreaElement | null
+  if (emojiOpen.value) return
+  // #endif
+  if (position != null) {
+    caret.value = Math.min(draft.value.length, position)
+    selection = { start: caret.value, end: caret.value }
+  }
+}
+function showEmoji() {
+  if (busy.value || !editing.value) return
+  if (emojiOpen.value) {
+    void focusComposer()
+    return
+  }
+  const position = caret.value ?? draft.value.length
+  selection = { start: position, end: position }
+  // #ifdef H5
+  const input = commentInput()
   if (input) selection = { start: input.selectionStart, end: input.selectionEnd }
   // #endif
   focus.value = false
+  uni.hideKeyboard()
+  keyboardHeight.value = 0
   emojiOpen.value = true
 }
 async function insertEmoji(emoji: string) {
+  if (busy.value || !editing.value || !emojiOpen.value) return
   const text = draft.value.slice(0, selection.start) + emoji + draft.value.slice(selection.end)
   if (text.length > 500) {
-    actionError.value = '评论最多 500 字，请先减少文字再添加表情。'
+    actionError.value = emojiLimitMessage
     return
   }
+  const next = selection.start + emoji.length
+  selection = { start: next, end: next }
+  caret.value = next
   draft.value = text
   actionError.value = ''
-  await nextTick()
-  focus.value = true
   // #ifdef H5
   await nextTick()
-  const caret = selection.start + emoji.length
-  const input = document.getElementById(`${field}-input`) as HTMLTextAreaElement | null
-  input?.focus({ preventScroll: true })
-  input?.setSelectionRange(caret, caret)
+  if (emojiOpen.value) commentInput()?.setSelectionRange(next, next)
   // #endif
 }
 async function submit() {
@@ -343,6 +441,8 @@ async function submit() {
     if (props.target === target && request === attempt) {
       clearDraft()
       editing.value = focus.value = false
+      keyboardHeight.value = 0
+      uni.hideKeyboard()
       const review = access.value?.review === true
       notice.value = commentReceipt(!!attempt.reply_to_id, review)
       if (open.value) await load()
@@ -397,7 +497,7 @@ async function remove() {
 
 <template>
   <MobileBottomSheet v-model="open" title="评论" close-label="关闭评论" root-portal content-insets :native-hosted="nativeHosted" :z-index="140"
-    :hide-footer="!showComposer"
+    :hide-footer="!showComposer" :initial-snap="0.75" :snap="editorSnap" @update:snap="rememberStop"
     :busy="busy" :tall="editing || (likesTab ? (likes || 0) > 5 : items.length > 3 || !!next)" :keyboard-height="keyboardHeight" initial-focus=".mobile-sheet__close"
     :refreshable="open && (!likesTab || !!likes) && !editing && !busy && (!loading || refreshing) && !uploader?.choosing" :refreshing="refreshing"
     :refresh-style="theme.dark ? 'white' : 'black'" @refresh="refreshComments" @reach-bottom="reachBottom">
@@ -414,8 +514,12 @@ async function remove() {
       </view>
     </view>
     <view v-else class="discussion-list">
-      <view class="discussion-list__context">
-        <text class="discussion-sheet__title muted" :max-lines="2">{{ title }}</text>
+      <view v-if="!editing || !reply" class="discussion-list__context">
+        <DiscussionAvatar v-if="author" :person="author" :size="34" />
+        <view class="discussion-list__source" :class="{ 'discussion-list__source--post': author }">
+          <text v-if="author" class="discussion-list__author" :max-lines="1">{{ author.nickname }}</text>
+          <text class="discussion-sheet__title muted" :max-lines="editing ? 1 : 2">{{ title }}</text>
+        </view>
         <text v-if="total && total > 1" class="caption discussion-list__order">最新在前</text>
       </view>
       <text v-if="ownOnly" class="caption discussion-list__message">当前只能查看自己的评论</text>
@@ -428,13 +532,16 @@ async function remove() {
           </view>
         </MobileSkeleton>
       </view>
-      <view v-else-if="!items.length && !error" class="discussion-empty" :class="{ 'discussion-empty--editing': editing }">
+      <view v-else-if="!items.length && !error && !(editing && (editorRows > 2 || media.length || shortWindow || keyboardHeight))" class="discussion-empty" :class="{ 'discussion-empty--editing': editing }">
         <view v-if="!editing" class="discussion-empty__icon"><MobileIcon name="message" :size="30" color="var(--lake)" /></view>
         <text class="heading">{{ access?.enabled === false ? '评论区已关闭' : ownOnly ? '你还没有发表评论' : '还没有评论' }}</text>
-        <text v-if="enabled" class="muted discussion-empty__hint">来聊聊你的垂钓经验吧</text>
+        <text v-if="enabled && !editing" class="muted discussion-empty__hint">来聊聊你的垂钓经验吧</text>
       </view>
-      <view v-for="row in rows" :key="row.item.id" class="discussion-row" :class="{ 'discussion-row--nested': row.nested }">
-        <DiscussionComment :item="row.item" :nested="row.nested" :author-id="authorId"
+      <view v-for="(row, index) in rows" :key="row.item.id" class="discussion-row"
+        :class="{ 'discussion-row--nested': row.nested, 'discussion-row--next': index > 0 && !row.nested }">
+        <view v-if="row.hasNext" class="discussion-row__line" :class="{ 'discussion-row__line--root': !row.nested }" aria-hidden="true" />
+        <view v-if="row.nested" class="discussion-row__branch" aria-hidden="true" />
+        <DiscussionComment :item="row.item" :nested="row.nested" :root-id="row.root" :author-id="author?.id"
           :can-reply="canReply && isPublished(row.item.status)" :disabled="busy" :inactive="!open"
           :reply-label="'回复 ' + (row.item.author?.nickname || '钓友')" media-label="评论附件"
           @reply="selectReply(row.item)">
@@ -447,8 +554,8 @@ async function remove() {
           <ContentReviewStatus v-if="isPost && row.item.author && !isPublished(row.item.status)" :id="row.item.id"
             type="comment" :status="row.item.status" :owner="row.item.author.id" />
         </DiscussionComment>
-        <MobileAction v-if="row.more" class="discussion-expand" glass-material="clear" :aria-expanded="expanded.includes(row.root)" @click="toggleThread(row.root)">
-          <text>{{ expanded.includes(row.root) ? '收起回复' : '展开其余 ' + row.more + ' 条回复' }}</text>
+        <MobileAction v-if="row.more" class="discussion-expand" variant="link" :aria-expanded="expanded.includes(row.root)" @click="toggleThread(row.root)">
+          <text class="discussion-expand__label">{{ expanded.includes(row.root) ? '收起回复' : '展开其余 ' + row.more + ' 条回复' }}</text>
         </MobileAction>
       </view>
       <!-- #ifdef H5 -->
@@ -462,7 +569,7 @@ async function remove() {
         error-title="更多评论暂未加载" @more="load(true)" />
     </view>
     <template #footer>
-      <view v-if="showComposer" class="discussion-composer" :style="nativeComposerStyle">
+      <view v-if="showComposer" class="discussion-composer" :class="{ 'discussion-composer--emoji': emojiOpen, 'discussion-composer--constrained': shortWindow || keyboardHeight > 0 }">
         <view v-if="access?.enabled && !enabled" class="discussion-sheet__notice"><text class="muted">当前仅可查看评论</text></view>
         <MobileAction v-else-if="enabled && !editing" class="discussion-write" @click="beginComment">
           <MobileIcon name="message" :size="18" color="var(--reed)" />
@@ -471,20 +578,23 @@ async function remove() {
         </MobileAction>
         <MobileCommentComposer v-else-if="enabled && editing" :busy="busy && !confirmOpen" :disabled="busy" :send-disabled="!canSend"
           :show-reply="!!reply" :show-meta="!!(draft.length || media.length)"
-          :metadata="[...(media.length ? [`图片 ${media.length}/6`] : []), ...(draft.length ? [`${draft.length}/500`] : [])]"
+          :metadata="draft.length ? [draft.length + '/500'] : ['附件 ' + media.length + '/6']"
+          :send-text="reply ? '回复' : '发送'"
           :media-disabled="uploader?.choosing || media.length >= 6" :show-camera="showCamera" :attachment-label="isPost ? '添加图片 / 视频' : '添加图片'"
           :send-label="reply ? '发表回复' : '发表评论'" :emoji-open="emojiOpen" :emoji-trigger-id="emojiTrigger"
-          @camera="chooseMedia('camera')" @media="chooseMedia('album')" @emoji="showEmoji" @send="submit">
+          @camera="chooseMedia('camera')" @media="chooseMedia(showCamera ? 'album' : undefined)" @emoji="showEmoji" @send="submit">
           <template #reply>
             <view v-if="reply" class="discussion-list__reply">
               <text v-if="!replyTarget" class="discussion-list__excerpt">回复对象待确认</text>
-              <text v-else class="discussion-list__excerpt" :max-lines="2">回复 {{ replyName }} · {{ replyTarget?.body || '[附件]' }}</text>
+              <text v-else class="discussion-list__excerpt" :max-lines="1">回复 <text class="discussion-list__target">{{ replyName }}</text> · {{ replyTarget.body || '[附件]' }}</text>
               <MobileAction class="text-action" :disabled="busy" @click="cancelReply">取消回复</MobileAction>
             </view>
           </template>
           <MobileField v-model="draft" :field="field" :show-label="false" :label="reply ? '回复 ' + replyName : '写一条评论'" multiline :focus="focus"
-            plain :adjust-position="false" @keyboard="keyboardHeight = $event"
-            :maxlength="500" :disabled="busy" :placeholder="reply ? '回复 ' + replyName + '…' : '写评论…'" />
+            plain centered-multiline no-bottom-space :adjust-position="false"
+            :multiline-min-height="inputHeight" :multiline-rows="editorRows" :multiline-cursor="caret"
+            @linechange="editorLines = $event" @editing="fieldEditing" @keyboard="keyboardHeight = $event"
+            :maxlength="500" :disabled="busy" :placeholder="reply ? '写一条回复…' : '写一条评论…'" />
           <template #attachments>
             <MobileMediaUploader v-if="auth.signedIn" ref="uploader" v-model="media" :scope="`${auth.context}:${target}`" :active="open"
               :accept="isPost ? ['image','video'] : ['image']" :limit="6" :upload-image="uploadPhoto" :upload-video="uploadVideo"
@@ -493,13 +603,14 @@ async function remove() {
               @change="actionError = ''" />
           </template>
         </MobileCommentComposer>
+        <MobileEmojiPicker v-if="enabled && editing" v-model="emojiOpen" inline :disabled="busy"
+          :grid-height="emojiGridHeight" :trigger-id="emojiTrigger" @select="insertEmoji" />
         <text v-if="notice && !editing" class="caption discussion-notice" role="status">{{ notice }}</text>
         <text v-if="actionError && !confirmOpen" class="error" role="alert">{{ actionError }}</text>
       </view>
     </template>
     <template #overlay>
       <ContentReportAction v-if="reporting?.author" ref="reportAction" :id="reporting.id" type="comment" :owner="reporting.author.id" hide-trigger />
-      <MobileEmojiPicker v-model="emojiOpen" :trigger-id="emojiTrigger" @select="insertEmoji" />
       <MobileConfirmDialog v-model="confirmOpen" title="删除这条评论？" message="删除后无法恢复。"
         confirm-text="删除评论" busy-text="正在删除…" keep-open-on-confirm :busy="busy" @confirm="remove">
         <text v-if="actionError" class="error" role="alert">{{ actionError }}</text>
@@ -510,18 +621,22 @@ async function remove() {
 
 <style scoped>
 .discussion-tabs { flex: 1; min-width: 0; }
+.discussion-expand__label { color: var(--lake); font-size: var(--fishing-label-size); font-weight: 600; }
 .discussion-management { color: var(--reed); font-size: var(--fishing-label-size); }
 .discussion-list { padding: 0 16px 12px; min-width: 0; }
 /* #ifdef H5 */
 .discussion-list { padding-inline: var(--sheet-left, 16px) var(--sheet-right, 16px); }
 /* #endif */
-/* #ifdef APP-HARMONY && VUE3-VAPOR */
+/* #ifdef APP && VUE3-VAPOR */
 .discussion-list {
   padding-left: var(--sheet-left, 16px);
   padding-right: var(--sheet-right, 16px);
 }
 /* #endif */
 .discussion-list__context { display: flex; flex-direction: row; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.discussion-list__source { min-width: 0; flex: 1; display: flex; flex-direction: column; }
+.discussion-list__source--post { margin-left: 10px; }
+.discussion-list__author { font-weight: 650; font-size: var(--fishing-label-size); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 2px; }
 .discussion-list__order { flex: none; margin-left: 12px; }
 .discussion-list__message { display: block; margin-top: 12px; }
 .discussion-loading {
@@ -533,59 +648,73 @@ async function remove() {
 .discussion-loading__body { margin-left: 46px; }
 .discussion-loading__line { height: 10px; border-radius: 5px; background-color: var(--inset); }
 .discussion-loading__line--short { width: 62%; margin-top: 8px; }
-.discussion-sheet__title { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere;
+.discussion-sheet__title { min-width: 0; overflow: hidden; overflow-wrap: anywhere;
   /* #ifndef APP && VUE3-VAPOR */
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   /* #endif */
 }
-.discussion-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 16px; text-align: center; }
+.discussion-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 26px 16px; text-align: center; }
 /* The expanded composer stays open after dismissing the emoji picker. */
 .discussion-empty--editing { padding: 12px 16px; }
 .discussion-empty__hint { margin-top: 6px; }
-.discussion-empty__icon { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 32px; background-color: var(--inset); margin-bottom: 12px; }
-.discussion-row { min-width: 0; }
-.discussion-row--nested { margin-left: 40px; padding: 0 8px; border-radius: 12px; background-color: var(--inset); }
-  /* #ifndef APP && VUE3-VAPOR */
-.discussion-row + .discussion-row:not(.discussion-row--nested) { border-top: 1px solid var(--line); }
-  /* #endif */
+.discussion-empty__icon { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-bottom: 6px; }
+.discussion-row { position: relative; min-width: 0; }
+.discussion-row--nested { padding-left: 46px; }
+.discussion-row__line, .discussion-row__branch {
+  position: absolute;
+  top: 0;
+  left: 17px;
+  width: 0;
+  border-left: 2px solid var(--line);
+  pointer-events: none;
+}
+.discussion-row__line { bottom: 0; }
+.discussion-row__line--root { top: 54px; }
+.discussion-row__branch {
+  height: 26px;
+  width: 22px;
+  border-bottom: 2px solid var(--line);
+  border-bottom-left-radius: 14px;
+}
+.discussion-row--next { border-top: 1px solid var(--line); }
 .discussion-composer { display: flex; flex-direction: column; min-width: 0; }
 .discussion-write__text { flex: 1; min-width: 0; margin-left: 8px; color: var(--reed); text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .discussion-write__login { color: var(--lake); font-weight: 600; font-size: var(--fishing-label-size); }
+.discussion-sheet__notice { display: flex; align-items: center; justify-content: center; }
 .discussion-sheet__notice, .discussion-notice { text-align: center; padding: 8px; }
 .discussion-list__reply {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
   min-width: 0;
-  padding-left: 10px;
-  border-left: 2px solid var(--line);
-  color: var(--reed);
 }
 .discussion-list__excerpt {
-  /* #ifndef APP && VUE3-VAPOR */
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  /* #endif */
   min-width: 0;
-  flex: 1 1 128px;
+  flex: 1;
   margin-right: 8px;
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--reed);
   font-size: var(--fishing-label-size);
 }
-.discussion-list__reply { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; flex-direction: row; }
+.discussion-list__target { color: var(--lake); font-weight: 600; }
 .discussion-composer {
-  /* #ifdef H5 */
-  --mobile-comment-input-height: clamp(46px, calc(var(--mobile-sheet-viewport-height, 100vh) * .11), 84px);
-  /* #endif */
   box-sizing: border-box;
   padding: 2px;
-  /* #ifndef APP && VUE3-VAPOR */
+}
+/* #ifndef APP && VUE3-VAPOR */
+.discussion-composer--constrained {
   max-height: 46vh;
   max-height: min(46vh, calc(var(--mobile-sheet-viewport-height, 100dvh) * .50));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-  /* #endif */
 }
+/* #endif */
 /* #ifdef H5 */
+.discussion-composer--emoji { max-height: calc(var(--mobile-sheet-viewport-height, 100dvh) * .70); }
+.discussion-composer--emoji:not(.discussion-composer--constrained) { max-height: none; }
 .discussion-composer::-webkit-scrollbar { display: none; }
 /* #endif */
 .discussion-list__end { display: block; height: 1px; }

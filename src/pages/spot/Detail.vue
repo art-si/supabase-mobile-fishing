@@ -229,7 +229,7 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
         </ContentDetailTools>
         <ContentReportAction class="spot-summary__report" :id="data.id" type="spot" :owner="data.author.id" />
         <CommentsSheet v-model="commentsOpen" :target="commentTarget.id" :title="commentTarget.title"
-          :likes="summaries[commentTarget.id]?.likes" @summary="applySummary" /> </template
+          :likes="summaries[commentTarget.id]?.likes" :comments="summaries[commentTarget.id]?.comments" @summary="applySummary" /> </template
       ><text v-if="mutation.error.value && !error" class="error" role="alert">{{
         mutation.error.value
       }}</text>

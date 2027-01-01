@@ -202,7 +202,7 @@ async function deleteAccount() {
         <text class="caption settings-brand-label">钓友集{{ installedVersion ? ' ' + installedVersion : '' }}</text>
       </view> </view
     ><MobileBottomSheet
-      v-model="deletion"
+      content-insets v-model="deletion"
       title="注销钓友集账号"
       close-label="取消注销"
       trigger-id="delete-account-trigger"

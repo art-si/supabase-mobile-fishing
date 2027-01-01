@@ -40,7 +40,7 @@ try{
  await client.callWxMethod('hideKeyboard')
  await pause(500)
  const before=await op({name:'CommentsSheet',kind:'rects',selector:'.discussion-composer'})
- assert.equal(before?.length,1);assert.ok(before[0].height>=140,'native container owns the complete editor height')
+ assert.equal(before?.length,1);assert.ok(before[0].height>=88 && before[0].height<=128,'empty editor fits one input line and one action row')
  assert.equal((await op({name:'MobileCommentComposer',kind:'rects',selector:'.mobile-comment-composer__reply'})).length,0,'no empty reply slot')
  assert.equal((await op({name:'MobileCommentComposer',kind:'rects',selector:'.mobile-comment-composer__meta'})).length,0,'no empty counter slot')
  const emptyAttachments=await op({name:'MobileCommentComposer',kind:'rects',selector:'.mobile-comment-composer__attachments'})
@@ -57,7 +57,8 @@ try{
  const box=await op({name:'CommentsSheet',kind:'rects',selector:'.discussion-composer'})
  const send=await op({name:'MobileCommentComposer',kind:'rects',selector:'.mobile-comment-composer__send'})
  assert.equal(box?.length,1);assert.equal(send?.length,1)
- assert.ok(box[0].height>=140 && box[0].top>=info.capsule,'editor remains below the capsule')
+ assert.ok(box[0].height>=88 && box[0].top>=info.capsule,'editor remains below the capsule')
+ assert.ok(Math.abs(box[0].height-before[0].height)<2,'a short draft and its counter do not add a third row')
  assert.ok(send[0].bottom<=info.height-300,'the complete send button is above the keyboard')
  assert.ok(send[0].bottom<=box[0].bottom+1,'toolbar belongs to the editor height')
 

@@ -26,12 +26,9 @@ defineEmits<{ react: [kind: 'like' | 'bookmark']; comments: [] }>()
 .discussion-action__label { color: var(--reed); font-size: var(--fishing-label-size, 14px); line-height: 1.35; }
 .discussion-action__label--active { color: var(--lake); font-weight: 600; }
 /* #ifdef APP && VUE3-VAPOR */
-.discussion-action { align-items: center; justify-content: center; flex: 1; min-width: 0; min-height: 48px; flex-direction: row; flex-wrap: wrap; padding: 8px 4px; }
-.discussion-action__label { min-width: 0; flex-shrink: 1; margin-left: 6px; }
-/* #ifdef APP-HARMONY */
 /* Vapor adds vertical padding outside the 48px touch minimum. */
-.discussion-action { padding: 0 4px; }
+.discussion-action { align-items: center; justify-content: center; flex: 1; min-width: 0; min-height: 48px; flex-direction: row; flex-wrap: wrap; padding: 0 4px; }
+.discussion-action__label { min-width: 0; flex-shrink: 1; margin-left: 6px; }
 .discussion-action--spaced { margin-right: 8px; }
-/* #endif */
 /* #endif */
 </style>

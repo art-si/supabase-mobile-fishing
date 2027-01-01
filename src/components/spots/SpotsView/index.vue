@@ -421,6 +421,7 @@ defineExpose({ refresh, reachBottom, rememberCity })
       v-if="canSearch"
       :key="auth.context"
       v-model="query"
+      :native-trigger="!props.panelVisible"
       name="spot-search"
       fit-keyboard
       :clear-focus-active="props.panelVisible && canSearch"

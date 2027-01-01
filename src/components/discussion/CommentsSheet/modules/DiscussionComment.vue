@@ -15,7 +15,7 @@ const props = withDefaults(defineProps<{
   item: { author: DiscussionPerson | null; created_at: string; body: string; media?: Media[];
     reply_to_id?: string | null; reply_to?: { author: DiscussionPerson | null } | null }
   replyLabel: string; mediaLabel: string; disabled?: boolean; canReply?: boolean; management?: boolean; inactive?: boolean
-  nested?: boolean; authorId?: string
+  nested?: boolean; rootId?: string; authorId?: string
 }>(), { management: undefined })
 defineEmits<{ reply: [] }>()
 const message = computed(() => {
@@ -39,7 +39,7 @@ const nativeInk = computed(() => {
       </view>
       <MobileAction v-if="canReply" class="discussion-comment__message" :aria-label="replyLabel" :disabled="disabled" @click="$emit('reply')">
         <text class="discussion-comment__text">
-          <text v-if="item.reply_to_id" class="post-comments__quote"><template v-if="item.reply_to"><text :style="nativeInk">回复</text><text class="discussion-comment__mention">{{ item.reply_to.author?.nickname || '钓友' }}</text><text :style="nativeInk">：</text></template><text v-else class="discussion-comment__time">原评论已删除或不可见 · </text></text><text :style="nativeInk">{{ message }}</text>
+          <text v-if="item.reply_to_id && (!nested || item.reply_to_id !== rootId || !item.reply_to)" class="post-comments__quote"><template v-if="item.reply_to"><text :style="nativeInk">回复</text><text class="discussion-comment__mention">{{ item.reply_to.author?.nickname || '钓友' }}</text><text :style="nativeInk">：</text></template><text v-else class="discussion-comment__time">原评论已删除或不可见 · </text></text><text :style="nativeInk">{{ message }}</text>
         </text>
       </MobileAction>
       <text v-else-if="item.body" class="discussion-comment__text" :style="nativeInk">{{ message }}</text>
@@ -57,7 +57,7 @@ const nativeInk = computed(() => {
 .discussion-comment { display: flex; flex-direction: row; align-items: flex-start; padding-top: 12px; }
 .discussion-comment__content { flex: 1; min-width: 0; margin-left: 10px; }
 .discussion-comment__identity, .discussion-comment__footer { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; min-width: 0; }
-.discussion-comment__identity { min-height: 28px; margin-bottom: 4px; }
+.discussion-comment__identity { min-height: 24px; }
 .discussion-comment__badge { margin-left: 6px; padding: 1px 5px; border-radius: 5px; background-color: var(--lake-soft); color: var(--lake); font-size: var(--fishing-caption-size); }
 .discussion-comment__footer { min-height: 44px; }
 .discussion-comment__reply { font-size: var(--fishing-label-size); color: var(--ink); font-weight: 600; }
@@ -76,7 +76,7 @@ flex-shrink: 1;
 .discussion-comment__content :deep(.mobile-media-gallery__grid) { max-width: 290px; }
 /* #endif */
 /* #ifdef APP && VUE3-VAPOR */
-.discussion-comment__message.mobile-action { display: flex; flex-direction: row; justify-content: flex-start; align-items: flex-start; }
+.discussion-comment__message.mobile-action { display: flex; flex-direction: row; justify-content: flex-start; align-items: center; }
 .discussion-comment__text { text-align: left; }
 /* #endif */
 </style>

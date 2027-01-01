@@ -346,7 +346,7 @@ watch(
       </template>
     </view>
     <MobileBottomSheet
-      v-model="sheet"
+      content-insets v-model="sheet"
       :keyboard-height="keyboardHeight"
       :body-scroll-target="keyboardHeight > 0 ? 'review-reason' : undefined"
       :title="actionLabel(decision)"

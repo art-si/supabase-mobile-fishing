@@ -44,7 +44,15 @@ export function useContentEdit<D extends PostDraft | SpotDraft>(options: {
     }
     return JSON.stringify(Object.entries(fields).sort(([a], [b]) => a.localeCompare(b)))
   }
-  const dirty = computed(() => ready.value && signature() !== baseline.value)
+  const dirty = computed(() => {
+    if (!ready.value) return false
+    try {
+      return signature() !== baseline.value
+    } catch {
+      // Incomplete numeric input is still an edit. Validate it on submit.
+      return true
+    }
+  })
   const onlyFishingStatusChanged = computed(
     () =>
       options.type() === 'spot' && dirty.value && signature(true) === baselineWithoutStatus.value
@@ -67,6 +75,11 @@ export function useContentEdit<D extends PostDraft | SpotDraft>(options: {
     )
       return
     try {
+      if (!dirty.value && !pending && !conflict.value) {
+        uni.removeStorageSync(key())
+        restored.value = false
+        return
+      }
       uni.setStorageSync(key(), { draft: options.draft.value, revision: revision.value, pending })
     } catch {
       error.value = '设备存储不足，修改暂时无法自动保存。请勿关闭页面。'

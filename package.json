@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.28.2",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=22.13.0"
   },
@@ -53,20 +53,20 @@
     "@mapbox/point-geometry": "1.1.0",
     "@mapbox/vector-tile": "3.0.0",
     "@supabase/phoenix": "0.4.5",
-    "@supabase/realtime-js": "2.118.0",
-    "core-js": "3.51.0",
-    "libheif-js": "1.23.5",
-    "mediabunny": "1.66.2",
-    "pbf": "5.2.0",
-    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/54473dd4057502680a4d0e6e60a4e302469ae931.tar.gz"
+    "@supabase/realtime-js": "2.121.0",
+    "core-js": "3.52.0",
+    "libheif-js": "1.23.7",
+    "mediabunny": "1.66.8",
+    "pbf": "5.2.1",
+    "supabase-mobile-pro": "https://gitee.com/art-si/supabase-mobile-pro/repository/archive/f530df75e83ed54d1eb6be91114a6294835b2fe0.tar.gz"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.3.14",
+    "@electric-sql/pglite": "0.6.4",
     "@vant/area-data": "2.2.0",
-    "get-port": "7.1.0",
+    "get-port": "7.2.0",
     "polygon-clipping": "0.15.7",
-    "prettier": "3.6.2",
+    "prettier": "3.10.3",
     "terser": "5.51.2",
-    "tsx": "4.20.6"
+    "tsx": "4.23.18"
   }
 }

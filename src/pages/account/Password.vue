@@ -280,13 +280,12 @@ function done() {
           </view>
           <view class="account-form-item">
             <MobileCheckbox
+              workbench
               class="account-remember"
               v-model="remember"
               :aria-label="rememberLabel"
               :disabled="busy"
-              checked-color="var(--lake)"
-              unchecked-color="var(--reed)"
-            ><text class="caption account-caption">{{ rememberLabel }}</text></MobileCheckbox>
+            ><text class="account-remember-label">{{ rememberLabel }}</text></MobileCheckbox>
           </view>
           <MobileAction class="primary" :disabled="busy" @click="save">{{
             busy
@@ -311,8 +310,11 @@ function done() {
 </template>
 
 <style scoped>
+.account-remember-label { color: var(--mobile-workspace-ink, var(--ink)); font-size: var(--mobile-type-name, 14px); line-height: 1.45; }
 /* #ifdef APP-HARMONY */
 .account-form { --mobile-auth-field-inner-gap: 8px; }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
 .account-content, .account-form, .account-form-item, .account-remember { overflow: visible; }
 /* #endif */
 </style>

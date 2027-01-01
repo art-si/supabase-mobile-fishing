@@ -33,9 +33,14 @@ import { rememberLoginReturn, takeLoginReturn, clearLoginReturn } from '@/stores
 // #endif
 const auth = useAuthStore()
 const inlineLinkStyle = {
-  // #ifdef APP-HARMONY
+  // #ifdef APP && VUE3-VAPOR
   // Inline links already have their own gap. Override the native text button's insets.
   paddingLeft: '0px', paddingRight: '0px'
+  // #endif
+}
+const forgotLinkStyle = {
+  // #ifdef APP && VUE3-VAPOR
+  ...inlineLinkStyle, minHeight: '44px'
   // #endif
 }
 let returning: LoginReturnState | undefined
@@ -588,20 +593,19 @@ function switchPassword() {
                 />
                 <view class="login-password-options">
                   <MobileCheckbox
+                    workbench
                     class="login-remember"
                     :aria-label="rememberLabel"
                     :model-value="remember"
-                    checked-color="var(--lake)"
-                    unchecked-color="var(--reed)"
                     :disabled="busy"
                     @update:model-value="toggleRemember"
                   >
-                    <text class="caption login-choice-label">{{ rememberLabel }}</text>
+                    <text class="login-choice-label">{{ rememberLabel }}</text>
                   </MobileCheckbox>
                   <MobileAction
                     v-if="canSendSms"
                     class="text-action login-forgot"
-                    :style="inlineLinkStyle"
+                    :style="forgotLinkStyle"
                     :disabled="busy"
                     @click="openLoginHelp('/pages/account/Password?mode=reset')"
                     >忘记密码</MobileAction>
@@ -623,17 +627,16 @@ function switchPassword() {
             <view class="login-agreement">
               <view class="login-consent-row">
                 <MobileCheckbox
+                  workbench
                   id="login-consent"
                   class="login-consent"
                   v-model="agreed"
                   :aria-describedby="consentError ? 'consent-error' : undefined"
                   :aria-invalid="Boolean(consentError)"
                   aria-label="同意用户协议与隐私说明"
-                  checked-color="var(--lake)"
-                  unchecked-color="var(--reed)"
                   :disabled="busy"
                 >
-                  <text class="caption login-consent-label">我已阅读并同意</text>
+                  <text class="login-choice-label">我已阅读并同意</text>
                 </MobileCheckbox>
                 <view class="login-consent-copy">
                   <MobileAction
@@ -826,6 +829,11 @@ function switchPassword() {
   justify-content: space-between;
   flex-wrap: wrap;
 }
+.login-choice-label {
+  color: var(--mobile-workspace-ink, var(--ink));
+  font-size: var(--mobile-type-name, 14px);
+  line-height: 1.45;
+}
 .login-code-block {
   display: flex;
   flex-direction: column;
@@ -858,7 +866,7 @@ function switchPassword() {
 
 .login-consent-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   flex-wrap: wrap;
   min-width: 0;
 }
@@ -944,12 +952,12 @@ function switchPassword() {
 .login-heading-group { margin-bottom: 12px; }
 .login-title { font-size: var(--mobile-auth-title-size, 18px); font-weight: 600; letter-spacing: -.5px; }
 .login-description { margin-top: 8px; font-size: var(--mobile-type-name, 14px); }
-.login-password-options { flex-direction: row; }
+/* The login groups own the space below each field, including the code row. */
+.login-fields { --mobile-auth-field-gap: 0px; }
 .login-identifier { margin-bottom: 14px; }
-.login-password-options { margin-top: 4px; }
-.login-forgot { margin-left: auto; min-height: var(--tms-control-height, 48px); padding-left: 0; padding-right: 0; }
+.login-password-options { flex-direction: row; margin-top: 4px; }
+.login-forgot { margin-left: auto; }
 .login-code-label { margin-bottom: 6px; font-size: var(--mobile-type-label, 13px); }
-.login-choice-label, .login-consent-label { font-size: var(--mobile-type-label, 13px); }
 .login-send {
   min-height: var(--tms-control-height, 48px);
   margin-bottom: 0;
@@ -961,7 +969,7 @@ function switchPassword() {
 .login-agreement { margin-top: 8px; }
 .login-consent-row, .login-consent-copy, .login-legal-links, .login-support-actions { flex-direction: row; }
 .login-consent-copy { margin-left: 8px; }
-.login-terms-link, .login-privacy-link { min-height: var(--tms-control-height, 48px); padding-left: 0; padding-right: 0; }
+.login-terms-link, .login-privacy-link { min-height: var(--tms-control-height, 48px); }
 .login-privacy-link { margin-left: 8px; }
 .login-actions { margin-top: 12px; }
 .login-field-status { margin-top: 4px; }
@@ -980,6 +988,8 @@ function switchPassword() {
 /* Match the H5 disabled primary action and its gap next to the spinner. */
 .login-submit--loading { background-color: var(--inset); opacity: 1; }
 .login-submit__label--loading { margin-left: 8px; color: var(--reed); }
+/* #endif */
+/* #ifdef APP && VUE3-VAPOR */
 /* The native checkbox paints its rim and shadow beyond the indicator. */
 .login-agreement, .login-consent-row, .login-consent,
 .login-password-options, .login-remember,

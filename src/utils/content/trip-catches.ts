@@ -13,10 +13,12 @@ export function freshCatch(record?: CatchRecord): CatchDraft {
   }
 }
 export function tripCatches(trip: Pick<Trip, 'catch_records' | 'species' | 'count' | 'weight_kg'>) {
-  if (Array.isArray(trip.catch_records)) return trip.catch_records
-  return trip.species || trip.count !== null || trip.weight_kg !== null
-    ? [{ species: trip.species, count: trip.count, weight_kg: trip.weight_kg }]
-    : []
+  const records = Array.isArray(trip.catch_records)
+    ? trip.catch_records
+    : trip.species || trip.count != null || trip.weight_kg != null ? [trip] : []
+  return records.map(({ species, count, weight_kg }) => ({
+    species, count: count ?? null, weight_kg: weight_kg ?? null
+  }))
 }
 /** Upgrade old local drafts lazily; do not reinterpret null/unknown as zero. */
 export function ensureTripCatches(draft: PostDraft) {

@@ -156,7 +156,7 @@ async function save() {
     </template>
     <text v-if="notice" class="caption mobile-stack-item" role="status">{{ notice }}</text>
     <MobileBottomSheet
-      v-model="open"
+      content-insets v-model="open"
       :keyboard-height="keyboardHeight"
       :body-scroll-target="keyboardHeight > 0 ? 'water-case-summary' : undefined"
       title="提交平台处理"

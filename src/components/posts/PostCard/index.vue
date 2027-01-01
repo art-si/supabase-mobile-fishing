@@ -158,7 +158,8 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
     <ContentDeleteAction ref="deletion" :id="post.id" type="post" :owner="post.author.id" :title="postCaption(post)" compact :show-button="false" :disabled="busy" @deleted="$emit('deleted',$event)" />
     <CommentsSheet v-if="commentsOpen !== undefined && isPublished(post.status)" v-model="commentsOpen"
       :target="'post:' + post.id" :private-post="post.audience === 'private'"
-      :title="postCaption(post)" :likes="post.like_count" :author-id="post.author.id" @count="commentCount = $event" />
+      :title="postCaption(post)" :likes="post.like_count" :comments="commentCount ?? post.comment_count"
+      :author="post.author" @count="commentCount = $event" />
   </view>
 </template>
 <style scoped>
@@ -222,9 +223,6 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
 /* #endif */
 .post-card__detail-label { color: var(--lake); margin-right: 4px; white-space: nowrap; }
 /* #ifdef APP && VUE3-VAPOR */
-/* #ifndef APP-HARMONY */
-.post-card__section { margin-top: var(--mobile-list-card-gap, 14px); }
-/* #endif */
 /* #ifdef APP-ANDROID || APP-HARMONY */
 .post-card {
   position: relative;
@@ -233,12 +231,10 @@ function react(kind: 'like' | 'bookmark') { if (longPress.allowClick()) emit('re
   background-color: var(--mobile-glass-card-paper, var(--paper));
 }
 /* #endif */
-/* #ifdef APP-HARMONY */
 .post-card__byline { margin-right: 10px; }
 .post-card__kind { line-height: 1.45; }
 /* Detail cards use the 10px content gap. Feed cards supply their own gap. */
 .post-card__section { margin-top: var(--mobile-list-card-gap, 10px); }
-/* #endif */
 .post-card__header { flex-direction: row; }
 .post-card__meta { margin-top: 4px; color: var(--reed); font-size: var(--mobile-type-caption, 12px); }
 .post-card__summary--titled { margin-top: 4px; }

@@ -67,6 +67,18 @@ test('editing a log preserves identity, date, photo metadata, unknown and zero c
   assert.equal(post.audience, 'friends')
   assert.equal(post.media.length, 1)
 })
+test('unweighed posts can enter the editor when Vapor omits nullable fields', () => {
+  const post = { ...freshDraft(), kind: 'catch', body: '未称重' } as unknown as Post
+  const draft = postEditDraft(post)
+  assert.equal(draft.weight, '')
+  assert.equal(draft.count, '')
+  assert.equal(draft.length, '')
+  assert.equal(editFields('post', draft).weight, '')
+  const zero = postEditDraft({ ...post, weight_kg: 0, count: 0, length_cm: 0 })
+  assert.equal(editFields('post', zero).weight, '0')
+  assert.equal(zero.count, '0')
+  assert.equal(zero.length, '0')
+})
 test('edit links reuse existing editors and safely encode identifiers', () => {
   assert.equal(editRoute('trip', 'a'), '/pages/post/Compose?mode=trip&edit=a')
   assert.equal(editRoute('spot', 'a&b'), '/pages/spot/Create?id=a%26b')
