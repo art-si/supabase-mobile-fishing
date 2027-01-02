@@ -53,6 +53,8 @@ onContentDeleted(value => {
 })
 useListRefresh(load, () => !!id.value && !mutation.busy.value && !commentsOpen.value)
 const share = computed(() => splitSpotShareText(data.value?.description || ''))
+// A trailing newline adds a blank line on Vapor. Keep the original note for editing.
+const accessInstructions = computed(() => data.value?.access_note?.trim() || '')
 const discussionTarget = computed(() => data.value && data.value.audience === 'public' &&
   data.value.status === 'published' ? spotCommunityKey(data.value.id) : '')
 const { summaries, busy: communityBusy, commentsOpen, commentTarget, applySummary,
@@ -173,9 +175,9 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
           <text v-if="share.description" class="body mobile-stack-item">{{ share.description }}</text>
           <SpotSourceActions class="mobile-stack-item" :sources="share.sources" />
           <FishingPhotos class="mobile-stack-item" v-if="data.media?.length" :media="data.media" label="钓位现场照片" full />
-          <view v-if="data.access_note" class="stack stack--tight spot-summary__access mobile-stack-item">
+          <view v-if="accessInstructions" class="stack stack--tight spot-summary__access mobile-stack-item">
             <text class="name">到达说明</text>
-            <text class="body mobile-stack-item--tight spot-summary__instructions">{{ data.access_note }}</text>
+            <text class="body mobile-stack-item--tight spot-summary__instructions">{{ accessInstructions }}</text>
           </view>
           <MobileAction
             class="spot-summary__author mobile-stack-item"
@@ -184,7 +186,7 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
           >
             <MobileAvatar :src="data.author.avatar?.url" :name="data.author.nickname" :size="36" />
             <view class="spot-summary__author-copy">
-              <text class="name">{{ data.author.nickname }}</text>
+              <text class="name spot-summary__author-name">{{ data.author.nickname }}</text>
               <text v-if="data.observed_on && validDate(data.observed_on)" class="caption spot-summary__author-meta">记录于 {{ data.observed_on }}</text>
               <text v-if="data.audience !== 'public'" class="caption spot-summary__author-meta">{{ optionLabel('audience', data.audience) }}</text>
             </view>
@@ -323,7 +325,7 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
 .spot-summary__author.mobile-action {
   border-top: 1px solid var(--line);
   padding-top: 12px;
-  /* #ifdef APP-HARMONY */
+  /* #ifdef APP && VUE3-VAPOR */
   /* Vapor adds both insets to the avatar or the taller author stack. */
   min-height: 36px;
   /* #endif */
@@ -338,20 +340,26 @@ async function applyBookmark(intent: Bookmark, resumed = false) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.spot-summary__author-name {
+  font-size: var(--fishing-label-size, 13px);
+  line-height: 1.5;
+}
 /* #ifdef APP && VUE3-VAPOR */
 .spot-summary { --mobile-stack-gap: 14px; }
 .spot-summary__meta { flex-direction: row; }
 .spot-summary__badge, .spot-summary__fee, .spot-summary__city { margin-right: 12px; }
-.spot-summary__author-copy { margin-left: 10px; }
+.spot-summary__author-copy { margin-left: 10px; margin-right: 10px; }
+.spot-summary__instructions { margin-top: 4px; }
+.spot-summary__author-meta { margin-top: 2px; }
+.spot-tools__owner { margin-top: 8px; }
+.spot-summary__report { margin-top: 12px; }
+/* #ifdef APP-ANDROID */
+.spot-tools__delete { margin-top: 8px; }
+/* #endif */
 /* #ifdef APP-HARMONY */
 .spot-summary__fish { padding-top: 0; padding-bottom: 0; }
 .spot-summary__fee { line-height: 1.45; }
-.spot-summary__instructions { margin-top: 4px; }
-.spot-summary__author-copy { margin-right: 10px; }
-.spot-summary__author-meta { margin-top: 2px; }
-.spot-tools__owner { margin-top: 8px; }
 .spot-tools__delete { margin-top: 16px; }
-.spot-summary__report { margin-top: 12px; }
 /* #endif */
 /* #endif */
 </style>

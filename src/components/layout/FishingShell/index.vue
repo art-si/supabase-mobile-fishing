@@ -73,13 +73,15 @@ const nativePageStyle = computed(() => {
     accent: lake, accentRgb: lakeRgb, accentSurface: lakeSoft, onAccent: onLake,
     warning: float, warningSurface: floatSoft, danger
   })
-  // #ifdef APP-HARMONY
-  // Vapor leaves the page's CSS max() unresolved. Match H5's outer padding
-  // so the gesture cover cannot hide the end of a document-scrolled form.
+  // #ifdef APP-HARMONY || APP-ANDROID
+  // Vapor leaves the page's CSS max() unresolved. Only document-scrolled
+  // pages need the outer padding in addition to the content's own inset.
   if (!props.tabbed && !props.edgeToBottom && !props.scrollBodyId && !props.ownsBottomInset) {
     const safeBottom = Number.parseFloat(nativeInsets.value['--mobile-safe-bottom']) || 0
     style.paddingBottom = Math.max(24, safeBottom) + 'px'
   }
+  // #endif
+  // #ifdef APP-HARMONY
   // The H5 medal occupies 1.3735 em. Space for the badge stays independent
   // of the artwork and follows changes to the value text size.
   const medalSize = parseFloat(style['--mobile-type-value'])

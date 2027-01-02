@@ -1,6 +1,9 @@
 import { runtimeFailure } from '@mobile-core/runtime-failure'
 import { getApiErrorDetails } from '@mobile-core/supabase-errors'
-import { requestJson } from '@mobile-core/json-request'
+import { requestJson, type JsonRequestOptions } from '@mobile-core/json-request'
+// #ifdef APP-ANDROID && VUE3-VAPOR
+import { preserveJsonNulls } from '@mobile-core/json-request'
+// #endif
 import { config } from '@/config/index'
 import { authErrorMessage, retryAfterFromHeaders } from '@/utils/account/auth-errors'
 import { serviceErrorMessage, UserFacingError } from '@/utils/account/user-errors'
@@ -25,6 +28,15 @@ function requestFailureMessage(status: number) {
   if (status === 429) return '请求过于频繁，请稍后重试'
   if (status === 401) return '登录认证失败，请重试'
   return '服务暂时不可用，请稍后重试'
+}
+
+function requestData(path: string, input: JsonRequestOptions) {
+  // #ifdef APP-ANDROID && VUE3-VAPOR
+  // An explicit null marks the last page. A genuinely absent cursor is invalid.
+  if (path.startsWith('/rest/v1/rpc/') || path.startsWith('/functions/v1/'))
+    return requestJson(preserveJsonNulls(input))
+  // #endif
+  return requestJson(input)
 }
 
 export interface RequestOptions {
@@ -60,7 +72,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     }
     options.signal?.addEventListener('abort', onAbort, { once: true })
     if (options.signal?.aborted) { onAbort(); return }
-    try { task = requestJson({
+    try { task = requestData(path, {
       url: `${config.supabaseUrl}${path}`,
       method: options.method || 'GET',
       data: options.data as UniApp.RequestOptions['data'],

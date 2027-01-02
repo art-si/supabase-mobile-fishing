@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref, watch, computed, onBeforeUnmount, getCurrentInstance, nextTick } from 'vue'
+import { reactive, ref, watch, computed, onBeforeUnmount, getCurrentInstance } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import FishingShell from '@/components/layout/FishingShell/index.vue'
 import FishingEmptyState from '@/components/layout/FishingEmptyState/index.vue'
@@ -12,7 +12,7 @@ import MobileMultiChoice from '@mobile-core/components/MobileMultiChoice.vue'
 import FishingCityPicker from '@/components/location/FishingCityPicker/index.vue'
 import ProfileAvatarEditor from '@/components/account/ProfileAvatarEditor/index.vue'
 import MobileConfirmDialog from '@mobile-core/components/MobileConfirmDialog.vue'
-import { revealField } from '@mobile-core/form-focus'
+import { revealField, useInvalidFieldFocus } from '@mobile-core/form-focus'
 import { useFormLeave } from '@mobile-core/form-leave'
 import { fishingMethodOptions } from '@/api/content/dictionaries'
 import MobileSkeleton from '@mobile-core/components/MobileSkeleton.vue'
@@ -40,6 +40,9 @@ const dirty = computed(() => ready.value && signature() !== baseline.value)
 const { leaveOpen: discard, confirmBack, settleLeave: finishBack } = useFormLeave(
   () => dirty.value,
   () => busy.value || avatarBusy.value
+)
+const { requestedFocus, focusInvalid } = useInvalidFieldFocus(
+  () => auth.signedIn && ready.value && !!nicknameError.value && !discard.value && !busy.value
 )
 async function reload() {
   const current = ++version
@@ -86,9 +89,11 @@ onBeforeUnmount(() => { version++ })
 async function save() {
   if (!auth.requireLogin() || !ready.value || avatarBusy.value) return
   if (!form.nickname.trim()) {
-    nicknameError.value='请填写昵称'
-    await nextTick()
+    nicknameError.value = '请填写昵称'
+    // #ifdef MP-WEIXIN || APP-HARMONY
     await revealField('nickname', { nativeScope })
+    // #endif
+    await focusInvalid('nickname')
     return
   }
   let saved = false
@@ -131,6 +136,7 @@ async function save() {
           label="昵称"
           placeholder="请输入昵称"
           :error="nicknameError"
+          :focus="requestedFocus === 'nickname'"
           :disabled="busy"
           :maxlength="30"
           native-form-layout

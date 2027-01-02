@@ -58,6 +58,9 @@ let observedCamera = targetCamera(), gestureOrigin = observedCamera
 // Comparing them with the live camera makes a layout/size update rewind a pinch.
 let requestedCamera = targetCamera()
 let requestVersion = props.cameraRequest
+// #ifdef APP-ANDROID
+let pendingZoomFit = true, movedByUser = false, scaledByUser = false
+// #endif
 let incompatibleSimulator = false
 // #ifdef APP-HARMONY
 incompatibleSimulator = isX64HarmonyEmulator()
@@ -88,7 +91,10 @@ const pinPosition = shallowRef<ScreenPoint>(), pinDragging = ref(false)
 let pinRevision = 0, pinOffset: ScreenPoint | undefined, pinOrigin: ScreenPoint | undefined
 let observedRegion: Region | undefined
 const canDrag = computed(() => {
-  // #ifdef APP-ANDROID || APP-HARMONY
+  // #ifdef APP-ANDROID
+  return !props.staticPin && props.selected?.kind === 'water'
+  // #endif
+  // #ifdef APP-HARMONY
   return !props.staticPin && props.selected?.kind === 'water' && !props.threeDimensional
   // #endif
   // #ifndef APP-ANDROID || APP-HARMONY
@@ -96,22 +102,48 @@ const canDrag = computed(() => {
   // #endif
 })
 const pinVisible = computed(() => !!pinPosition.value && props.active && !!props.selected && canDrag.value)
+// Share the native read deadline so losing a view during a camera transition
+// cannot keep drag enabled indefinitely. Disposal also cancels queued reads.
+function projectionRead<T>(pending?: Promise<T | undefined>) {
+  if (!pending) return Promise.resolve(undefined)
+  return read<T>((success, fail) => {
+    void pending.then(value => value == null ? fail() : success(value), fail)
+  })
+}
+async function projectPin(selected: Location, map: ReturnType<typeof nativeContext>) {
+  // #ifdef APP-ANDROID
+  // A tilted camera cannot be projected from its axis-aligned bounding box.
+  const projected = await projectionRead(nativeMap.value?.toScreenLocation?.(selected))
+  if (projected || props.threeDimensional) return projected
+  // #endif
+  // DevTools may expose projection methods without calling their callbacks.
+  if (observedRegion) return mapScreenPoint(selected, observedRegion, props.size)
+  if (map?.toScreenLocation) return read<unknown>((success, fail) => map.toScreenLocation!({
+    longitude: selected.longitude, latitude: selected.latitude, success, fail
+  }))
+}
+async function unprojectPin(tip: ScreenPoint, map: ReturnType<typeof nativeContext>) {
+  // #ifdef APP-ANDROID
+  const position = await projectionRead(nativeMap.value?.fromScreenLocation?.(tip))
+  if (position || props.threeDimensional) return position
+  // #endif
+  if (observedRegion) return mapCoordinate(tip, observedRegion, props.size)
+  if (map?.fromScreenLocation) return read<Location>((success, fail) => map.fromScreenLocation!({ ...tip, success, fail }))
+}
 async function syncPin() {
   if (pinDragging.value) return
   const version = ++pinRevision, map = nativeContext(), selected = props.selected
-  pinPosition.value = undefined
-  if (!props.active || disposed || userGesture || !selected || !validLocation(selected)) return
-  // #ifdef APP-ANDROID || APP-HARMONY
-  if (!canDrag.value) return
-  // #endif
-  // DevTools exposes projection methods but never calls their callbacks. Bounds
-  // come from the actual native surface and also preserve fractional pinch zoom.
-  const point = observedRegion ? mapScreenPoint(selected, observedRegion, props.size) : map?.toScreenLocation ? await read<unknown>((success, fail) => map.toScreenLocation!({
-    longitude: selected.longitude, latitude: selected.latitude, success, fail
-  })) : undefined
+  if (!props.active || disposed || userGesture || !selected || !validLocation(selected) || !canDrag.value) {
+    pinPosition.value = undefined
+    return
+  }
+  const point = await projectPin(selected, map)
   if (version !== pinRevision || disposed || userGesture || pinDragging.value || !props.active) return
   if (!isScreenPoint(point) || point.x < pinTip.x || point.x > props.size.width - pinTip.x ||
-    point.y < pinTip.y || point.y > props.size.height - pinBottomPadding) return
+    point.y < pinTip.y || point.y > props.size.height - pinBottomPadding) {
+    pinPosition.value = undefined
+    return
+  }
   pinPosition.value = { x: point.x - pinTip.x, y: point.y - pinTip.y }
 }
 function startPinDrag() {
@@ -126,14 +158,16 @@ function movePin(event: { detail?: ScreenPoint & { source?: string } }) {
 }
 async function endPinDrag(cancelled = false) {
   if (!pinDragging.value) return
+  const drag = pinRevision
   await nextTick()
+  if (drag !== pinRevision || disposed || !pinDragging.value) return
   const offset = pinOffset, origin = pinOrigin, map = nativeContext(), version = ++pinRevision
   const moved = offset && origin && Math.hypot(offset.x - origin.x, offset.y - origin.y) >= 2
-  if (cancelled || !moved || (!observedRegion && !map?.fromScreenLocation)) {
+  if (cancelled || !moved) {
     pinDragging.value = false; emit('pinDrag', false); void syncPin(); return
   }
   const tip = { x: offset.x + pinTip.x, y: offset.y + pinTip.y }
-  const point = observedRegion ? mapCoordinate(tip,observedRegion,props.size) : await read<Location>((success, fail) => map!.fromScreenLocation!({ ...tip, success, fail }))
+  const point = await unprojectPin(tip, map)
   if (version !== pinRevision || disposed || !props.active) return
   pinDragging.value = false; emit('pinDrag', false)
   if (!validLocation(point)) {
@@ -183,6 +217,14 @@ function regionBounds(region?: Region): ZoneBounds | undefined {
   if (southwest.longitude >= northeast.longitude || southwest.latitude >= northeast.latitude) return
   return { west: southwest.longitude, south: southwest.latitude, east: northeast.longitude, north: northeast.latitude }
 }
+function readRegion(map: NonNullable<ReturnType<typeof nativeContext>>, detail: Detail) {
+  // #ifdef APP-ANDROID
+  const visible = props.threeDimensional && nativeMap.value?.getVisibleRegion?.()
+  if (visible) return projectionRead<Region>(visible)
+  // #endif
+  return regionBounds(detail.region) ? Promise.resolve(detail.region)
+    : read<Region>((success, fail) => map.getRegion({ success, fail }))
+}
 async function readViewport(publish: boolean, detail: Detail = {}) {
   // A passive tile/render notification cannot discard an in-flight user-end
   // capture, otherwise the parent could retain the camera from before the drag.
@@ -201,8 +243,7 @@ async function readViewport(publish: boolean, detail: Detail = {}) {
       .then(value => validLocation(value) ? value : detail.centerLocation),
     read<{ scale: number }>((success, fail) => map.getScale({ success, fail }))
       .then(value => nativeZoom(value?.scale ?? NaN) !== undefined ? value : { scale: detail.scale ?? NaN }),
-    regionBounds(detail.region) ? Promise.resolve(detail.region)
-      : read<Region>((success, fail) => map.getRegion({ success, fail }))
+    readRegion(map, detail)
   ])
   if (publishingRead === version) publishingRead = undefined
   if (disposed || !props.active || epoch !== generation || version !== readRevision) return
@@ -227,6 +268,21 @@ async function readViewport(publish: boolean, detail: Detail = {}) {
   if (zoom === undefined) { if (publish) emit('gesture', false); return }
   const next = { longitude: center.longitude, latitude: center.latitude, zoom }
   observedCamera = next
+  // #ifdef APP-ANDROID
+  if (centered(next, camera.value)) nativeMap.value?.viewportSettled?.()
+  // Fit an explicitly requested viewport only once. A gesture owns its
+  // own fractional zoom, even if a later resize triggers a passive read.
+  if (publish) pendingZoomFit = false
+  if (pendingZoomFit && bounds && camera.value && !userGesture && !pinDragging.value) {
+    if (!ready.value) needsViewportRead = true
+    else if (Math.abs(zoom - camera.value.zoom) < .01 &&
+        Math.abs(center.longitude - camera.value.longitude) < .00005 &&
+        Math.abs(center.latitude - camera.value.latitude) < .00005) {
+      pendingZoomFit = false
+      nativeMap.value?.fitViewportZoom?.()
+    }
+  }
+  // #endif
   // #ifdef APP-HARMONY
   // Measure only the first rendered country view. A programmatic update must
   // never cause a second fit or turn into a new user navigation request.
@@ -250,6 +306,9 @@ async function readViewport(publish: boolean, detail: Detail = {}) {
     Math.abs(next.zoom - gestureOrigin.zoom) > 0.02
   // Native touch jitter also produces begin/end drag events. Only a real change
   // may cancel the water lookup; tapping with slight finger movement must work.
+  // #ifdef APP-ANDROID
+  if (moved) movedByUser = true
+  // #endif
   if (moved) { tapRevision++; emit('interact') }
   emit('zoom', zoom); emit('pan', { longitude: next.longitude, latitude: next.latitude })
   emit('gesture', false)
@@ -273,6 +332,9 @@ function onRegionChange(event: MapEvent) {
   // Current supported native libraries send a gesture begin/end pair. An orphan
   // old end after a new programmatic camera must not overwrite that newer intent.
   if (!userGesture || cause && cause !== 'drag' && cause !== 'scale' && cause !== 'gesture') return
+  // #ifdef APP-ANDROID
+  if (cause === 'scale') scaledByUser = true
+  // #endif
   userGesture = false
   void readViewport(true, detail)
 }
@@ -320,10 +382,28 @@ function onError() {
 }
 function retry() {
   if (incompatibleSimulator) return
+  // #ifdef APP-ANDROID
+  pendingZoomFit = true
+  // #endif
   tapRevision++; invalidate(); context = undefined; ready.value = false; error.value = ''; mapKey.value++
   void nextTick(() => { if (props.active && !disposed) void readViewport(false) })
 }
 defineExpose({ retry, canRetry: !incompatibleSimulator })
+// #ifdef APP-ANDROID
+function centered(observed?: Location, target?: Location) {
+  // AMap quantizes the camera center. Allow the sub-pixel round trip,
+  // without comparing its fitted fractional zoom to the integer prop.
+  return !!observed && !!target && Math.abs(observed.longitude - target.longitude) < .000003 &&
+    Math.abs(observed.latitude - target.latitude) < .000003
+}
+function restoreCenter() {
+  if (!ready.value || !props.active) return false
+  const epoch = generation
+  return nativeMap.value?.restoreCenter?.(() => {
+    if (!disposed && props.active && generation === epoch) retry()
+  }) ?? false
+}
+// #endif
 function syncProps() {
   const next = targetCamera(), changed = requestVersion !== props.cameraRequest || !sameCamera(requestedCamera, next)
   const boundary = owner !== auth.context || wasActive !== props.active
@@ -338,7 +418,7 @@ function syncProps() {
   }
   tapRevision++; invalidate(); owner = auth.context; wasActive = props.active; requestedCamera = next; requestVersion = props.cameraRequest
   if (!next) { ready.value = false; error.value = '地图位置无效，请重新定位。'; camera.value = undefined; return }
-  let remounting = false
+  let remounting = false, repeat = false
   if (changed) {
     // Recover invalid input once valid coordinates arrive. A failure of an
     // existing native surface still requires its render update or retry.
@@ -348,6 +428,19 @@ function syncProps() {
     // receives no prop change for that request, so restore the viewport here.
     const repeatedTarget = sameCamera(camera.value, next)
     let restoreViewport = repeatedTarget && !sameCamera(observedCamera, next)
+    // #ifdef APP-ANDROID
+    // A fitted zoom differs from the integer prop even when the map has
+    // never moved. Reuse that surface and reproject the newly selected pin.
+    // A pan only needs the centre restored. Recreating the SDK surface would
+    // also reset the calibrated zoom and pitch, and interrupt toolbar actions.
+    // A size change or an interrupted animation can also leave the map
+    // off target. It does not always arrive as a user gesture.
+    const offCenter = movedByUser || !centered(observedCamera, next)
+    restoreViewport = repeatedTarget && (scaledByUser || (offCenter && !restoreCenter()))
+    repeat = repeatedTarget && !restoreViewport
+    pendingZoomFit = !repeat
+    movedByUser = scaledByUser = false
+    // #endif
     // #ifdef APP-HARMONY
     // Harmony can also retain its initial viewport after a new search target.
     if (!repeatedTarget) restoreViewport = true
@@ -365,7 +458,7 @@ function syncProps() {
   emit('gesture', false)
   // A Vue tick can still read the previous SDK surface after a key change.
   // invalidate() requested a fresh read on the replacement map's first update.
-  if (!remounting && props.active && mounted && (!changed || !ready.value))
+  if (!remounting && props.active && mounted && (!changed || repeat || !ready.value))
     void nextTick(() => { if (!disposed && props.active) void readViewport(false) })
 }
 function points(path?: MapPoint[]) {
@@ -402,7 +495,7 @@ function onZoneTap(event: { detail?: { markerId?: number }; markerId?: number })
 }
 const markers = computed(() => [...zonePins.value.map(pin => pin.marker), ...(!pinVisible.value && validLocation(props.selected ?? undefined) ? [{ id: 1,
   longitude: props.selected!.longitude, latitude: props.selected!.latitude, iconPath: '/static/map/water-pin.png',
-  width: 30, height: 40, anchor: { x: 0.5, y: 1 }, zIndex: 40 }] : [])])
+  width: 32, height: 42, anchor: { x: 0.5, y: 1 }, zIndex: 40 }] : [])])
 const overlays = computed(() => {
   const polygons: { points: Location[]; strokeWidth: number; strokeColor: string; fillColor: string; zIndex: number }[] = []
   const polyline: { points: Location[]; color: string; width: number; zIndex: number }[] = []
@@ -439,7 +532,7 @@ const overlays = computed(() => {
 })
 watch(() => [props.center.longitude, props.center.latitude, props.zoom, props.cameraRequest, props.size.width, props.size.height, props.active, auth.context],
   syncProps, { immediate: true, flush: 'post' })
-watch(() => [props.selected?.longitude, props.selected?.latitude, props.operationPending, canDrag.value], () => { if (!pinDragging.value) void syncPin() }, { flush: 'post' })
+watch(() => [props.selected?.longitude, props.selected?.latitude, props.operationPending, props.threeDimensional, canDrag.value], () => { if (!pinDragging.value) void syncPin() }, { flush: 'post' })
 onMounted(() => { mounted = true; if (props.active && camera.value) void readViewport(false) })
 onUnmounted(() => { disposed = true; invalidate(); context = undefined })
 // #ifdef APP
@@ -470,7 +563,7 @@ function moveNativePin(point: DragPoint) {
     </movable-area>
     <!-- #endif -->
     <!-- #ifdef APP -->
-    <MobileNativeMap v-if="!!camera && !incompatibleSimulator" ref="nativeMap" :key="mapKey" :map-id="mapId"
+    <MobileNativeMap v-if="!!camera && !incompatibleSimulator" ref="nativeMap" :key="mapKey" :map-id="mapId + '-' + mapKey"
       :width="size.width" :height="size.height" :longitude="camera.longitude" :latitude="camera.latitude" :scale="camera.zoom"
       :markers="markers" :polygons="overlays.polygons" :polylines="overlays.polyline"
       :interactive="active && !pinDragging" :three-dimensional="!!threeDimensional" :privacy-allowed="entryPrivacyReady" :label="previewLabel || '水域地图'"
@@ -492,7 +585,7 @@ inset: 0;
 .native-water-map__pin-area { position: absolute; inset: 0; z-index: 60; pointer-events: none; }
 .native-water-map__pin { width: 48px; height: 56px; pointer-events: auto; touch-action: none; }
 /* #endif */
-.native-water-map__pin-image { position: absolute; left: 9px; top: 8px; width: 30px; height: 40px; pointer-events: none; }
+.native-water-map__pin-image { position: absolute; left: 8px; top: 6px; width: 32px; height: 42px; pointer-events: none; }
 /* #ifdef APP && VUE3-VAPOR */
 .native-water-map { left: 0; top: 0; right: 0; bottom: 0; }
 /* #endif */

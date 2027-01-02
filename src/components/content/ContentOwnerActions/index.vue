@@ -207,8 +207,8 @@ async function submit() {
 }
 .content-owner-actions__icon { margin-right: 8px; }
 .content-owner-actions__label { color: var(--lake); font-size: var(--mobile-type-label, 13px); line-height: 1.5; }
-/* #ifdef APP-HARMONY */
 .content-owner-actions__edit--paired { margin-right: 8px; }
+/* #ifdef APP-HARMONY */
 .content-owner-actions__label { font-size: var(--fishing-action-size, 14px); line-height: 1.45; }
 /* #endif */
 /* #endif */

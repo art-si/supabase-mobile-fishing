@@ -21,7 +21,7 @@ function controller(resolveContentMedia = async (_items: { id: string }[]) => {}
     '@/utils/shared/rules': { errorText: () => '隔离读取错误' }, '@/api/account/session': { sessionScope }, '@/api/http': { ApiError: class extends Error {} }
   })
   const source = readFileSync(new URL('../src/components/posts/FeedView/index.vue', import.meta.url), 'utf8').match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]
-  scope.run(() => execute(source+'\nexports.api={data,loading,query,submitted,filter,search};', exported, {
+  scope.run(() => execute(source+'\nexports.api={data,loading,query,submitted,filter,search,refreshIfStale,loadMore,mutation};', exported, {
     '@mobile-core/mobile-notice': { showMobileNotice() {} },
     '@/api/content/dictionaries': { feedFilters: vue.ref([]) },
     vue, '@dcloudio/uni-app': { onHide: (fn: () => void) => { hooks.hide = fn }, onShow: (fn: () => void) => { hooks.show = fn } },
@@ -37,6 +37,37 @@ function controller(resolveContentMedia = async (_items: { id: string }[]) => {}
   const drain = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); await vue.nextTick() }
   return { api: exported.api, calls, drain, deleted: (type: string, id: string) => deleted({ type, id }), hide: () => hooks.hide(), stop: () => scope.stop() }
 }
+
+test('returning to a stale feed rechecks remote deletions once without resetting a paginated feed', async () => {
+  const state = controller()
+  try {
+    const { data, refreshIfStale, mutation, loadMore } = state.api
+    state.calls[0].resolve({ items: [{ id: 'removed-elsewhere' }], next: 'page-two' })
+    await state.drain()
+    refreshIfStale()
+    assert.equal(state.calls.length, 1)
+    data.value.readAt = Date.now() - 61_000
+    mutation.busy.value = true
+    refreshIfStale()
+    assert.equal(state.calls.length, 1)
+    mutation.busy.value = false
+    refreshIfStale()
+    refreshIfStale()
+    assert.equal(state.calls.length, 2)
+    assert.equal(data.value.items[0].id, 'removed-elsewhere')
+    state.calls[1].resolve({ items: [{ id: 'visible' }], next: 'page-two' })
+    await state.drain()
+    assert.equal(data.value.items[0].id, 'visible')
+    data.value.readAt = Date.now() - 61_000
+    const next = loadMore()
+    assert.equal(state.calls[2].payload.cursor, 'page-two')
+    state.calls[2].resolve({ items: [{ id: 'next' }], next: null })
+    await next
+    refreshIfStale()
+    assert.equal(state.calls.length, 3)
+    assert.equal(data.value.items.length, 2)
+  } finally { state.stop() }
+})
 
 test('feed publishes text before signatures and late media cannot replace a newer search', async () => {
   const finish = new Map<string, () => void>()

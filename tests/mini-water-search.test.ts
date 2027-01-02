@@ -75,7 +75,7 @@ function runtime(pick = true) {
     const state = Vue.getCurrentInstance()!.setupState
     return Vue.h(search, { ref: searchRef, modelValue: state.focusedPlace || state.query,
       name: 'water-map-search', label: '搜索高德地点', placeholder: '城市或水域',
-      live: !state.focusedPlace, autoSelectFirst: !state.focusedPlace, suggestions: state.suggestions,
+      live: !state.focusedPlace, autoSelectFirst: !state.focusedPlace && !state.recoveringSearch, suggestions: state.suggestions,
       'onUpdate:modelValue': state.editSearch, onSearch: state.search, onSelect: state.choosePlace,
       onPreview: state.previewPlace, onDismiss: state.dismissSearch })
   }
@@ -156,7 +156,11 @@ test('drag within verified water keeps the exact point; failed land drops restor
   assert.equal(h.state().selected.latitude,30.445)
   const last={...h.state().selected}
   h.state().dropPin({longitude:114.3,latitude:30.5,radius:100});await h.tick()
+  assert.equal(h.state().movingPin.longitude,114.3)
+  assert.equal(h.state().showSelection,false)
+  assert.deepEqual({...h.state().selected},last)
   h.waters.at(-1).resolve(undefined);await h.tick()
+  assert.equal(h.state().movingPin,null)
   assert.deepEqual({...h.state().selected},last)
   h.state().dropPin({longitude:114.3,latitude:30.5,radius:100});await h.tick()
   h.waters.at(-1).reject(new Error('provider unavailable'));await h.tick()
@@ -232,7 +236,7 @@ test('the native template wires the same focused/live/first-preview contract exe
   const source = readFileSync(new URL('../src/pages/map/modules/MiniWaterMap.vue', import.meta.url), 'utf8')
   const search = source.match(/<MobileSearch\b[\s\S]*?\/>/)![0]
   assert.match(search, /:model-value="focusedPlace \|\| query"/)
-  assert.match(search, /:live="!focusedPlace"/); assert.match(search, /:auto-select-first="!focusedPlace"/)
+  assert.match(search, /:live="!focusedPlace"/); assert.match(search, /:auto-select-first="!focusedPlace && !recoveringSearch"/)
   assert.match(search, /@preview="previewPlace"/); assert.match(search, /@select="choosePlace"/)
   assert.match(search, /:fit-keyboard="fitSearchKeyboard" :clear-focus-active="zonesActive && signedIn"/)
   // vue-tsc sees both sides of platform guards before the uni-app preprocessor runs.

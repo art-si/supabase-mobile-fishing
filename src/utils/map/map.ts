@@ -2,6 +2,16 @@ import { validCoordinates } from '../shared/rules'
 import type { MapPoint } from '@mobile-core/map'
 export const mapSource = 'diaoyouji'
 
+const osm = { label: '© OpenStreetMap', url: 'https://www.openstreetmap.org/copyright' }
+const liveCredits = [
+  { label: 'OpenFreeMap', url: 'https://openfreemap.org/' },
+  { label: '© OpenMapTiles', url: 'https://openmaptiles.org/' },
+  osm
+]
+export function waterMapCredits(live: boolean) {
+  return live ? liveCredits : [osm]
+}
+
 export interface MapPlace {
   id: string
   name: string
@@ -12,6 +22,17 @@ export interface MapPlace {
   adcode?: string
   source?: 'share'
 }
+
+// AMap may return a full administrative path or only the district.
+// Shorten a shared city prefix in the list, never the address used for selection.
+export function mapSuggestionAddress(place: Pick<MapPlace, 'name' | 'address'>, results: Pick<MapPlace, 'name' | 'address'>[]) {
+  const address = place.address.trim()
+  const prefix = /^(?:\S+省(?:\s+·)?\s+)?\S+市(?:\s+·)?\s+/.exec(address)?.[0]
+  if (!prefix || !results.every(item => item.address.trim().startsWith(prefix))) return address
+  if (results.some(item => item.name === place.name && item.address !== place.address)) return address
+  return address.slice(prefix.length) || address
+}
+
 export interface SelectedPlace {
   longitude: number
   latitude: number

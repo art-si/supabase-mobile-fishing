@@ -17,6 +17,7 @@ import MobileIcon from '@mobile-core/components/MobileIcon.vue'
 import MobileMap from '@mobile-core/components/MobileMap.vue'
 import { mapFooterLayout } from '@mobile-core/map-footer-layout'
 import {
+  bindMapPinDrag,
   createMapPin,
   createMapImagePin,
   type MapFence,
@@ -37,7 +38,7 @@ import { useAuthStore } from '@/stores/auth'
 import { appForeground } from '@/stores/entry/app-activity'
 import { usePageActivity } from '@mobile-core/page-activity'
 import { returnMapSelection, type SelectedPlace } from '@/utils/platform/map/map-navigation'
-import { placeSelection, waterSelection } from '@/utils/map/map'
+import { placeSelection, waterSelection, waterMapCredits } from '@/utils/map/map'
 import type { EntryLocation } from '@/utils/platform/map/entry-location'
 // #ifdef H5
 import { config } from '@/config/index'
@@ -108,6 +109,7 @@ const zonePanel = ref<InstanceType<typeof MapZones>>()
 const searchStack = ref<HTMLElement | ComponentPublicInstance>()
 const waterCredit = ref<HTMLElement>()
 const pinDragging = ref(false)
+let cancelPinDrag: (() => void) | undefined
 const creditHeight = ref(0)
 const showWaterCredit = computed(() => !!(waterAttribution.value || zoneAttribution.value) && mapReady.value && !loading.value && !error.value)
 const footerLayout = computed(() => mapFooterLayout(0, showWaterCredit.value, creditHeight.value))
@@ -181,6 +183,7 @@ usePageActivity(appForeground, () => {
   locationVersion++
   selectionVersion++
   // #ifdef H5
+  cancelPinDrag?.()
   pinDragging.value = false
   placePreviewVersion++
   placeSearch.suspend()
@@ -193,6 +196,8 @@ onUnload(() => {
   selectionVersion++
   locationVersion++
   // #ifdef H5
+  cancelPinDrag?.()
+  cancelPinDrag = undefined
   placeSearch.dismiss()
   map = undefined
   mapSdk = undefined
@@ -218,6 +223,8 @@ watch(
     requestId.value = ''
     // Recreate the map so the previous account’s center and area details disappear.
     // #ifdef H5
+    cancelPinDrag?.()
+    cancelPinDrag = undefined
     dismissSearch()
     map = undefined
     mapSdk = undefined
@@ -267,10 +274,12 @@ function clearPlacePick() {
   // #endif
 }
 function clearWaterSelection() {
-  pinDragging.value = false
   if (placePick.value) return
   selected.value = null
   // #ifdef H5
+  pinDragging.value = false
+  cancelPinDrag?.()
+  cancelPinDrag = undefined
   if (locationMarker) map?.remove(locationMarker)
   if (selectedWaterOverlay) map?.remove(selectedWaterOverlay)
   locationMarker = undefined
@@ -306,6 +315,8 @@ function init() {
 }
 function mapCreated(instance: MobileMapInstance, sdk: MobileMapSdk) {
   // #ifdef H5
+  cancelPinDrag?.()
+  cancelPinDrag = undefined
   dismissSearch()
   selectionVersion++
   locationVersion++
@@ -716,13 +727,13 @@ async function focusNearbyWater(
     })
   }
   if (selectedWaterOverlay) instance.add(selectedWaterOverlay)
+  cancelPinDrag?.()
   if (locationMarker) instance.remove(locationMarker)
   const chosenPoint = nearby.point
   const water = waterSelection(chosenPoint, nearby.name, nearby.nameUnavailable)
   const pin = document.createElement('span')
   pin.className = 'water-map-drag-pin'
   pin.setAttribute('aria-label', '拖动标记微调位置')
-  pin.addEventListener('pointerdown', event => event.stopPropagation())
   pin.append(createMapPin(water.name))
   locationMarker = new amap.Marker({
     position: chosenPoint,
@@ -730,23 +741,29 @@ async function focusNearbyWater(
     content: pin,
     anchor: 'bottom-center',
     offset: new amap.Pixel(0, 8),
-    draggable: true,
+    draggable: false,
     bubble: false,
     // Keep interactive fence labels above the water selection marker.
     zIndex: 60
   })
   instance.add(locationMarker)
   const draggableMarker = locationMarker
-  draggableMarker.on('dragstart', () => {
-    if (disposed || !pageVisible || locationMarker !== draggableMarker) return
-    locationVersion++; selectionVersion++; dismissSearch(); locating.value = false
-    locationHint.value = ''; pinDragging.value = true
-  })
-  draggableMarker.on('dragend', event => {
-    if (disposed || !pageVisible || locationMarker !== draggableMarker || !pinDragging.value) return
-    pinDragging.value = false
-    const target: MapPoint = [event.lnglat.getLng(), event.lnglat.getLat()]
-    if (validCoordinates(...target)) void focusNearbyWater(target, 'drag')
+  const attached = () => !disposed && pageVisible && map === instance && locationMarker === draggableMarker
+  cancelPinDrag = bindMapPinDrag(pin, instance, amap, chosenPoint, active => {
+    if (!attached()) return
+    pinDragging.value = active
+    if (active) {
+      locationVersion++; selectionVersion++; dismissSearch(); locating.value = false
+      locationHint.value = ''
+    }
+  }, target => {
+    if (!attached()) return
+    if (!target || !validCoordinates(...target)) {
+      locationHint.value = '位置微调未完成，请重试拖动标记。'
+      return
+    }
+    draggableMarker.setPosition(target)
+    void focusNearbyWater(target, 'drag')
   })
   selected.value = water
   if (action !== 'preview') {
@@ -879,12 +896,8 @@ function confirm() {
       </MobileMap>
       <div ref="waterCredit" v-if="showWaterCredit"
         class="map-water-credit">
-        <template v-if="waterAttribution === 'live'">
-          <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>
-          <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a>
-        </template>
-        <a href="https://www.openstreetmap.org/copyright"
-          target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+        <a v-for="credit in waterMapCredits(waterAttribution === 'live')" :key="credit.url"
+          :href="credit.url" target="_blank" rel="noopener noreferrer">{{ credit.label }}</a>
       </div>
       <MapZones
         ref="zonePanel"

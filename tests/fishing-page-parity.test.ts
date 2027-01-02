@@ -34,12 +34,84 @@ test('Android keeps both content and fixed layers off the outgoing privacy page'
   assert.match(shell, /<slot v-if="!entryBlocked" name="overlay"/)
 })
 
+test('native reading pages use the same numbered body leading as the H5 legal document', () => {
+  const web = platformSfc('<template><view /></template><style lang="scss">' + read('styles/fishing.scss') + '</style>', targets.H5)
+  assert.match(web, /\.mobile-document__paragraph\s*\{\s*line-height: 1\.6;/)
+  for (const platform of [targets.Android, targets.Harmony]) {
+    const legal = platformSfc(read('pages/settings/Legal.vue'), platform)
+    assert.match(legal, /'--mobile-document-numbered-leading': '1\.6'/)
+    assert.match(legal, /'--mobile-document-heading-weight': '600'/)
+  }
+})
+
+test('notification preferences open outside the native scrolling list on the first tap', () => {
+  for (const platform of [targets.Android, targets.Harmony]) {
+    const { descriptor, errors } = parse(platformSfc(read('pages/notifications/index.vue'), platform))
+    assert.deepEqual(errors, [])
+    assert.match(descriptor.template!.content, /<template #overlay>\s*<MobileBottomSheet v-model="settingsOpen" native-hosted\b/)
+    assert.match(descriptor.styles[0].content, /\.notification-settings\s*\{ padding-left: 24px; padding-right: 24px;/)
+  }
+})
+
+test('the settings page keeps its email editor in the stable overlay slot on first open', () => {
+  for (const target of Object.values(targets)) {
+    const settings = platformSfc(read('pages/settings/index.vue'), target)
+    const form = platformSfc(read('components/reports/ReportEmailContactSheet/index.vue'), target)
+    assert.match(settings, /<template #overlay>\s*<ReportEmailContactSheet v-model="emailContactOpen" native-hosted/)
+    assert.match(form, /<MobileBottomSheet :native-hosted="nativeHosted" content-insets :fit-height="fitHeight"/)
+    assert.match(form, /class="stack fishing-sheet-content" :style="fieldStyle"/)
+  }
+})
+
 test('hidden prepared native panels keep search state without mounting a focusable editor', () => {
   for (const platform of [targets.Android, targets.Harmony]) {
     for (const name of ['posts/FeedView', 'spots/SpotsView']) {
       const panel = platformSfc(read('components/' + name + '/index.vue'), platform)
       assert.match(panel, /<MobileSearch\b[^>]*v-model="query"[^>]*:native-trigger="!props\.panelVisible"/)
     }
+  }
+})
+
+test('grouped fishing forms use the same type scale and field insets on both native renderers', () => {
+  for (const target of [targets.Android, targets.Harmony]) {
+    const style = read('composables/useFishingFieldStyle.ts')
+    const tokens = platformSfc(`<script setup lang="ts">\n${style}\n</script>`, target)
+    assert.match(tokens, /compactTypeTokens\(scale, true\)/)
+    assert.match(tokens, /'--mobile-field-label-size': sizes\['--mobile-type-name'\]/)
+    assert.match(tokens, /'--mobile-auth-field-inner-gap': '8px'/)
+    assert.match(tokens, /'--mobile-field-inset': '19px'/)
+    for (const page of ['mine/Profile', 'post/Compose', 'spot/Create']) {
+      assert.match(platformSfc(read('pages/' + page + '.vue'), target), / = useFishingFieldStyle\(\)/)
+    }
+  }
+})
+
+test('the library keeps the edit action in a stable slot when its owner record reloads', () => {
+  for (const platform of Object.values(targets)) {
+    const library = platformSfc(read('pages/mine/Library.vue'), platform)
+    const slot = library.match(/<template #management>([\s\S]+?)<\/template>/)?.[1] ?? ''
+    assert.match(slot, /v-if="type === 'posts' && post\.author\.id === auth\.userId"/)
+    assert.match(slot, /@click="editPost\(post\)"/)
+    assert.match(library, /editRoute\('post', post\.id\)/)
+  }
+})
+
+test('Android uses the shell and content bottom insets only once after the autosave note', () => {
+  const page = read('pages/post/Compose.vue')
+  for (const target of [targets.H5, targets.Android]) {
+    const { descriptor } = parse(platformSfc(page, target))
+    assert.match(descriptor.template!.content, /compose-draft-note/)
+    assert.doesNotMatch(descriptor.styles[0].content, /\.compose-draft-note\s*\{[^}]*margin-bottom/)
+  }
+  assert.match(platformSfc(page, targets.Harmony), /\.compose-draft-note\s*\{ margin-bottom: 32px;/)
+})
+
+test('profile validation retargets the nickname editor, without scrolling a visible Android label to the header', () => {
+  for (const target of Object.values(targets)) {
+    const profile = platformSfc(read('pages/mine/Profile.vue'), target)
+    assert.match(profile, /await focusInvalid\('nickname'\)/)
+    assert.match(profile, /field="nickname"[^>]*:focus="requestedFocus === 'nickname'"/)
+    assert.equal(profile.includes("await revealField('nickname'"), target === targets.Harmony || target === targets.WeChat)
   }
 })
 
@@ -223,6 +295,13 @@ test('a dismissed explanation cannot focus a reopened sheet or leave a keyboard 
   assert.equal(focus.value, true)
   open.value = false
   assert.equal(focus.value, false)
+})
+
+test('the report detail card follows the H5 section gap on both Vapor renderers', () => {
+  for (const target of [targets.Android, targets.Harmony]) {
+    const detail = platformSfc(read('pages/content-report/Detail.vue'), target)
+    assert.match(detail, /\.report-section\s*\{\s*margin-top: var\(--mobile-stack-gap, 12px\)/)
+  }
 })
 
 test('each report sheet owns its field offset and scroll target', () => {

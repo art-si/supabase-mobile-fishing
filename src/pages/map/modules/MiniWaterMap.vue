@@ -17,6 +17,8 @@ import WaterMapUnavailable from './WaterMapUnavailable.vue'
 import WaterMapSelection from './WaterMapSelection.vue'
 import { useAuthStore } from '@/stores/auth'
 // #ifdef APP-ANDROID || APP-HARMONY
+import { mapSuggestionAddress, waterMapCredits } from '@/utils/map/map'
+import { openExternalPage } from '@/utils/platform/open-external-page'
 import { useControlGlass } from '@mobile-core/display-settings'
 import { sameMapBounds } from '@/utils/map/spots/map-spots'
 import { boundaryBounds } from '@/utils/map/zones/zone-geometry'
@@ -25,6 +27,9 @@ import { boundaryBounds } from '@/utils/map/zones/zone-geometry'
 import { useAppearanceStore } from '@/stores/appearance'
 // #endif
 import { entryPosition } from '@/stores/entry/entry-location'
+// #ifdef APP-ANDROID
+import { restoreNearbyLocation } from '@/stores/entry/entry-location'
+// #endif
 import { captureEntryLocation, type EntryLocation } from '@/utils/platform/map/entry-location'
 import { searchMapPlaces, searchMapWaterPlaces, lookupMapRegion } from '@/api/map/amap'
 import { resolveNearbyWater, type NearbyWater } from '@/api/map/nearby-water'
@@ -72,9 +77,20 @@ const suggestionPin = computed(() => {
 // An inside-water tap has distance zero and does not need another network lookup.
 const knownWaters: NearbyWater[] = []
 const query = ref(''), focusedPlace = ref(''), places = ref<MapPlace[]>([]), searching = ref(false)
+const recoveringSearch = ref(false)
 const selecting = ref(false), locating = ref(false), hint = ref(''), searchHint = ref(''), searchIsLandmark = ref(false), surfaceError = ref('')
 const pinDragging = ref(false)
+// During a drop keep the visible pin under the finger. Only a verified result
+// may replace the confirmed selection, including after a cancelled request.
+const pendingDrop = ref<SelectedPlace | null>(null)
+const movingPin = computed(() => selecting.value ? pendingDrop.value : null)
 const threeDimensional=ref(false)
+const dragHint = computed(() => {
+  // #ifndef APP-ANDROID
+  if (threeDimensional.value) return '切回 2D 可拖动标记微调位置'
+  // #endif
+  return undefined
+})
 const visible = ref(true), mapBusy = ref(true)
 const mapAvailable = ref(false)
 const zonesActive = computed(() => {
@@ -121,7 +137,7 @@ function openZonesList() {
 // #ifdef APP-ANDROID || APP-HARMONY
 const glass = useControlGlass()
 const searchError = ref('')
-let interruptedSearch = '', recoveringSearch = false
+let interruptedSearch = ''
 function detailZoom(polygon?: MapPoint[][]) {
   if (!polygon?.[0]?.length) return 16
   const { west, east, south, north } = boundaryBounds({ type: 'Polygon', coordinates: polygon })
@@ -151,30 +167,31 @@ const searchPlaceholder = computed(() => {
   return '城市或水域'
   // #endif
 })
-function suggestionAddress(address: string) {
+const suggestions = computed(() => places.value.map(place => {
+  let address = place.address
   // #ifdef APP-ANDROID || APP-HARMONY
-  // AMap returns a space-delimited administrative path on the native endpoint.
-  // Keep the street if present. Never shorten an address shared by two results.
-  const local = address.trim().replace(/^(?:\S+省\s+)?\S+市\s+/, '')
-  if (places.value.length === 1 && local) return local
+  address = mapSuggestionAddress(place, places.value)
   // #endif
-  return address
-}
-const suggestions = computed(() => places.value.map(place => ({
-  id: place.id, label: place.name,
-  description: [searchIsLandmark.value ? '相关地点' : '', suggestionAddress(place.address)].filter(Boolean).join(' · ')
-})))
+  return {
+    id: place.id, label: place.name,
+    description: [searchIsLandmark.value ? '相关地点' : '', address].filter(Boolean).join(' · ')
+  }
+}))
 const waterCredit = computed(() => !!suggestionWater.value || water.value?.source === 'index' || water.value?.source === 'live' || zones.value.some(zone => !!zone.water_attribution))
-const creditText = computed(() => {
-  // #ifdef APP-ANDROID || APP-HARMONY
-  if ((suggestionWater.value || water.value)?.source === 'live') return 'OpenFreeMap · © OpenMapTiles · © OpenStreetMap'
-  // #endif
-  return '© OpenStreetMap'
-})
+// #ifdef APP-ANDROID || APP-HARMONY
+const credits = computed(() => waterMapCredits((suggestionWater.value || water.value)?.source === 'live'))
+async function openCredit(url: string) {
+  try {
+    await openExternalPage(url)
+  } catch {
+    hint.value = '暂时无法打开地图来源链接。'
+  }
+}
+// #endif
 const creditHeight = ref(0)
 const windowBottom = ref(mapWindowBottomInset(uni.getWindowInfo()))
 const windowHeight = ref(uni.getWindowInfo().windowHeight)
-const showSelection = computed(() => mapAvailable.value && !!selected.value && !searching.value && !places.value.length)
+const showSelection = computed(() => mapAvailable.value && !movingPin.value && !!selected.value && !searching.value && !places.value.length)
 const compactSelection = computed(() => windowHeight.value <= 650)
 const shortLandscape = computed(() => {
   const width = size.value.width, height = windowHeight.value
@@ -224,7 +241,7 @@ const layout = computed(() => {
     credit: {
       bottom: footer.edge + 'px',
       // #ifdef APP-ANDROID || APP-HARMONY
-      maxWidth: Math.max(0, Math.floor(size.value.width) - 100) + 'px'
+      maxWidth: Math.max(0, Math.floor(size.value.width) - 72) + 'px'
       // #endif
     }
   }
@@ -232,10 +249,13 @@ const layout = computed(() => {
 const status = computed(() => selecting.value ? (props.pick && !props.waterPick ? '正在识别地点…' : '正在识别水域…') : locating.value ? '正在定位…' : hint.value || (selected.value ? '' : props.waterPick || !props.pick ? '拖动或缩放地图，点按要选择的水面。' : '拖动或缩放地图，点按要选择的位置。'))
 let disposed = false, revision = 0, searchRevision = 0, placePreviewRevision = 0
 let initialState: 'waiting' | 'running' | 'done' = 'waiting', initialRevision = 0
+// #ifdef APP-ANDROID
+let checkedMapPermission = false
+// #endif
 // Both interactive engines use their native camera; no static-image zoom conversion.
 const waterFocusZoom = 15
 const current = (version: number) => !disposed && visible.value && version === revision
-function clearSelection() { suggestionWater.value = undefined; selected.value = null; positionMarker.value = null; water.value = undefined }
+function clearSelection() { pendingDrop.value = null; suggestionWater.value = undefined; selected.value = null; positionMarker.value = null; water.value = undefined }
 function interacted() { initialState = 'done'; initialRevision++ }
 function measure() {
   void nextTick(() => {
@@ -265,11 +285,13 @@ function measure() {
 async function selectPoint(point: MapPoint, action: 'tap' | 'drag' | 'location' | 'search' = 'tap', { tapRadius, place }: { tapRadius?: number; place?: MapPlace } = {}) {
   if (!validCoordinates(...point) || !auth.requireLogin()) return
   const version = ++revision
-  const previous={selected:selected.value,water:water.value,name:focusedPlace.value}
-  const restoreDrag=()=>{if(action==='drag'){selected.value=previous.selected;water.value=previous.water;focusedPlace.value=previous.name}}
+  const dragging = action === 'drag' && selected.value?.kind === 'water'
   traceMap('select-start', { action, version, tapRadius, zoom: viewportScale.value })
   placePreviewRevision++
-  clearSelection(); hint.value = ''; selecting.value = true
+  if (dragging && selected.value) {
+    pendingDrop.value = { ...selected.value, longitude: point[0], latitude: point[1] }
+  } else clearSelection()
+  hint.value = ''; selecting.value = true
   try {
     if (props.pick && !props.waterPick) {
       const label = place ?? await lookupMapRegion(...point).then(region => ({
@@ -286,7 +308,11 @@ async function selectPoint(point: MapPoint, action: 'tap' | 'drag' | 'location' 
       await waitForMapIdle()
       traceMap('select-result', { action, version, current: current(version), found: !!result, distance: result?.distance, geometry: !!result?.polygon || !!result?.line })
       if (!current(version)) return
-      if (!result) { focusedPlace.value = ''; restoreDrag(); hint.value = action==='drag'?'附近未识别到水域，已恢复原选点。':'附近未识别到水域，请放大后点按水面，或搜索水域名称。'; return }
+      if (!result) {
+        if (!dragging) focusedPlace.value = ''
+        hint.value = dragging ? '附近未识别到水域，已恢复原选点。' : '附近未识别到水域，请放大后点按水面，或搜索水域名称。'
+        return
+      }
       if (!known && result.polygon && result.name) {
         knownWaters.unshift(result)
         if (knownWaters.length > 8) knownWaters.pop()
@@ -308,9 +334,12 @@ async function selectPoint(point: MapPoint, action: 'tap' | 'drag' | 'location' 
     focusedPlace.value = selected.value?.name || ''
   } catch (error) {
     traceMap('select-error', { action, version, current: current(version) })
-    if (current(version)) { focusedPlace.value = ''; restoreDrag(); hint.value = errorText(error) }
+    if (current(version)) {
+      if (!dragging) focusedPlace.value = ''
+      hint.value = errorText(error)
+    }
   } finally {
-    if (current(version)) { selecting.value = false; locating.value = false; measure() }
+    if (current(version)) { pendingDrop.value = null; selecting.value = false; locating.value = false; measure() }
   }
 }
 function tapMap(event: { longitude: number; latitude: number; radius: number }) {
@@ -351,7 +380,11 @@ async function position() {
 }
 async function focusDevicePoint(point: EntryLocation) {
   if (!validCoordinates(point.longitude, point.latitude)) throw new Error('暂时无法取得位置，请重新定位。')
-  moveCamera({ longitude: point.longitude, latitude: point.latitude }, point.coarse ? 11 : waterFocusZoom)
+  let overview = 11
+  // #ifdef APP-ANDROID
+  overview = 12
+  // #endif
+  moveCamera({ longitude: point.longitude, latitude: point.latitude }, point.coarse ? overview : waterFocusZoom)
   bounds.value = circleBounds({ ...center.value, radius_m: 5000 })
   if (props.pick && !props.waterPick) {
     // H5's general-place picker marks the device, but leaves the choice to the user.
@@ -369,13 +402,26 @@ async function initializePosition() {
   // #ifdef APP-ANDROID || APP-HARMONY
   if (!zonesActive.value) return
   // #endif
-  const point = entryPosition.value
-  if (initialState !== 'waiting' || disposed || !visible.value || !auth.signedIn ||
-      !point || !validCoordinates(point.longitude, point.latitude)) return
+  if (initialState !== 'waiting' || disposed || !visible.value || !auth.signedIn) return
   // An existing choice or input owns the map, including a result restored before readiness.
   if (selected.value || positionMarker.value || query.value.trim() || focusedPlace.value || places.value.length) {
     initialState = 'done'; return
   }
+  const point = entryPosition.value
+  // #ifdef APP-ANDROID
+  // Entering from My bypasses nearby spots. As on H5, only restore a grant
+  // that already exists. The entry watcher ignores fixes after a user gesture.
+  if (!point && !checkedMapPermission) {
+    checkedMapPermission = true
+    const intent = initialRevision
+    locating.value = true
+    try { await restoreNearbyLocation() }
+    finally {
+      if (!disposed && intent === initialRevision && initialState === 'waiting') locating.value = false
+    }
+  }
+  // #endif
+  if (!point || !validCoordinates(point.longitude, point.latitude)) return
   initialState = 'running'
   const version = ++initialRevision
   const selectionVersion = ++revision
@@ -399,7 +445,7 @@ async function initializePosition() {
 }
 function editSearch(value: string) {
   // #ifdef APP-ANDROID || APP-HARMONY
-  interruptedSearch = ''; recoveringSearch = false; searchError.value = ''
+  interruptedSearch = ''; recoveringSearch.value = false; searchError.value = ''
   // #endif
   interacted()
   query.value = value; focusedPlace.value = ''; searchRevision++; placePreviewRevision++; revision++
@@ -408,7 +454,7 @@ function editSearch(value: string) {
 }
 function dismissSearch() {
   // #ifdef APP-ANDROID || APP-HARMONY
-  interruptedSearch = ''; recoveringSearch = false; searchError.value = ''
+  interruptedSearch = ''; recoveringSearch.value = false; searchError.value = ''
   // #endif
   suggestionWater.value = undefined; searchRevision++; placePreviewRevision++; places.value = []; searching.value = false; searchHint.value = ''
 }
@@ -418,7 +464,7 @@ async function search() {
   // #ifdef APP-ANDROID || APP-HARMONY
   if (!zonesActive.value || searching.value) return
   searchError.value = ''
-  recoveringSearch = interruptedSearch === query.value
+  recoveringSearch.value = interruptedSearch === query.value
   interruptedSearch = ''
   // #endif
   const version = ++searchRevision
@@ -449,7 +495,7 @@ async function search() {
 async function previewPlace(id: string) {
   if (props.pick) return
   // #ifdef APP-ANDROID || APP-HARMONY
-  if (recoveringSearch) return
+  if (recoveringSearch.value) return
   // #endif
   const place = places.value.find(item => item.id === id)
   if (!place || !validCoordinates(place.longitude, place.latitude) || !visible.value) return
@@ -546,7 +592,7 @@ watch(surfaceError, message => {
     <view v-if="!surfaceError" class="mini-water-map__search" :style="layout.search">
       <MobileSearch v-if="signedIn" :model-value="focusedPlace || query" name="water-map-search" liquid label="搜索高德地点" :placeholder="searchPlaceholder" :harmony-surface-color="searchSurfaceColor"
         :fit-keyboard="fitSearchKeyboard" :clear-focus-active="zonesActive && signedIn"
-        action-label="" :live="!focusedPlace" :auto-select-first="!focusedPlace" suggestion-icon="location-fill"
+        action-label="" :live="!focusedPlace" :auto-select-first="!focusedPlace && !recoveringSearch" suggestion-icon="location-fill"
         :maxlength="80" :suggestions="suggestions" :suggestion-status="searching ? '' : searchHint"
         :loading="mapBusy || searching || selecting || locating" :disabled="!zonesActive"
         :loading-label="searching ? '正在查找城市或水域' : locating ? '正在定位' : mapBusy ? '正在加载地图' : status"
@@ -576,7 +622,7 @@ watch(surfaceError, message => {
         @static-search="$emit('staticSearch', query)" />
     </view>
     <view class="mini-water-map__canvas" :style="layout.canvas">
-      <NativeWaterMap ref="surface" :center="center" :zoom="scale" :camera-request="cameraRequest" :size="size" :active="visible" :selected="suggestionPin || selected || positionMarker" :water="water" :zones="zones" :operation-pending="selecting || locating" :three-dimensional="threeDimensional"
+      <NativeWaterMap ref="surface" :center="center" :zoom="scale" :camera-request="cameraRequest" :size="size" :active="visible" :selected="suggestionPin || movingPin || selected || positionMarker" :water="water" :zones="zones" :operation-pending="selecting || locating" :three-dimensional="threeDimensional"
         :overview="!initial && cameraRequest === 0 && !query && !searching"
         :static-pin="!!suggestionPin || !!positionMarker" :selected-zone="zoneFocus?.id"
         @interact="interactMap" @point="tapMap" @bounds="updateBounds" @busy="mapBusy = $event" @available="mapAvailable = $event" @zoom="viewportScale = $event"
@@ -604,11 +650,19 @@ watch(surfaceError, message => {
     </view>
     <view v-if="showSelection && selected" class="mini-water-map__selection" :style="layout.selection">
       <WaterMapSelection :selected="selected" :pick="pick" :water-pick="waterPick" :compact="compactSelection"
-        :drag-hint="threeDimensional ? '切回 2D 可拖动标记微调位置' : undefined"
+        :drag-hint="dragHint"
         :disabled="pinDragging || selecting || locating || mapBusy || !mapAvailable || !requestId"
         @confirm="confirm" />
     </view>
-    <text v-if="mapAvailable && waterCredit" class="mini-water-map__water-credit" :style="layout.credit">{{ creditText }}</text>
+    <!-- #ifdef APP-ANDROID || APP-HARMONY -->
+    <view v-if="mapAvailable && waterCredit" class="mini-water-map__water-credit" :style="layout.credit">
+      <text v-for="credit in credits" :key="credit.url" class="mini-water-map__source" role="link"
+        @click.stop="openCredit(credit.url)">{{ credit.label }}</text>
+    </view>
+    <!-- #endif -->
+    <!-- #ifndef APP-ANDROID || APP-HARMONY -->
+    <text v-if="mapAvailable && waterCredit" class="mini-water-map__water-credit" :style="layout.credit">© OpenStreetMap</text>
+    <!-- #endif -->
     <text v-if="!surfaceError" class="mini-water-map__announcement" role="status">{{ status }}</text>
   </view>
 </template>
@@ -664,6 +718,8 @@ clip-path: inset(50%);
 .mini-water-map__control-label { color: var(--ink); font-size: var(--fishing-text-size); line-height: 1.25; }
 /* #endif */
 /* #ifdef APP-ANDROID || APP-HARMONY */
+.mini-water-map__water-credit { display: flex; flex-direction: row; flex-wrap: wrap; padding: 0 1px; }
+.mini-water-map__source { padding: 0 3px; color: var(--ink); font-size: var(--mobile-type-caption, 12px); line-height: 1.3; text-decoration-line: underline; }
 .mini-water-map__control {
   width: var(--fishing-target, 44px);
   height: var(--fishing-target, 44px);

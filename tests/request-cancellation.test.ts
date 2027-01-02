@@ -1,5 +1,6 @@
 import { UserFacingError } from '../src/utils/account/user-errors'
 import * as runtimeFailure from '../src/_mobile-core/runtime-failure'
+import { preserveJsonNulls } from '../src/_mobile-core/json-request'
 import * as errors from '../src/_mobile-core/supabase-errors'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -43,7 +44,7 @@ function transport(options: { abortThrows?: boolean; onCreate?: (request: any) =
     '@/utils/account/auth-errors': { authErrorMessage: () => 'isolated auth failure', retryAfterFromHeaders: () => undefined },
     '@/utils/account/user-errors': { UserFacingError, serviceErrorMessage: (code: string) => code },
     '@mobile-core/supabase-errors': errors,
-    '@mobile-core/json-request': { requestJson(input: any) {
+    '@mobile-core/json-request': { preserveJsonNulls, requestJson(input: any) {
       calls.push(input)
       options.onCreate?.(input)
       return { abort() { aborts++; input.fail({ errMsg: 'request:fail abort' }); if (options.abortThrows) throw new Error('isolated abort bridge failure') } }
@@ -51,6 +52,24 @@ function transport(options: { abortThrows?: boolean; onCreate?: (request: any) =
   })
   return { api, calls, aborts: () => aborts }
 }
+test('Android keeps explicit terminal cursors distinct from malformed pages on RPC and function requests', async () => {
+  const state = transport()
+  for (const path of ['/rest/v1/rpc/isolated', '/functions/v1/isolated']) {
+    for (const text of ['{"items":[{"title":"水面"}],"next":null}', '{"items":[]}']) {
+      const pending = state.api.request(path, { method: 'POST' })
+      const input = state.calls.at(-1)
+      assert.equal(input.responseType, 'arraybuffer')
+      input.success({ statusCode: 200, data: new TextEncoder().encode(text).buffer })
+      assert.deepEqual(await pending, JSON.parse(text))
+    }
+  }
+  const ordinary = state.api.request('/auth/v1/isolated')
+  const input = state.calls.at(-1)
+  assert.equal(input.responseType, undefined)
+  input.success({ statusCode: 204, data: null })
+  assert.equal(await ordinary, null)
+})
+
 const isCancelled = (error: any) => error.code === 'REQUEST_CANCELLED' && error.status === 0
 
 test('native request cancellation rejects immediately, calls abort once and ignores synchronous or late callbacks', async () => {

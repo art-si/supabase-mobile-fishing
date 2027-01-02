@@ -312,7 +312,7 @@ onUnload(() => {
   </FishingShell>
 </template>
 <style scoped>
-/* #ifdef APP-HARMONY */
+/* #ifdef APP-HARMONY || APP-ANDROID */
 .report-section { margin-top: var(--mobile-stack-gap, 12px); }
 .report-attribute { line-height: 1.6; }
 /* #endif */

@@ -13,12 +13,13 @@ const component = readFileSync(new URL('../src/pages/map/modules/NativeWaterMap.
 const nativeTargets = ['android', 'harmony'] as const
 const region = (lng = 114, lat = 30) => ({ southwest: { longitude: lng - .02, latitude: lat - .01 }, northeast: { longitude: lng + .02, latitude: lat + .01 } })
 const detail = (lng = 114, lat = 30, scale = 15) => ({ centerLocation: { longitude: lng, latitude: lat }, scale, region: region(lng, lat) })
-function adapter(options: { platform?: 'android' | 'harmony'; defer?: boolean; invalid?: boolean; clearOnInteract?: boolean; projection?: boolean; harmonySimulator?: boolean; overview?: boolean } = {}) {
+function adapter(options: { platform?: 'android' | 'harmony'; defer?: boolean; invalid?: boolean; clearOnInteract?: boolean; projection?: boolean; harmonySimulator?: boolean; overview?: boolean; nativeProjection?: boolean; pendingDrop?: boolean } = {}) {
   const props: any = vue.reactive({ center: { longitude: options.invalid ? NaN : 114, latitude: 30 }, zoom: 15,
     size: { width: 390, height: 693 }, active: true, selected: { longitude: 114, latitude: 30, name: 'Selected water', kind: 'water' },
     water: undefined, zones: [], operationPending: false })
   if (options.overview) Object.assign(props, { overview: true, cameraRequest: 0, selected: null, zoom: 4 })
   const auth = vue.reactive({ context: 1 }), appearance = vue.reactive({ palette: { danger: '#B42331' } })
+  const fits: number[][] = []
   const exports: any = {}, events: any[] = [], calls: any[] = [], contexts: any[] = [], timers = new Map<number, () => void>(), stops: (() => void)[] = []
   let mounted: (() => void) | undefined, unmounted: (() => void) | undefined, timer = 0
   const native = { center: { longitude: 114, latitude: 30 }, scale: { scale: 15 }, region: region() }
@@ -42,7 +43,7 @@ function adapter(options: { platform?: 'android' | 'harmony'; defer?: boolean; i
     ? { APP: true, APP_ANDROID: options.platform === 'android', APP_HARMONY: options.platform === 'harmony', VUE3_VAPOR: true }
     : { MP_WEIXIN: true, VUE3: true }
   const source = platformSfc(component, target).match(/<script setup lang="ts">([\s\S]*?)<\/script>/)![1]!
-    + (options.platform ? '\nnativeMap.value = { getMapContext: () => mockMap };' : '')
+    + (options.platform ? '\nnativeMap.value = { getMapContext: () => mockMap, fitViewportZoom, ...projectionMock };' : '')
     + '\nexports.api={onRegionChange,onUpdated,onTap,onZoneTap,onError,readViewport,startPinDrag,movePin,endPinDrag,state:()=>({pinPosition:pinPosition.value,pinDragging:pinDragging.value,camera:observedCamera,commandCamera:camera.value,ready:ready.value,error:error.value,busy:busy.value,mapId,mapKey:mapKey.value,markers:markers.value,overlays:overlays.value,generation,readRevision,userGesture,publishingRead,pendingReads:pendingReads.size})};'
   const modules: Record<string, any> = {
     vue: { ...vue, getCurrentInstance: () => ({ uid: 37, proxy: { nativeScope: true } }),
@@ -61,6 +62,22 @@ function adapter(options: { platform?: 'android' | 'harmony'; defer?: boolean; i
     '@/utils/map/map-screen-point':projection
   }
   runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, {
+    fitViewportZoom: () => fits.push([props.center.longitude, props.center.latitude, props.zoom]),
+    projectionMock: options.nativeProjection ? {
+      viewportSettled: () => calls.push({ method:'viewportSettled' }),
+      restoreCenter: () => {
+        calls.push({ method:'restoreCenter', ...props.center })
+        native.center = { ...props.center }
+        return true
+      },
+      getVisibleRegion: async () => region(113, 31),
+      toScreenLocation: async () => ({x:180, y:253}),
+      fromScreenLocation: async (point: any) => {
+        calls.push({ method:'nativeUnproject', ...point })
+        if (options.pendingDrop) return new Promise(() => {})
+        return {longitude:114.12, latitude:30.26}
+      }
+    } : {},
     exports, mockMap: map, require: (id: string) => { assert.ok(id in modules, id); return modules[id] }, defineOptions() {}, defineProps: () => props,
     defineExpose: (exposed: { retry: () => void }) => { exports.exposed = exposed },
     defineEmits: () => (name: string, value: any) => {
@@ -72,7 +89,8 @@ function adapter(options: { platform?: 'android' | 'harmony'; defer?: boolean; i
   })
   const drain = async () => { for (let index = 0; index < 14; index++) await Promise.resolve(); await vue.nextTick() }
   const api = { ...exports.api, ...exports.exposed }
-  return { api, props, auth, appearance, events, calls, contexts, native, drain,
+  return { api, props, auth, appearance, events, calls, contexts, native, fits, drain,
+    expireReads: () => { for (const fire of [...timers.values()]) fire() },
     mount: async () => { mounted?.(); await drain() },
     respond: async (start = 0, value = detail()) => {
       for (const call of calls.slice(start)) call.success(call.method === 'center' ? value.centerLocation : call.method === 'scale' ? { scale: value.scale } : value.region)
@@ -141,6 +159,55 @@ test('an unsupported Harmony emulator exposes search recovery without retrying t
   } finally { await state.dispose() }
 })
 
+test('Android uses the same SDK projection for a tilted marker and its drop, even with bounds', async () => {
+  const state = adapter({ platform:'android', nativeProjection:true })
+  try {
+    state.props.threeDimensional = true
+    await state.mount()
+    const start = state.api.state().pinPosition
+    assert.deepEqual({ ...start }, { x:156, y:205 })
+    assert.equal(state.api.state().markers.length, 0)
+    state.api.startPinDrag()
+    state.api.movePin({ detail: { x:177, y:233, source:'touch' } })
+    await state.api.endPinDrag()
+    await state.drain()
+    assert.deepEqual(state.calls.filter(c => c.method === 'nativeUnproject'), [{ method:'nativeUnproject', x:201, y:281 }])
+    const point = eventsOf(state, 'pinDrop')[0].value
+    assert.deepEqual([point.longitude, point.latitude], [114.12,30.26])
+  } finally { await state.dispose() }
+})
+
+test('a missing Android projection reply releases the pin without changing its location', async () => {
+  const state = adapter({ platform:'android', nativeProjection:true, pendingDrop:true })
+  try {
+    state.props.threeDimensional = true
+    await state.mount()
+    state.api.startPinDrag()
+    state.api.movePin({ detail: { x:176, y:231, source:'touch' } })
+    const done = state.api.endPinDrag()
+    await state.drain()
+    state.expireReads()
+    await done
+    await state.drain()
+    assert.equal(state.api.state().pinDragging, false)
+    assert.equal(eventsOf(state, 'pinDrop').length, 0)
+    assert.equal(eventsOf(state, 'pinError').length, 1)
+    assert.deepEqual({ ...state.api.state().pinPosition }, { x:156, y:205 })
+  } finally { await state.dispose() }
+})
+
+test('unavailable tilted projection never guesses a position from the flat map bounds', async () => {
+  const state = adapter({ platform:'android' })
+  try {
+    state.props.threeDimensional = true
+    await state.mount()
+    assert.equal(state.api.state().pinPosition, undefined)
+    state.api.startPinDrag()
+    assert.equal(state.api.state().pinDragging, false)
+    assert.equal(eventsOf(state,'pinDrop').length, 0)
+  } finally { await state.dispose() }
+})
+
 for (const platform of nativeTargets) test(`${platform} never makes a device marker, temporary pin or ordinary place draggable`, async () => {
   const state = adapter({ platform, projection: true })
   try {
@@ -185,6 +252,98 @@ for (const platform of nativeTargets) test(`${platform} routes overlap to the fr
     await tap(114)
     assert.equal(eventsOf(state,'point').length, 1)
     assert.equal(eventsOf(state,'zone').length, 1)
+  } finally { await state.dispose() }
+})
+
+test('Android fits each requested projection once and never rewinds pinch or tilt', async () => {
+  const state = adapter({ platform: 'android' })
+  try {
+    await state.mount()
+    assert.deepEqual(state.fits, [])
+    state.api.onUpdated()
+    await state.drain()
+    assert.deepEqual(state.fits, [[114, 30, 15]])
+    await state.api.readViewport(false)
+    state.api.onRegionChange({ type: 'begin', causedBy: 'gesture' })
+    state.native.scale = { scale: 15.4 }
+    state.api.onRegionChange({ type: 'end', causedBy: 'scale' })
+    await state.drain()
+    state.props.size.height += 50
+    await state.drain()
+    assert.equal(state.fits.length, 1)
+    state.props.center = { longitude: 115, latitude: 31 }
+    await state.drain()
+    await state.api.readViewport(false)
+    assert.equal(state.fits.length, 1, 'stale viewport while centering')
+    state.native.center = state.props.center
+    state.native.scale = { scale: 15 }
+    state.native.region = region(115, 31)
+    await state.api.readViewport(false)
+    assert.equal(state.fits.length, 2)
+    state.props.threeDimensional = true
+    state.props.cameraRequest = 3
+    await state.drain()
+    await state.api.readViewport(false)
+    assert.equal(state.fits.length, 2)
+  } finally { await state.dispose() }
+})
+
+test('Android reselects a fitted, tilted target without replacing the map or losing its draggable pin', async () => {
+  const state = adapter({ platform:'android', nativeProjection:true })
+  try {
+    state.props.threeDimensional = true
+    await state.mount()
+    state.api.onUpdated()
+    await state.drain()
+    assert.deepEqual(state.fits, [[114, 30, 15]])
+    state.native.scale = { scale: 15.086 }
+    await state.api.readViewport(false, detail(115, 32))
+    const bounds = eventsOf(state, 'bounds').at(-1).value
+    assert.deepEqual({ ...bounds }, { west:112.98, east:113.02, south:30.99, north:31.01 })
+    state.props.cameraRequest = 1
+    await state.drain()
+    assert.equal(state.api.state().mapKey, 0)
+    assert.equal(state.fits.length, 1)
+    assert.deepEqual({ ...state.api.state().pinPosition }, { x:156, y:205 })
+    state.api.onRegionChange({ type: 'begin', causedBy:'gesture' })
+    state.native.center = { longitude:115, latitude:30 }
+    state.api.onRegionChange({ type: 'end', causedBy:'drag' })
+    await state.drain()
+    state.props.cameraRequest = 2
+    await state.drain()
+    assert.equal(state.api.state().mapKey, 0, 'repeat after a pan reuses the fitted surface')
+    assert.deepEqual(state.calls.filter(call => call.method === 'restoreCenter'), [
+      { method:'restoreCenter', longitude:114, latitude:30 }
+    ])
+    assert.equal(state.native.scale.scale, 15.086)
+    assert.deepEqual({ ...state.api.state().pinPosition }, { x:156, y:205 })
+  } finally { await state.dispose() }
+})
+
+test('Android verifies the center after an interrupted programmatic pan before releasing a pending tilt', async () => {
+  const state = adapter({ platform:'android', nativeProjection:true })
+  try {
+    await state.mount()
+    state.api.onUpdated()
+    await state.drain()
+    state.calls.length = 0
+    state.native.center = { longitude:114.0088, latitude:30 }
+    state.native.scale = { scale:15.086 }
+    await state.api.readViewport(false)
+    const settled = () => state.calls.filter(call => call.method === 'viewportSettled')
+    assert.equal(settled().length, 0, 'the interrupted pan is still off target')
+    state.props.cameraRequest = 1
+    await state.drain()
+    assert.deepEqual(state.calls.filter(call => call.method === 'restoreCenter'), [
+      { method:'restoreCenter', longitude:114, latitude:30 }
+    ])
+    assert.equal(state.api.state().mapKey, 0)
+    assert.ok(settled().length >= 1)
+    state.native.center = { longitude:113.999999, latitude:30.000001 }
+    await state.api.readViewport(false)
+    state.props.cameraRequest = 2
+    await state.drain()
+    assert.equal(state.calls.filter(call => call.method === 'restoreCenter').length, 1, 'subpixel differences must not restart a move')
   } finally { await state.dispose() }
 })
 

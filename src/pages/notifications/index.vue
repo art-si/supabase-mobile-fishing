@@ -362,25 +362,27 @@ onLoad((options) => {
         >
       </template>
     </view>
-    <MobileBottomSheet v-model="settingsOpen" title="通知设置" close-label="关闭通知设置"
-      surface-variant="preferences" :snap-points="[0.42, 0.6, 0.9]" :initial-snap="0.42">
-      <view class="notification-settings stack">
-        <view v-if="preferences" aria-live="polite">
-          <MobileGlassSwitch
-            v-for="option in reminderOptions" :key="option.key"
-            :label="option.label"
-            :model-value="pendingPreference === option.key ? !preferences[option.key] : preferences[option.key]"
-            :description="pendingPreference === option.key ? '正在保存设置…' : preferences[option.key] ? '已开启' : '已关闭'"
-            :aria-busy="pendingPreference === option.key"
-            :disabled="busy"
-            @update:model-value="toggleReminder(option.key, $event)"
-          />
+    <template #overlay>
+      <MobileBottomSheet v-model="settingsOpen" native-hosted title="通知设置" close-label="关闭通知设置"
+        surface-variant="preferences" :snap-points="[0.42, 0.6, 0.9]" :initial-snap="0.42">
+        <view class="notification-settings stack">
+          <view v-if="preferences" aria-live="polite">
+            <MobileGlassSwitch
+              v-for="option in reminderOptions" :key="option.key"
+              :label="option.label"
+              :model-value="pendingPreference === option.key ? !preferences[option.key] : preferences[option.key]"
+              :description="pendingPreference === option.key ? '正在保存设置…' : preferences[option.key] ? '已开启' : '已关闭'"
+              :aria-busy="pendingPreference === option.key"
+              :disabled="busy"
+              @update:model-value="toggleReminder(option.key, $event)"
+            />
+          </view>
+          <MobileLoadError v-else-if="error" :title="errorTitle" :message="error" @retry="load()" />
+          <MobileSkeleton v-else bare row="text" label="正在读取设置…" />
+          <text v-if="!error" class="muted mobile-stack-item">仅影响之后的站内互动提醒。已有通知、审核和举报结果会保留。</text>
         </view>
-        <MobileLoadError v-else-if="error" :title="errorTitle" :message="error" @retry="load()" />
-        <MobileSkeleton v-else bare row="text" label="正在读取设置…" />
-        <text v-if="!error" class="muted mobile-stack-item">仅影响之后的站内互动提醒。已有通知、审核和举报结果会保留。</text>
-      </view>
-    </MobileBottomSheet>
+      </MobileBottomSheet>
+    </template>
   </FishingShell>
 </template>
 <style scoped>
@@ -420,7 +422,7 @@ onLoad((options) => {
 /* #endif */
 .inbox-row__body .inbox-preview { font-size: var(--fishing-text-size, 15px); color: var(--ink); }
 .notification-toolbar { min-height: 48px; }
-/* #ifdef APP-HARMONY */
+/* #ifdef APP-HARMONY || APP-ANDROID */
 .notification-toolbar { margin-top: 4px; margin-bottom: -8px; }
 .notification-settings { padding-left: 24px; padding-right: 24px; }
 /* #endif */

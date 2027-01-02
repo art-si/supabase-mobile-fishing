@@ -53,13 +53,13 @@ const emptyFeed = computed(() => {
   return { title: '暂无鱼情分享', description: '记录这次渔获，或分享你的钓鱼心得。' }
 })
 
-const snapshot = (keyword: string, page = emptyPage()) => ({ ...page, keyword, mediaPending: ref(false) })
+const snapshot = (keyword: string, page = emptyPage(), readAt = 0) => ({ ...page, keyword, readAt, mediaPending: ref(false) })
 const { data, loading, error, load, invalidate } = useResource(async () => {
   const keyword = submitted.value
   if (!activated.value || !canReadFeed.value) return snapshot(keyword)
   const scope = auth.context
   const page = await read<Page<Post>>('feed', { filter: filter.value, query: keyword, city: city.value }, 'defer')
-  const result = snapshot(keyword, page)
+  const result = snapshot(keyword, page, Date.now())
   if (auth.context !== scope || !page.items.length) return result
   // Publish the text immediately. Late signatures can only update their own
   // snapshot, never replace a newer search, reaction, deletion or account.
@@ -210,7 +210,8 @@ async function loadMore() {
     )
       return
     const ids = new Set(before.items.map(post => post.id))
-    data.value = { ...before, items: [...before.items, ...page.items.filter(post => !ids.has(post.id))], next: page.next }
+    // Once another page is in view an automatic first-page read would drop the user's place.
+    data.value = { ...before, items: [...before.items, ...page.items.filter(post => !ids.has(post.id))], next: page.next, readAt: 0 }
   })
 }
 function reachBottom() {
@@ -221,7 +222,14 @@ async function refresh() {
   more.error.value = ''
   await load()
 }
-defineExpose({ refresh, reachBottom })
+// Other devices can change the feed without emitting this device's deletion event.
+// Recheck a single page on return after a minute. Short tab switches stay local.
+function refreshIfStale() {
+  if (!active || !currentPage.value || !canReadFeed.value || !data.value.readAt ||
+      Date.now() - data.value.readAt < 60_000 || loading.value || more.busy.value || mutation.busy.value) return
+  return refresh()
+}
+defineExpose({ refresh, refreshIfStale, reachBottom })
 </script>
 <template>
   <view v-if="props.panelVisible || props.prepared" class="stack fishing-feed">

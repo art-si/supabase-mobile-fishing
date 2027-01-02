@@ -28,7 +28,7 @@ const auth = useAuthStore(), card = ref<unknown>(), deletion = ref<InstanceType<
 const commentsOpen = ref<boolean>()
 const commentCount = ref<number>()
 const reviewLabel = computed(() => props.full ? '' : postReviewLabel(props.post))
-watch(() => [props.post.id, props.post.comment_count, auth.context], () => { commentCount.value = undefined })
+watch([() => props.post.id, () => props.post.comment_count, () => auth.context], () => { commentCount.value = undefined })
 // #ifdef APP-ANDROID && VUE3-VAPOR
 import { inject } from 'vue'
 import { feedCommentsKey } from '@/utils/events/feed-comments'
@@ -56,7 +56,8 @@ const inlineMethod = computed(() => {
     !p.bait && !p.additives && p.count == null && p.weight_kg == null && p.length_cm == null
 })
 const longPress = useLongPressAction(() => deletion.value?.open(), () => Boolean(auth.userId) && props.post.author.id === auth.userId && !props.busy, card)
-watch(() => [props.post.id, auth.context], () => { commentsOpen.value = undefined; longPress.reset() }, { flush: 'sync' })
+// A refresh replaces the post object even when returning to the same discussion.
+watch([() => props.post.id, () => auth.context], () => { commentsOpen.value = undefined; longPress.reset() }, { flush: 'sync' })
 onHide(longPress.reset)
 function person() {
   if (!longPress.allowClick()) return

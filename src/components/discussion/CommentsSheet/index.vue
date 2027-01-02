@@ -162,10 +162,19 @@ const showComposer = computed(() => !likesTab.value && Boolean(access.value?.ena
 let version = 0
 let request: CommentAttempt | undefined
 
-// Native preview and photo selection can temporarily hide the page.
+// The H5 drawer lives in the body. Hide it over another page, keeping the
+// active tab, reading stop and draft for the return trip to the same post.
+const offPage = ref(false)
+const presented = computed({
+  get: () => open.value && !offPage.value,
+  set(value: boolean) { if (!offPage.value) open.value = value }
+})
 // #ifdef H5
 onHide(() => {
-  if (!uploader.value?.choosing && document.visibilityState !== 'hidden') open.value = false
+  if (uploader.value?.choosing || document.visibilityState === 'hidden') return
+  offPage.value = true
+  focus.value = false
+  keyboardHeight.value = 0
 })
 // #endif
 // #ifdef MP-WEIXIN || APP && VUE3-VAPOR
@@ -292,6 +301,7 @@ watch(() => auth.context, () => {
   if (open.value) void load()
 })
 onShow(() => {
+  offPage.value = false
   if (open.value && !busy.value && !loading.value && !uploader.value?.choosing) {
     access.value = undefined
     items.value = []
@@ -337,13 +347,32 @@ async function report(item: DiscussionItem) {
   await nextTick()
   reportAction.value?.prepare()
 }
+// #ifdef APP-ANDROID && VUE3-VAPOR
+import { createFrameScheduler } from '@mobile-core/frame-scheduler'
+// The native textarea joins the window after the footer has been replaced.
+// Defer the IME request until that frame, never past a dismissal or tab change.
+const focusFrame = createFrameScheduler(() => {
+  if (canFocusComposer()) focus.value = true
+})
+watch([open, editing, emojiOpen], () => focusFrame.cancel(), { flush: 'sync' })
+onHide(focusFrame.cancel)
+onScopeDispose(focusFrame.cancel)
+// #endif
+function canFocusComposer() {
+  return editing.value && presented.value && enabled.value && !busy.value && !emojiOpen.value && !uploader.value?.choosing
+}
 async function focusComposer() {
   editing.value = true
   emojiOpen.value = false
   focus.value = false
   await nextTick()
-  if (!editing.value || !open.value || !enabled.value || busy.value || emojiOpen.value) return
+  if (!canFocusComposer()) return
+  // #ifdef APP-ANDROID && VUE3-VAPOR
+  focusFrame.schedule()
+  // #endif
+  // #ifndef APP-ANDROID && VUE3-VAPOR
   focus.value = true
+  // #endif
   // #ifdef H5
   const input = commentInput()
   input?.focus({ preventScroll: true })
@@ -496,7 +525,7 @@ async function remove() {
 </script>
 
 <template>
-  <MobileBottomSheet v-model="open" title="评论" close-label="关闭评论" root-portal content-insets :native-hosted="nativeHosted" :z-index="140"
+  <MobileBottomSheet v-model="presented" title="评论" close-label="关闭评论" root-portal content-insets :native-hosted="nativeHosted" :z-index="140"
     :hide-footer="!showComposer" :initial-snap="0.75" :snap="editorSnap" @update:snap="rememberStop"
     :busy="busy" :tall="editing || (likesTab ? (likes || 0) > 5 : items.length > 3 || !!next)" :keyboard-height="keyboardHeight" initial-focus=".mobile-sheet__close"
     :refreshable="open && (!likesTab || !!likes) && !editing && !busy && (!loading || refreshing) && !uploader?.choosing" :refreshing="refreshing"
@@ -518,7 +547,8 @@ async function remove() {
         <DiscussionAvatar v-if="author" :person="author" :size="34" />
         <view class="discussion-list__source" :class="{ 'discussion-list__source--post': author }">
           <text v-if="author" class="discussion-list__author" :max-lines="1">{{ author.nickname }}</text>
-          <text class="discussion-sheet__title muted" :max-lines="editing ? 1 : 2">{{ title }}</text>
+          <text class="discussion-sheet__title muted" :class="{ 'discussion-sheet__title--editing': editing }"
+            :max-lines="editing ? 1 : 2">{{ title }}</text>
         </view>
         <text v-if="total && total > 1" class="caption discussion-list__order">最新在前</text>
       </view>
@@ -648,11 +678,14 @@ async function remove() {
 .discussion-loading__body { margin-left: 46px; }
 .discussion-loading__line { height: 10px; border-radius: 5px; background-color: var(--inset); }
 .discussion-loading__line--short { width: 62%; margin-top: 8px; }
-.discussion-sheet__title { min-width: 0; overflow: hidden; overflow-wrap: anywhere;
+.discussion-sheet__title { min-width: 0; overflow: hidden; overflow-wrap: anywhere; text-overflow: ellipsis;
   /* #ifndef APP && VUE3-VAPOR */
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   /* #endif */
 }
+/* #ifndef APP && VUE3-VAPOR */
+.discussion-sheet__title--editing { display: block; white-space: nowrap; }
+/* #endif */
 .discussion-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 26px 16px; text-align: center; }
 /* The expanded composer stays open after dismissing the emoji picker. */
 .discussion-empty--editing { padding: 12px 16px; }

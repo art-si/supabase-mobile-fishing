@@ -157,6 +157,13 @@ async function unsaveSpot(id: string) {
     }
   })
 }
+function editPost(post: Post) {
+  if (type.value !== 'posts' || !auth.userId || post.author.id !== auth.userId) return
+  uni.navigateTo({
+    url: editRoute('post', post.id),
+    fail: () => showMobileNotice({ title: '暂时无法打开编辑页，请重试', icon: 'none' })
+  })
+}
 function useTrip(trip: Trip, intent: 'repeat' | 'share') {
   if (!auth.requireLogin()) return
   const { token, mode } = prepareTripDraft(trip, auth.userId, intent)
@@ -194,9 +201,10 @@ function useTrip(trip: Trip, intent: 'repeat' | 'share') {
             @react="react(post, $event)"
             @open="uni.navigateTo({ url: `/pages/post/Detail?id=${post.id}` })"
           >
-            <template v-if="type === 'posts' && post.author.id === auth.userId" #management>
-              <view class="mobile-action-group publication-management" data-longpress-ignore="true" @longpress.stop>
-                <MobileAction class="secondary" block @click="uni.navigateTo({ url: editRoute('post', post.id) })">编辑发布</MobileAction>
+            <template #management>
+              <view v-if="type === 'posts' && post.author.id === auth.userId"
+                class="mobile-action-group publication-management" data-longpress-ignore="true" @longpress.stop>
+                <MobileAction class="secondary" block @click="editPost(post)">编辑发布</MobileAction>
               </view>
             </template>
           </PostCard></view

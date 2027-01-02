@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { platformSfc } from './platform-sfc'
 import { readFileSync } from 'node:fs'
 import {
   FISHING_SKINS,
@@ -59,16 +60,21 @@ test('unknown or corrupt persisted skin safely falls back to lake', () => {
   assert.equal(validSkin('ocean'), 'ocean')
 })
 
-test('Harmony document pages reserve gesture space without stacking it on other scroll owners', () => {
+test('Vapor document pages reserve the web bottom inset once, only where the document owns scrolling', () => {
   const shell = readFileSync(new URL('../src/components/layout/FishingShell/index.vue', import.meta.url), 'utf8')
   const login = readFileSync(new URL('../src/pages/login/index.vue', import.meta.url), 'utf8')
-  const rule = shell.match(/\/\/ #ifdef APP-HARMONY\b((?:(?!\/\/ #endif)[\s\S])*?style\.paddingBottom\s*=[^\n]+)/)?.[1]
-  assert.ok(rule)
-  for (const flag of ['tabbed', 'edgeToBottom', 'scrollBodyId', 'ownsBottomInset']) {
-    assert.ok(rule.includes('!props.' + flag), flag)
+  for (const target of ['APP_ANDROID', 'APP_HARMONY']) {
+    const native = platformSfc(shell, { APP: true, VUE3_VAPOR: true, [target]: true })
+    const rule = native.match(/if \(!props\.tabbed[^}]+style\.paddingBottom\s*=[^\n]+/)?.[0]
+    assert.ok(rule, target)
+    for (const flag of ['tabbed', 'edgeToBottom', 'scrollBodyId', 'ownsBottomInset']) {
+      assert.ok(rule.includes('!props.' + flag), flag)
+    }
+    assert.match(rule, /--mobile-safe-bottom/)
+    assert.match(rule, /Math\.max\(24, safeBottom\)/)
+    assert.equal(native.match(/style\.paddingBottom\s*=/g)?.length, 1)
   }
-  assert.match(rule, /--mobile-safe-bottom/)
-  assert.match(rule, /Math\.max\(24, safeBottom\)/)
+  assert.doesNotMatch(platformSfc(shell, { H5: true }), /style\.paddingBottom\s*=/)
   assert.match(login, /<FishingShell\b[^>]*\bowns-bottom-inset\b/)
 })
 

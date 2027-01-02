@@ -804,6 +804,7 @@ async function confirmBack() {
             </view>
             <TripCatchesEditor
               v-if="mode === 'trip'"
+              class="compose-story__field"
               v-model="draft.catches"
               :errors="errors"
               :disabled="busy"
@@ -1146,11 +1147,11 @@ async function confirmBack() {
 .compose-story__field--last { margin-bottom: 0; }
 .compose-media { margin-bottom: 12px; }
 /* #ifdef APP-HARMONY */
-/* Trips end with the media picker, so the panel supplies the last inset. */
 .compose-panel { padding: 14px; }
 .compose-media { margin-bottom: 18px; }
-.compose-media--end { margin-bottom: 0; }
 /* #endif */
+/* The trip panel supplies the last inset below the media picker. */
+.compose-media--end { margin-bottom: 0; }
 .compose-media__header {
   flex-direction: row;
   margin-bottom: 12px;
@@ -1162,7 +1163,9 @@ async function confirmBack() {
   color: var(--reed);
   font-size: var(--mobile-type-label, 13px);
 }
+/* #ifndef APP-ANDROID */
 .compose-draft-note { margin-bottom: 32px; }
+/* #endif */
 .compose-submit.mobile-action {
   margin-bottom: 14px;
 }

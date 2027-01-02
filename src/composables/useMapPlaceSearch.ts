@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef } from 'vue'
+import { mapSuggestionAddress } from '@/utils/map/map'
 import { createLatestRequest } from '@mobile-core/latest-request'
 import { errorText, validCoordinates } from '@/utils/shared/rules'
 import type { PlaceSuggestion, searchPlaces, suggestPlaces } from '@/utils/platform/map/amap'
@@ -14,7 +15,7 @@ export function useMapPlaceSearch(provider: Provider) {
   const searchLoading = ref(false), searchError = ref(''), searchHint = ref('')
   const landmark = ref(false), allowAutoPreview = ref(true)
   const suggestions = computed(() => results.value.map(p => ({
-    id: p.id, label: p.name, description: [landmark.value ? '相关地点' : '', p.address].filter(Boolean).join(' · ')
+    id: p.id, label: p.name, description: [landmark.value ? '相关地点' : '', mapSuggestionAddress(p, results.value)].filter(Boolean).join(' · ')
   })))
   let active = false
   let pending: Search | undefined

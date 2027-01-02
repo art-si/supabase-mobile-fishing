@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { computed, effectScope, ref, watch } from 'vue'
 import { platformSfc } from './platform-sfc'
 
 const source = readFileSync('src/components/discussion/CommentsSheet/index.vue', 'utf8')
@@ -71,3 +72,69 @@ for (const platform of ['Android', 'H5'] as const) {
     assert.equal(editor.draft.value, '')
   })
 }
+
+test('H5 hides the body portal on another page without dismissing the discussion', () => {
+  const page = platformSfc(source, { H5: true })
+  const hidden: (() => void)[] = [], shown: (() => void)[] = []
+  const open = ref(true), focus = ref(true), keyboardHeight = ref(260), uploader = ref({ choosing: false })
+  const document = { visibilityState: 'visible' }
+  const context = {
+    computed, ref, open, document, focus, keyboardHeight, uploader,
+    loading: ref(true), busy: ref(false),
+    onHide: (fn: () => void) => hidden.push(fn), onShow: (fn: () => void) => shown.push(fn),
+  }
+  const setup = page.slice(page.indexOf('const offPage ='), page.indexOf('onUnload(() =>')) +
+    page.slice(page.indexOf('onShow(() =>'), page.indexOf('watch(() => auth.userId')) + '\npresented'
+  const presented = runInNewContext(ts.transpileModule(setup, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, context)
+  assert.equal(presented.value, true)
+  uploader.value.choosing = true
+  hidden[0]()
+  assert.equal(presented.value, true)
+  uploader.value.choosing = false
+  document.visibilityState = 'hidden'
+  hidden[0]()
+  assert.equal(focus.value, true)
+  document.visibilityState = 'visible'
+  hidden[0]()
+  assert.equal(focus.value, false)
+  assert.equal(keyboardHeight.value, 0)
+  assert.equal(presented.value, false)
+  presented.value = false
+  assert.equal(open.value, true)
+  shown[0]()
+  assert.equal(presented.value, true)
+  presented.value = false
+  hidden[0]()
+  shown[0]()
+  assert.equal(presented.value, false)
+})
+
+test('Android waits for the native editor frame and cancels stale focus requests', async t => {
+  const page = platformSfc(source, { APP: true, APP_ANDROID: true, VUE3_VAPOR: true })
+  const code = page.slice(page.indexOf('const focusFrame ='), page.indexOf('function selectReply('))
+  const scope = effectScope()
+  t.after(() => scope.stop())
+  let frame: (() => void) | undefined
+  let hide!: () => void
+  const open = ref(true), editing = ref(false), focus = ref(false), emojiOpen = ref(false)
+  const state = {
+    open, editing, focus, emojiOpen, presented: open, busy: ref(false), uploader: ref(), enabled: ref(true),
+    nextTick: async () => {}, watch, onHide: (callback: () => void) => { hide = callback },
+    onScopeDispose() {}, focusComposer: async () => {},
+    createFrameScheduler: (callback: () => void) => ({
+      schedule() { frame = callback }, cancel() { frame = undefined }
+    })
+  }
+  scope.run(() => runInNewContext(ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, state))
+  await state.focusComposer()
+  assert.equal(focus.value, false)
+  frame?.()
+  assert.equal(focus.value, true)
+  for (const interrupt of [() => { emojiOpen.value = true }, () => { editing.value = false }, hide, () => { open.value = false }]) {
+    await state.focusComposer()
+    assert.equal(typeof frame, 'function')
+    interrupt()
+    assert.equal(frame, undefined)
+    assert.equal(focus.value, false)
+  }
+})

@@ -69,11 +69,11 @@ async function submit() {
     if (current !== version) return
     open.value = false
     reason.value = ''
-    notice.value = result.duplicate
-      ? '你已提交过这条内容，可在我的社区举报查看进度。'
-      : '举报已提交，可在我的社区举报查看进度。'
+    const action = props.type === 'spot' ? '纠错' : '举报'
+    const message = result.duplicate ? `已提交过此${action}` : `${action}已提交`
+    notice.value = `${message}，可在「我的社区举报」查看进度。`
     showMobileNotice({
-      title: result.duplicate ? '已提交过此举报' : '举报已提交',
+      title: message,
       icon: result.duplicate ? 'none' : 'success'
     })
   } catch (e) {
@@ -101,13 +101,13 @@ async function submit() {
       :keyboard-height="keyboardHeight"
       :body-scroll-target="keyboardHeight > 0 ? `content-report-reason-${type}-${id}` : undefined"
       :title="type === 'spot' ? '钓位纠错' : type === 'comment' ? '举报评论' : '举报内容'"
-      close-label="关闭举报表单"
+      :close-label="type === 'spot' ? '关闭纠错表单' : '关闭举报表单'"
       :z-index="type === 'comment' ? 185 : undefined"
       :busy="busy"
     >
       <view class="stack fishing-sheet-content">
         <text class="caption"
-          >仅向社区审核员提交，不是向政府部门报案。请勿填写手机号等私人信息。</text
+          >{{ type === 'spot' ? '社区审核员会核实钓位信息。请勿填写手机号等私人信息。' : '仅提交给社区审核员，无法代为报警。请勿填写手机号等私人信息。' }}</text
         >
         <MobileField no-bottom-space class="mobile-stack-item"
           v-model="reason"
@@ -123,16 +123,18 @@ async function submit() {
           required
           show-count
           :placeholder="
-            type === 'comment'
+            type === 'spot'
+              ? '例如位置标注不准、钓位已关闭或水域类型有误'
+              : type === 'comment'
               ? '例如广告骚扰、人身攻击，请说明具体问题'
-              : '例如信息不实、广告骚扰，或钓位开放情况有误'
+              : '例如信息不实、广告骚扰，请说明具体问题'
           "
         />
         <text v-if="error" class="error mobile-stack-item" role="alert">{{ error }}</text>
       </view>
       <template #footer>
         <MobileAction class="primary" block :disabled="busy" @click="submit">{{
-          busy ? '正在提交…' : '提交举报'
+          busy ? '正在提交…' : type === 'spot' ? '提交纠错' : '提交举报'
         }}</MobileAction>
       </template>
     </MobileBottomSheet>

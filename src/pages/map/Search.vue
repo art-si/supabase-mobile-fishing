@@ -2,9 +2,6 @@
 import MobileGlassBadge from '@mobile-core/components/MobileGlassBadge.vue'
 import { searchScopes } from '@/api/content/dictionaries'
 import { computed, ref, watch } from 'vue'
-// #ifdef H5
-import { nextTick } from 'vue'
-// #endif
 import { onHide, onLoad, onReachBottom, onShow, onUnload } from '@dcloudio/uni-app'
 import FishingShell from '@/components/layout/FishingShell/index.vue'
 import FishingEmptyState from '@/components/layout/FishingEmptyState/index.vue'
@@ -188,17 +185,8 @@ function choose(id: string) {
 function backToResults() {
   if (!selected.value) return
   // Keep the input, city, scope and loaded pages; only abandon the current candidate.
-  // #ifdef H5
-  const index = items.value.findIndex(item => item.id === selected.value?.id)
-  // #endif
   selected.value = null
   selectionHint.value = ''
-  // #ifdef H5
-  void nextTick(() => {
-    const listId = document.querySelector('input[name="static-map-search"]')?.getAttribute('aria-controls')
-    if (listId) document.getElementById(listId)?.querySelectorAll<HTMLElement>('[role="option"]')[index]?.focus()
-  })
-  // #endif
 }
 function clearWater() {
   waterVersion++
@@ -286,10 +274,11 @@ function confirm() {
       <MobileAction v-if="selected" class="secondary mobile-stack-item" @click="backToResults">返回搜索结果</MobileAction>
       <view v-if="selected" class="panel stack mobile-stack-item">
         <text v-if="waterPick" class="caption">搜索地点：{{ selected.name }}</text>
-        <view v-else class="stack stack--tight"
-          ><MobileGlassBadge class="badge" compact :label="pick ? '待回填的位置' : '选中地点'" /><text class="heading">{{ selected.name }}</text
-          ><text class="caption">{{ selected.address }}</text></view
-        >
+        <view v-else class="stack stack--tight">
+          <MobileGlassBadge class="badge" compact :label="pick ? '待回填的位置' : '选中地点'" />
+          <text class="heading mobile-stack-item--tight">{{ selected.name }}</text>
+          <text class="caption mobile-stack-item--tight">{{ selected.address }}</text>
+        </view>
         <text v-if="waterTarget" class="mobile-stack-item" :class="waterPick ? 'heading' : 'name'" role="status">{{
           waterTarget.name
         }}</text>
@@ -367,7 +356,7 @@ function confirm() {
   margin-top: 10px;
 }
 .map-search__city { min-width: 0; flex-shrink: 1; }
-/* #ifdef APP-HARMONY */
+/* #ifdef APP && VUE3-VAPOR */
 .map-search__city { --mobile-picker-compact-inset: 11px; }
 /* #endif */
 .map-search__scope {

@@ -151,8 +151,7 @@ async function change(tab: string, remember = true) {
   visited.value[target] = true
   keyboardOpen.value = false
   active.value = target
-  // Keep loaded pages and pagination on tab changes. Pull-to-refresh, page
-  // activity and account changes still own network updates.
+  if (remember && target === 'feed') void feed.value?.refreshIfStale()
   if (target === 'spots') spots.value?.rememberCity()
   // #ifdef H5
   await writeHomeTabUrl(target)

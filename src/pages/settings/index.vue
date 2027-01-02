@@ -236,7 +236,13 @@ async function deleteAccount() {
       confirm-text="清除草稿并退出"
       @confirm="confirmLogout"
       @after-close="afterLogoutClose"
-  /><ReportEmailContactSheet v-model="emailContactOpen" @saved="emailContactNotice = '邮箱资料已保存在本机'" @cleared="emailContactNotice = '本机邮箱资料已清除'" /></FishingShell>
+    />
+    <template #overlay>
+      <ReportEmailContactSheet v-model="emailContactOpen" native-hosted
+        @saved="emailContactNotice = '邮箱资料已保存在本机'"
+        @cleared="emailContactNotice = '本机邮箱资料已清除'" />
+    </template>
+  </FishingShell>
 </template>
 
 <style scoped>

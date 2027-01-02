@@ -3,7 +3,7 @@ import {
 } from '@/utils/reports/water-geometry'
 import type { WaterPlace } from '../../../supabase/functions/_shared/water-places'
 import { lookupMappedWater } from './water-index'
-// #ifdef MP-WEIXIN
+// #ifdef MP-WEIXIN || APP-ANDROID
 import { waterHitToGcj02, waterQueryPoint } from '@/utils/reports/water-geometry'
 import { lookupMapShoreline } from './amap'
 // #endif
@@ -17,9 +17,11 @@ async function onlineWater(point: MapPoint, radius: number) {
   const { lookupLiveWater } = await import('./live-water-map')
   return lookupLiveWater(point, radius)
   // #endif
-  // #ifdef MP-WEIXIN
+  // #ifdef MP-WEIXIN || APP-ANDROID
+  // The signed-in shoreline endpoint uses the same tiles as H5 but looks
+  // up to 2 km away. A close-up tap or drag may allow far less than that.
   return lookupMapShoreline(waterQueryPoint(point)).then(hit =>
-    hit ? waterHitToGcj02(hit, point) : undefined)
+    hit && hit.distance <= radius ? waterHitToGcj02(hit, point) : undefined)
   // #endif
 }
 

@@ -6,7 +6,7 @@ import { compileScript, parse } from '@vue/compiler-sfc'
 import * as Vue from 'vue'
 import ts from 'typescript'
 import { platformSfc } from './platform-sfc'
-import { placeSelection, waterSelection } from '../src/utils/map/map'
+import { placeSelection, waterSelection, mapSuggestionAddress, waterMapCredits } from '../src/utils/map/map'
 import { returnMapSelection } from '../src/utils/platform/map/map-navigation'
 import { containsWaterPoint } from '../src/utils/reports/water-geometry'
 import * as mapFooterLayout from '../src/_mobile-core/map-footer-layout'
@@ -20,6 +20,17 @@ const nearby = { name: '契约附近水域', point: [114.199, 30.399], distance:
 // Run the actual Mini controller with real Vue mounting/watch scheduling. Only
 // native lifecycle/provider contracts are isolated; no physical-GPS claim.
 const mpOnly = (source: string) => platformSfc(source, { MP_WEIXIN: true, VUE3: true })
+test('map listings omit a common city prefix only when the result remains unambiguous', () => {
+  const first = { name: '契约湖', address: '甲省 乙市 西区 环湖路' }
+  const other = { name: '南湖', address: '甲省 乙市 南区' }
+  assert.equal(mapSuggestionAddress(first, [first, other]), '西区 环湖路')
+  assert.equal(mapSuggestionAddress(first, [first, { ...other, name: first.name }]), first.address)
+  assert.equal(mapSuggestionAddress(first, [first, { ...other, address: '甲省 丙市 南区' }]), first.address)
+  const js = { ...first, address: '乙市 · 西区 · 环湖路' }
+  assert.equal(mapSuggestionAddress(js, [js]), '西区 · 环湖路')
+  assert.equal(first.address, '甲省 乙市 西区 环湖路')
+})
+
 const nativeTargets = ['android', 'harmony'] as const
 for (const platform of nativeTargets) test(`${platform} map reserves a 44px toolbar and an 8px gap even when glass is disabled`, () => {
   const h = runtime({ [platform]: true, entry: null })
@@ -33,10 +44,11 @@ for (const platform of nativeTargets) test(`${platform} map reserves a 44px tool
   } finally { h.dispose() }
 })
 
-function runtime(options: { android?: boolean; harmony?: boolean; mode?: 'water' | 'browse' | 'place'; entry?: typeof entry | null; fresh?: typeof entry; deferLocation?: boolean; signedIn?: boolean; parent?: boolean; regionFailure?: boolean } = {}) {
+function runtime(options: { android?: boolean; harmony?: boolean; mode?: 'water' | 'browse' | 'place'; entry?: typeof entry | null; fresh?: typeof entry; deferLocation?: boolean; restore?: Promise<void>; signedIn?: boolean; parent?: boolean; regionFailure?: boolean } = {}) {
   const mode = options.mode || 'water', point = Vue.ref(options.entry === undefined ? entry : options.entry)
   const auth = Vue.reactive({ context: 1, signedIn: options.signedIn !== false, requireLogin: () => auth.signedIn })
   const searches: ReturnType<typeof deferred>[] = []
+  const restores: unknown[][] = []
   const waters: any[] = [], locations: any[] = [], regions: any[] = [], hooks: Record<string, () => void> = {}, stored: any[] = [], miniMounts: any[] = []
   const pageHooks: Record<string, (value?: any) => void> = {}
   const modules: Record<string, any> = {
@@ -46,7 +58,7 @@ function runtime(options: { android?: boolean; harmony?: boolean; mode?: 'water'
     '@dcloudio/uni-app': { onHide: (fn: () => void) => { hooks.hide = fn }, onShow: (fn: () => void) => { hooks.show = fn },
       onLoad: (fn: (value: any) => void) => { pageHooks.load = fn }, onReady: (fn: () => void) => { pageHooks.ready = fn }, onUnload: (fn: () => void) => { pageHooks.unload = fn } },
     '@/stores/auth': { useAuthStore: () => auth },
-    '@/stores/entry/entry-location': { entryPosition: point },
+    '@/stores/entry/entry-location': { entryPosition: point, restoreNearbyLocation: (...args: unknown[]) => { restores.push(args); return options.restore } },
     '@/utils/platform/map/map-trace': { traceMap() {} }, '@/utils/platform/map/map-navigation': { returnMapSelection },
     '@/api/map/water-index': { registerBundledWaterIndex() {} },
     '../bundled-water-index': { readBundledWaterIndex() {} },
@@ -61,7 +73,8 @@ function runtime(options: { android?: boolean; harmony?: boolean; mode?: 'water'
     } },
     '@/utils/shared/rules': { validCoordinates: (lng: number, lat: number) => Number.isFinite(lng) && Number.isFinite(lat) && Math.abs(lng) <= 180 && Math.abs(lat) <= 90,
       errorText: (error: Error) => error.message },
-    '@/utils/map/map': { placeSelection, waterSelection, validSelection: () => true, formatMapCoordinates: () => '' },
+    '@/utils/platform/open-external-page': { openExternalPage: async () => 'opened' },
+    '@/utils/map/map': { placeSelection, waterSelection, mapSuggestionAddress, waterMapCredits, validSelection: () => true, formatMapCoordinates: () => '' },
     '@/utils/reports/water-geometry': { waterTapRadiusM: () => 100, containsWaterPoint }, '@/utils/map/zones/zones': { circleBounds: (value: any) => value },
     '@mobile-core/action-keyboard': {},
     '@mobile-core/map-footer-layout': mapFooterLayout,
@@ -108,10 +121,37 @@ function runtime(options: { android?: boolean; harmony?: boolean; mode?: 'water'
   }
   const app = renderer.createApp(root); app.mount({})
   const tick = async () => { for (let i = 0; i < 8; i++) { await Vue.nextTick(); await Promise.resolve() } }
-  return { state: () => vm.value?.$?.setupState, point, auth, waters, locations, regions, searches, hooks, stored, miniMounts,
+  return { state: () => vm.value?.$?.setupState, point, auth, waters, locations, regions, searches, restores, hooks, stored, miniMounts,
     load: async (value: Record<string, string>) => { assert.ok(pageHooks.load, 'the actual parent registered onLoad'); pageHooks.load(value); await tick() },
     tick, dispose: () => app.unmount() }
 }
+
+test('Android cold map entry checks an existing grant once when ready and late results never replace a query', async () => {
+  for (const searching of [false, true]) {
+    let finish!: () => void
+    const restore = new Promise<void>(resolve => { finish = resolve })
+    const h = runtime({ android:true, entry:null, mode:'place', restore })
+    try {
+      await h.tick()
+      assert.equal(h.restores.length, 0)
+      h.state().mapAvailable = true
+      await h.tick()
+      assert.deepEqual(h.restores, [[]])
+      assert.equal(h.locations.length, 0)
+      assert.equal(h.state().locating, true)
+      if (searching) h.state().editSearch('城中湖')
+      assert.equal(h.state().locating, !searching)
+      h.point.value = entry
+      finish()
+      await h.tick()
+      assert.equal(h.restores.length, 1)
+      assert.equal(h.state().locating, false)
+      assert.equal(h.state().scale, searching ? 4 : 12)
+      assert.equal(h.state().query, searching ? '城中湖' : '')
+      assert.equal(h.state().selected, null)
+    } finally { h.dispose() }
+  }
+})
 
 for (const platform of nativeTargets) test(`${platform} waits for a real map, reuses the authorized fix, and leaves the chosen water in place on a pan`, async () => {
   const h = runtime({ [platform]: true })
@@ -133,7 +173,9 @@ for (const platform of nativeTargets) test(`${platform} waits for a real map, re
     h.state().panMap({ longitude:115, latitude:31 })
     assert.equal(h.state().selected?.name, nearby.name)
     assert.equal(h.state().showSelection, true)
-    assert.match(h.state().creditText, /OpenFreeMap.*OpenStreetMap/)
+    assert.deepEqual(Array.from(h.state().credits, (credit: { url: string }) => credit.url), [
+      'https://openfreemap.org/', 'https://openmaptiles.org/', 'https://www.openstreetmap.org/copyright'
+    ])
     assert.equal(h.stored.length, 0)
   } finally { h.dispose() }
 })

@@ -218,7 +218,7 @@ async function run(kind: 'send' | 'verify') {
   </view>
 </template>
 <style scoped>
-/* #ifdef APP-HARMONY */
+/* #ifdef APP-HARMONY || APP-ANDROID */
 .account-form { --mobile-auth-field-inner-gap: 8px; }
 .account-form, .account-form-item { overflow: visible; }
 /* #endif */

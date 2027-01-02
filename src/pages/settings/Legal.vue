@@ -18,7 +18,7 @@ const readingStyle = computed(() => {
   return {
     '--mobile-type-body': `${16 * scale}px`,
     '--mobile-type-heading': `${17 * scale}px`,
-    // #ifdef APP-HARMONY
+    // #ifdef APP-ANDROID || APP-HARMONY
     '--mobile-type-name': `${Math.min(22, Math.max(14, 15 * scale))}px`,
     '--mobile-document-number-padding-y': '0px',
     '--mobile-document-heading-weight': '600',
